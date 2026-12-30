@@ -12,15 +12,15 @@
 //! a co-simulation as it draws a batch run, growing as passes arrive.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub use rumoca_sim::SimPacingMode;
 use rumoca_sim::scheduled_sim::ScheduledSimArgs;
 use rumoca_sim::scheduled_sim::executor::LoopHost;
-use rumoca_sim::scheduled_sim::executor::{AcceptedStep, PassRecord, StepWatcher};
+use rumoca_sim::scheduled_sim::executor::PassRecord;
 use rumoca_sim::scheduled_sim::scenario::{ResolvedScenario, ScenarioOverrides, ViewerScene};
 use serde_json::{Value, json};
 
@@ -78,17 +78,13 @@ fn lock(batch: &Batch) -> MutexGuard<'_, Vec<Pass>> {
 /// Rumoca waits inside a pass for the controller's next packet. When the run itself handed
 /// the passes over, those before such a wait stayed behind: a controller that had finished
 /// 600 passes left the window saying about 400 until *Stop* was pressed (Doug, 2026-12-29).
-///
-/// The batch stays locked while it is delivered, so the run cannot send a later step
-/// ([`Stepping::tell`]) ahead of these passes.
 fn hand_over(batch: &Batch, running: &mpsc::Receiver<()>, mut deliver: impl FnMut(Vec<Pass>)) {
     loop {
         let ended = running.recv_timeout(BATCH_INTERVAL) != Err(RecvTimeoutError::Timeout);
-        let mut made = lock(batch);
+        let made = std::mem::take(&mut *lock(batch));
         if !made.is_empty() {
-            deliver(std::mem::take(&mut *made));
+            deliver(made);
         }
-        drop(made);
         if ended {
             return;
         }
@@ -221,104 +217,9 @@ impl From<&PassRecord> for Pass {
     }
 }
 
-/// **One solver step, as the solver takes it**, for a run being debugged step by step:
-/// the pass it belongs to has not ended. The pass carries the same step when it ends.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LiveStep {
-    pub step: StepRow,
-    /// The integrator's value of each state at the step's end. The other variables have
-    /// none there: Rumoca computes them when a pass ends.
-    pub states: Vec<(String, f64)>,
-}
-
-impl From<&AcceptedStep<'_>> for LiveStep {
-    fn from(accepted: &AcceptedStep<'_>) -> Self {
-        let step = &accepted.step;
-        Self {
-            step: StepRow {
-                start: step.start_time,
-                t: step.accepted_time,
-                h: step.step_size(),
-                order: step.order as usize,
-            },
-            states: accepted
-                .state_names
-                .iter()
-                .zip(accepted.states)
-                .filter_map(|(name, value)| Some((name.clone()?, *value)))
-                .collect(),
-        }
-    }
-}
-
-/// What the window asks for when a co-simulation is to stop in the debugger at each
-/// solver step ([`Stepping`]).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DebugSteps {
-    /// The model time after which the steps stop.
-    pub from: f64,
-    /// Whether VS Code said the breakpoint is there.
-    pub armed: bool,
-}
-
-/// **A run that stops in the debugger at each solver step** past `from`: the step is told
-/// first, with the passes that ended before it, then the window gets time to draw it, and
-/// then `hold` is called on the solver's own thread, inside Rumoca's call stack.
-pub struct Stepping {
-    pub steps: DebugSteps,
-    /// Told of each step just before the run is held at it.
-    pub tell: Box<dyn FnMut(Vec<Pass>, LiveStep)>,
-    /// Where the debugger stops: `live_trace::live_trace_breakpoint`, given how many steps
-    /// came before this one. A test holds the run its own way.
-    pub hold: Box<dyn FnMut(usize)>,
-}
-
-/// A call of [`Stepping::hold`] that took this long was held by a debugger; the function
-/// itself takes well under a microsecond.
-const HELD: Duration = Duration::from_millis(10);
-
-impl Stepping {
-    /// The watcher Rumoca calls at every accepted step.
-    ///
-    /// **It goes at full speed whenever nothing stops it**: a breakpoint switched off in
-    /// VS Code is noticed at the next step, by how soon `hold` returns, and from then on
-    /// the steps are not told one by one, only with their passes. `hold` is still called,
-    /// so a breakpoint switched on again stops the run, and is noticed the same way.
-    fn watcher(self, batch: Arc<Batch>, stop: Arc<AtomicBool>) -> StepWatcher {
-        let Self {
-            steps,
-            mut tell,
-            mut hold,
-        } = self;
-        let mut stopping = steps.armed;
-        let mut held = 0_usize;
-        Box::new(move |accepted: &AcceptedStep<'_>| {
-            let stopped = || stop.load(Ordering::Relaxed);
-            if accepted.step.accepted_time <= steps.from || stopped() {
-                return;
-            }
-            if stopping {
-                let before = std::mem::take(&mut *lock(&batch));
-                tell(before, LiveStep::from(accepted));
-                std::thread::sleep(crate::live_frame_delay(true));
-                // The reader may have pressed Stop meanwhile.
-                if stopped() {
-                    return;
-                }
-            }
-            let since = Instant::now();
-            hold(held);
-            held += 1;
-            stopping = since.elapsed() >= HELD;
-        })
-    }
-}
-
 /// Run the scenario's co-simulation until `stop` is set, handing the passes to
 /// `deliver` in batches as they happen, on another thread ([`hand_over`]). Returns how many
 /// passes the run made.
-///
-/// `stepping` makes it stop in the debugger at each solver step.
 ///
 /// `pacing` overrides the scenario's `[sim] mode`; preparation does not read the
 /// pacing (`docs/cosimulation-plan.md`, finding 2), so the run is the one the stage
@@ -327,13 +228,10 @@ pub fn run(
     scenario: &Path,
     pacing: Option<SimPacingMode>,
     stop: Arc<AtomicBool>,
-    stepping: Option<Stepping>,
     deliver: impl FnMut(Vec<Pass>) + Send,
 ) -> Result<u64, String> {
     let args = scheduled_args(scenario)?;
-    // Shared with the step watcher, which hands over the passes before its step.
-    let batch: Arc<Batch> = Arc::default();
-    let step_watcher = stepping.map(|s| s.watcher(Arc::clone(&batch), Arc::clone(&stop)));
+    let batch = Batch::default();
     let mut passes = 0_u64;
     let mut observe = |pass: &PassRecord| {
         passes = pass.pass;
@@ -345,7 +243,7 @@ pub fn run(
         terminal: false,
         viewer: false,
         observer: Some(&mut observe),
-        step_watcher,
+        step_watcher: None,
     };
     // The scope returns when both threads have finished, so every pass is delivered by then.
     let ended = std::thread::scope(|scope| {
@@ -439,63 +337,6 @@ pub fn simulation_json(
     // The Summary's first sentence is a batch run's: a stop time, and how many variables
     // are states. A co-simulation has no stop time (it runs until stopped), and its passes
     // do not say which variables are states, so it gets its own.
-    if let Some(first) = value["summary"].get_mut(0) {
-        *first = Value::String(first_summary_line(passes, reached));
-    }
-    value
-}
-
-/// [`simulation_json`] of a run held inside a pass, with the steps the solver has taken in
-/// it so far: they join the step-size and order plots, and each state's curve goes on
-/// through its values at their ends. The other variables' curves wait for the pass to end.
-///
-/// **The last step of a pass goes past its end**, and Rumoca then answers the pass inside
-/// it, so a state's curve reaches a little further than the pass will.
-///
-/// The steps' samples join the finished page data rather than the run ([`sim_data`]),
-/// because a variable with no value at a step is not a value the solver got wrong, which is
-/// what the run's non-finite warning would say of it.
-pub fn stepped_json(passes: &[Pass], steps: &[LiveStep], pacing: SimPacingMode) -> Value {
-    let Some(last) = steps.last() else {
-        return simulation_json(passes, None, pacing);
-    };
-    let mut data = sim_data(passes);
-    if passes.is_empty() {
-        // Held in the first pass: only the states are known by name yet.
-        data.names = last.states.iter().map(|(name, _)| name.clone()).collect();
-        data.data = vec![Vec::new(); data.names.len()];
-    }
-    data.solver_steps.extend(steps.iter().map(|live| live.step));
-    let run = ReportSimulation {
-        result: Ok(data),
-        settings: None,
-    };
-    let mut value =
-        crate::simulation_view::to_json_with_facts(Some(&run), None, &RunFacts::default());
-    let samples = passes.len() + steps.len();
-    if let Some(times) = value["times"].as_array_mut() {
-        times.extend(steps.iter().map(|live| json!(live.step.t)));
-    }
-    for series in value["series"].as_array_mut().into_iter().flatten() {
-        let name = series["name"].as_str().unwrap_or_default().to_owned();
-        if let Some(values) = series["values"].as_array_mut() {
-            values.extend(steps.iter().map(|live| {
-                let state = live.states.iter().find(|(state, _)| *state == name);
-                json!(state.map(|(_, value)| *value))
-            }));
-        }
-        series["segments"] = json!([[0, samples]]);
-    }
-    value["settings"] = Value::String(format!(
-        "Co-simulation ({}), held in pass {}: the solver is at t = {}, after a step of {:.3e} s \
-         at order {}.",
-        pacing.label(),
-        passes.len() + 1,
-        last.step.t,
-        last.step.h,
-        last.step.order,
-    ));
-    let reached = passes.last().map_or(0.0, |pass| pass.time);
     if let Some(first) = value["summary"].get_mut(0) {
         *first = Value::String(first_summary_line(passes, reached));
     }
@@ -949,7 +790,7 @@ mode = "keyboard"
             let packet = command.pack(&frame);
             let mut levels = Vec::new();
             let mut buffer = [0u8; 512];
-            let started = Instant::now();
+            let started = std::time::Instant::now();
             // The controller speaks first; until Rumoca answers (it is still compiling),
             // a lost command is sent again, as the C++ controller does.
             while levels.len() < 30 && started.elapsed() < Duration::from_secs(60) {
@@ -966,7 +807,7 @@ mode = "keyboard"
             (levels, before_stop)
         });
 
-        let ran = run(&scenario, None, stop, None, |batch| {
+        let ran = run(&scenario, None, stop, |batch| {
             lock(&passes).extend(batch);
         });
         let (levels, before_stop) = controller.join().expect("the controller");
@@ -1011,156 +852,6 @@ mode = "keyboard"
         for pair in data.solver_steps.windows(2) {
             assert_eq!(pair[1].start, pair[0].t, "{pair:?}");
         }
-    }
-
-    /// **A run being debugged is held at each solver step of the real run**, from the time
-    /// asked for. A stand-in for the debugger holds it by taking its time. Each step told
-    /// is one its pass then carries; every pass that ended before it was handed over
-    /// first; and the tank's level lies between the levels of the passes around it.
-    /// Released (the breakpoint switched off), the run goes on without telling steps, and
-    /// loses no pass.
-    #[test]
-    fn a_debugged_run_is_held_at_each_solver_step() {
-        let dir = std::env::temp_dir().join(format!("hrw-cosim-held-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("scenario folder");
-        std::fs::write(dir.join("TankLevel.mo"), TANK).expect("model");
-        let scenario = dir.join("rumoca-scenario.toml");
-        std::fs::write(
-            &scenario,
-            r#"
-[rumoca]
-version = "1"
-[model]
-file = "TankLevel.mo"
-name = "TankLevel"
-[sim]
-dt = 0.1
-mode = "lockstep"
-[locals.inflow]
-type = "float"
-default = 0.3
-[signals.model_inputs]
-q_in = "local:inflow"
-[input]
-mode = "keyboard"
-"#,
-        )
-        .expect("scenario");
-        const HOLDS: usize = 4;
-        let stop = Arc::new(AtomicBool::new(false));
-        // In the order they were told or handed over.
-        let passes: Arc<Batch> = Arc::default();
-        let told: Arc<Mutex<Vec<(LiveStep, usize)>>> = Arc::default();
-        let (all, steps) = (Arc::clone(&passes), Arc::clone(&told));
-        let stepping = Stepping {
-            steps: DebugSteps {
-                from: 0.25,
-                armed: true,
-            },
-            tell: Box::new(move |before, step| {
-                let mut all = lock(&all);
-                all.extend(before);
-                steps.lock().expect("the steps").push((step, all.len()));
-            }),
-            hold: Box::new(|index| {
-                if index < HOLDS {
-                    std::thread::sleep(HELD * 2);
-                }
-            }),
-        };
-        let (all, stopper) = (Arc::clone(&passes), Arc::clone(&stop));
-        let ran = run(
-            &scenario,
-            Some(SimPacingMode::AsFastAsPossible),
-            stop,
-            Some(stepping),
-            |batch| {
-                let mut all = lock(&all);
-                all.extend(batch);
-                if all.len() > 40 {
-                    stopper.store(true, Ordering::Relaxed);
-                }
-            },
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-        let made = ran.expect("the run ends when stopped");
-        let (passes, told) = (lock(&passes), told.lock().expect("the steps"));
-        let numbers: Vec<u64> = passes.iter().map(|pass| pass.pass).collect();
-        assert_eq!(numbers, (1..=made).collect::<Vec<_>>(), "no pass is lost");
-
-        // One more than the holds: only that one showed that nothing holds the run now.
-        assert_eq!(told.len(), HOLDS + 1);
-        assert!(told[0].0.step.t > 0.25, "nothing is told before the time");
-        let carried: Vec<&StepRow> = passes
-            .iter()
-            .flat_map(|pass| &pass.steps)
-            .filter(|step| step.t > 0.25)
-            .take(HOLDS + 1)
-            .collect();
-        assert_eq!(
-            told.iter().map(|(live, _)| &live.step).collect::<Vec<_>>(),
-            carried,
-            "the steps told are the run's own, in order"
-        );
-        let level = |pass: &Pass| pass.values.iter().find(|(n, _)| n == "h").unwrap().1;
-        for (live, before) in told.iter() {
-            assert!(
-                passes[*before].steps.contains(&live.step),
-                "told in its own pass: {live:?}"
-            );
-            let [(name, h)] = live.states.as_slice() else {
-                panic!("one state: {live:?}");
-            };
-            assert_eq!(name, "h");
-            // The tank fills or drains one way under a constant inflow, so its level at
-            // the step lies between two passes' levels.
-            let after = passes
-                .iter()
-                .position(|pass| pass.time >= live.step.t)
-                .expect("the run went on past the step");
-            let (low, high) = (level(&passes[after - 1]), level(&passes[after]));
-            assert!(
-                (low.min(high) - 1e-6..=low.max(high) + 1e-6).contains(h),
-                "h = {h} at t = {}, not between {low} and {high}",
-                live.step.t
-            );
-        }
-    }
-
-    /// Held inside a pass, the page data goes on through the steps taken so far: in the
-    /// step plots, and in the states' curves only. A variable that has no value at a step
-    /// is not reported as one the solver got wrong. Held in the first pass, the states are
-    /// all there is to draw.
-    #[test]
-    fn a_held_runs_data_goes_on_through_its_steps() {
-        let live = |start: f64, t: f64, h: f64| LiveStep {
-            step: StepRow {
-                start,
-                t,
-                h: t - start,
-                order: 1,
-            },
-            states: vec![("h".to_owned(), h)],
-        };
-        let steps = [live(0.1, 0.12, 0.488), live(0.12, 0.16, 0.486)];
-        let value = stepped_json(&[pass(1, 0.1, 0.49)], &steps, SimPacingMode::Lockstep);
-        assert_eq!(value["times"], json!([0.1, 0.12, 0.16]));
-        assert_eq!(value["series"][0]["values"], json!([0.49, 0.488, 0.486]));
-        assert_eq!(value["series"][1]["values"], json!([0.1, null, null]));
-        assert_eq!(value["series"][0]["segments"], json!([[0, 3]]));
-        assert_eq!(
-            value["diagnostics"]["steps"].as_array().map(Vec::len),
-            Some(2)
-        );
-        assert!(value["non_finite"].is_null(), "{}", value["non_finite"]);
-        let said = value["settings"].as_str().unwrap_or_default();
-        assert!(said.contains("held in pass 2"), "{said}");
-
-        let first = stepped_json(&[], &steps[..1], SimPacingMode::Lockstep);
-        assert_eq!(first["simulated"], true);
-        assert_eq!(first["times"], json!([0.12]));
-        assert_eq!(first["series"][0]["name"], "h");
-        assert_eq!(first["series"][0]["values"], json!([0.488]));
     }
 
     /// **A scenario no controller can reach says so, and names what it lacks** (Doug,

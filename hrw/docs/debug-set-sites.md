@@ -43,28 +43,15 @@ and deletes the file. Breakpoints **accumulate** across requests for the same mo
 The status bar shows the total count; clicking it clears all armed breakpoints manually.
 
 To **remove** a breakpoint, set `"action": "remove"` — the extension matches by file path and line,
-removes the breakpoint from VS Code, and updates the status bar. HRW used this automatically when a
-live debug session finished (all algorithm frames pushed), to prevent a SIGSTOP signal from the
-debugger hitting a breakpoint on an exiting thread.
-
-**That session-end removal is deleted.** It was an LLDB workaround written before the move to
-`cppvsdbg`, and **`cppvsdbg` will not re-bind a breakpoint at a location whose breakpoint left its
-active set earlier in the same debug session** — by removal *or* by being disabled. So the removal
-made every Debug press after the first arm a breakpoint VS Code drew hollow and that never fired
-(`ideas.md` #74). HRW still sends `action: "remove"` when a session fails to spawn, when the
-model changes, and at app exit.
+removes the breakpoint from VS Code, and updates the status bar.
 
 **Ack handshake**: after processing any request (add or remove), the extension writes
 `.hrw-bridge/breakpoint-ack.json`. **It reports a verdict, not merely that the request was read**
 (`ideas.md` #75) — `{"version": 2, "breakpointPresent": bool, "reason": …}` plus per-entry
 outcomes. `breakpointPresent` answers one question: *does an **enabled** breakpoint now exist at
 every requested line?* An already-present enabled breakpoint counts; a **disabled** one does not,
-and neither does a removal. A payload lacking `breakpointPresent` is the pre-#75 format — HRW
-treats it as "cannot say", tells the user to rebuild the extension, and runs unstepped. For live debug sessions, HRW polls for this file before spawning
-the algorithm thread — this guarantees the breakpoint is registered with LLDB before the first
-frame is pushed. The ack file is a simple `{"acked": true}` JSON; HRW deletes it after reading.
-`arm_live_trace_breakpoint` clears any stale ack before writing the request so only a fresh ack
-from the current request triggers the spawn.
+and neither does a removal. A payload lacking `breakpointPresent` is the pre-#75 format — from an extension
+not rebuilt since. HRW itself no longer reads the file *(since 2026-12-30)*; Claude can.
 
 | IR field | Phase / sub-phase | File · function | Assignment (find this) | Line hint |
 |---|---|---|---|---|
@@ -135,151 +122,31 @@ the two breakpoints in one session shows the two halves of Phase 2: *assign* the
 
 ---
 
-## Live debug stepping — algorithm animation synced to the VS Code debugger
+## Stepping through Rumoca
 
-The third animation mode: the user steps through algorithm code in the VS Code debugger and the HRW
-animation view updates in lockstep, showing each algorithmic decision as it happens.
+*(Until 2026-12-30 HRW also had "live debugging": a Debug button ran an algorithm again and
+stopped at each of its steps. It was removed that day; `../DECISIONS.md` says why.)*
 
-### Architecture
+Set an ordinary breakpoint, or press a ⏺ link in a walk, and let the real run stop there:
 
-No algorithm takes a `LiveTrace` *(corrected 2026-11-28: this named four `*_with_trace`
-functions that no longer exist)*. Rumoca calls an observation seam, and HRW's callback pushes
-each frame into a `LiveTrace<Frame>`, the producer half of an `mpsc` channel. Matching, tearing
-and reduction use `rumoca_phase_structural::preparation_trace::set_live_listener` during the
-real `prepare_runtime_observed` run; connections use the flatten trace. The animation struct holds the `Receiver<Frame>` and
-drains it via `try_iter()` each UI frame, auto-advancing the cursor to the latest frame.
+- **A compile**: start HRW with *Debug HRW (GPUI window)* and open or reload the model.
+- **A co-simulation, plant and controller together**: use *Debug Rumoca co-simulation*, which runs
+  the `rumoca` program itself on the co-simulation whose file is focused. Nothing is drawn, and
+  every Rumoca crate that runs the simulation is unoptimised, so all variables can be read. Close
+  HRW first (both use the same ports), start it, and when its terminal says `Ready.` start *Debug
+  co-simulation controller*. At the end, press `q` in Rumoca's terminal.
 
-The producer and consumer share no application-level lock — the `Sender` and `Receiver`
-use the channel's internal synchronization only.
-
-When the debugger pauses the algorithm thread at `live_trace_breakpoint`, the UI shows the
-current state. When the user continues (F5), the next frame is pushed and the UI updates.
-
-### How to use it
-
-1. **Launch HRW under the debugger** (F5).
-2. **Load a model** in HRW (File → Open…).
-3. **Navigate to the Structural or Index Reduction tab**, then select the **Matching**,
-   **BLT**, or **Reduction** animation sub-tab.
-4. **Click the "Debug" button** — this automatically arms a breakpoint on
-   `live_trace_breakpoint` via the HRW Debugger Bridge extension, then spawns a dedicated
-   algorithm thread. The thread first calls `wait_for_debugger()` which hits the breakpoint
-   *before* any algorithm work begins — your first Continue (F5) starts the algorithm from
-   step zero, so no steps are missed. After each frame is pushed, a 20ms delay lets the HRW
-   UI render, then the breakpoint fires again. Each subsequent Continue (F5) advances one step.
-5. **Inspect locals**: at the breakpoint, `frame_index` tells you which step you're on
-   (`usize::MAX` on the startup gate, then 0, 1, 2, …). Step up one frame to reach the
-   algorithm code (`run_augment_search`, `strongconnect`, or `tear_with_priority`) where the
-   full local state is in scope.
-6. **Re-run**: after the session finishes, the Debug button reappears — click it to start a new
-   live session.
-
-### Breakpoint sites for live stepping
-
-| Algorithm | File | Function | Line to break on |
+| What | File | Function | Where to stop |
 |---|---|---|---|
-| **All** (recommended) | `hrw/src/live_trace.rs` | `live_trace_breakpoint` | the `LAST_FRAME_INDEX.store` line |
-| **Matching** (per-step) | `crates/rumoca-phase-structural/src/matching.rs` | `emit` | the `observer.observe(…)` line |
-| **Tarjan** (traversal) | `crates/rumoca-phase-structural/src/tarjan.rs` | `TarjanState::emit` | the `observer.observe(…)` line |
-| **Tearing** (per-pass) | `crates/rumoca-phase-structural/src/tearing.rs` | `emit` | the `observer.observe(…)` line |
-| **Index reduction** (per round) | `crates/rumoca-phase-structural/src/dae_transform.rs` | `reduce_from_first_round` | the `observer.observe(ReductionEvent::Round {…})` line, condition `round_number == 2` (the Direct lane's round counter, a plain `u32`) |
+| **Matching**, each step | `crates/rumoca-phase-structural/src/matching.rs` | `emit` | the `observer.observe(…)` line |
+| **Tarjan**, each step | `crates/rumoca-phase-structural/src/tarjan.rs` | `TarjanState::emit` | the `observer.observe(…)` line |
+| **Tearing**, each step | `crates/rumoca-phase-structural/src/tearing.rs` | `emit` | the `observer.observe(…)` line |
+| **Index reduction**, each round | `crates/rumoca-phase-structural/src/dae_transform.rs` | `reduce_from_first_round` | the `observer.observe(ReductionEvent::Round {…})` line; `round_number` counts the Direct lane's rounds, and `state.round_number` further down counts the Holonomic lane's |
+| **The solver**, each step | `crates/rumoca-solver/src/fmi_me/session.rs` | `take_one_numerical_step` | its first line; the condition `/nat request.current.time > 5.0` starts the stops at 5 s |
 
-The recommended site is `live_trace_breakpoint` — it is `#[inline(never)]` and non-generic, so the
-debugger resolves it to a single unambiguous address. The `frame_index` parameter tells you which
-step you're on — `usize::MAX` on the startup gate (before the algorithm starts), then 0, 1, 2, …
-for real frames.
+These functions are generic over their observer, so the debugger may stop in more than one copy
+of a line. Up one frame from `emit` is the algorithm: `next_augment_step` or `run_augment_search`
+for matching, `strongconnect` for Tarjan, `tear_with_priority` for tearing. A model is prepared
+more than once in a compile, so check the call stack for which preparation it is.
 
-**Prefer it over the three per-algorithm rows, and the reason changed on v0.10.0.** Those `emit`
-functions are **generic over the observer** (`observer: &mut impl StructuralObserver`), so each is
-monomorphized twice: once for the recorder HRW passes, and once for `()`, whose `observe` body is
-empty and costs an untraced compile nothing. A breakpoint placed by line number can bind to either
-instantiation, and the one that matters is whichever the live session happens to use. **The
-non-generic anchor has no such ambiguity**, which is why it exists.
-
-**But those `emit` sites are worth knowing anyway, because of what replaced what.** Before
-v0.10.0, HRW stepped `maximum_matching_with_trace` and `tarjan_scc_with_trace` — *second
-implementations* kept beside the real ones for the sake of being watchable. Breaking in one of
-them showed you a faithful copy of the algorithm, not the algorithm. **Now there is one
-implementation and the observer is a seam through it**, so a breakpoint at `emit` is on the path a
-production compile takes, with tracing contributing an empty function body. Stepping **up** one
-frame from `emit` lands in the real algorithm: `next_augment_step` or `run_augment_search` for
-matching, `strongconnect` and its `enter`/`descend`/`pop_scc` helpers for Tarjan, `tear_with_priority`
-for tearing.
-
-**The Index reduction row (added 2026-12-17) is on the path that simulates.** Solve lowering's
-state selection calls `prepare_for_solve_from_source` (`dae_transform/source_analysis.rs`), which
-reduces through `reduce_from_first_round` with `AmbientReduction` as its observer, so a break
-there is in the real run, not a re-run. `round_number` counts the Direct lane's rounds; the
-Holonomic lane counts in `state.round_number` further down the same file. The live session is
-`live_trace::spawn_reduction_live`, fed by `preparation_trace::set_live_listener`. Like the rows
-above, the function is generic over its observer (`AmbientReduction` on the solve path,
-`ReductionRecorder` under `inspect_prepare_for_solve`), so the line can bind to more than one
-instantiation; the live session uses `AmbientReduction`. The two paragraphs below are history.
-
-*Corrected 2026-11-03:* this paragraph said the upstream seam was unreachable because
-`ReductionObserver` and `ReductionEvent` are `pub(super)`. They are — and that is the design, as
-it is for `inspect_sort`. The **public** entry is
-`rumoca_phase_structural::inspect_prepare_for_solve`, which erases the observer type and returns
-an owned `ReductionReport`. A reduction can be observed today; the re-model is HRW-side work.
-
-Breakpoints for it, once the pane exists, go on `ReductionRecorder`'s classification in
-`dae_transform/observation.rs` — the same relationship the rows above have to each algorithm's
-`emit`.
-
-### A co-simulation's solver, step by step
-
-*Debug*, beside *Start co-simulation* on a scenario's Simulation tab, uses the same breakpoint
-*(2026-12-29)*. It is Rumoca's one run, not a second one, and there is no startup gate: the first
-stop is the first solver step that ends after the time typed in *from t =*.
-
-1. Start HRW with *Debug HRW (GPUI window)*, and the controller with no timeout (*Debug
-   co-simulation controller* does this); otherwise it gives up while the plant is held.
-2. Each Continue (F5, with HRW's session chosen) draws one more accepted step.
-3. The stop is on the solver's own thread. Up the call stack, in Rumoca:
-   `report_accepted_step`, `take_one_numerical_step` (`rumoca-solver`, `fmi_me/session.rs`),
-   `advance_one_accepted_step`, `advance_to`. Those crates are lightly optimised, so some
-   variables show as unavailable.
-4. Switch the breakpoint off to run on at full speed. Switched on again, it stops the run at the
-   next step, which may not be drawn until the one after.
-
-A state's curve can reach past the end of its pass and come back when the pass ends: the last
-step usually goes beyond it, and Rumoca answers the pass from inside that step.
-
-**The same run without HRW** *(2026-12-29)*: *Debug Rumoca co-simulation* runs the `rumoca` program
-itself on the co-simulation whose file is focused. Nothing is drawn, and every Rumoca crate that
-runs the simulation is unoptimised, so all variables can be read. Close HRW first (both use the
-same ports), set a breakpoint in `take_one_numerical_step`, start it, and when its terminal says
-`Ready.` start *Debug co-simulation controller*. At the end, press `q` in Rumoca's terminal.
-
-### Thread model
-
-```
-UI thread                     Algorithm thread (matching-debug / tarjan-debug / tearing-debug)
-──────────                    ─────────────────────────────────────────────────────────────────
-clicks "Debug"  ──►           spawns thread with LiveTrace producer (owns Sender)
-                               calls wait_for_debugger() → breakpoint fires
-drains Receiver  ◄── channel ── pushes frames via Sender
-  each UI frame               ◄── debugger pauses at live_trace_breakpoint ──►
-shows current frame
-```
-
-The UI thread never blocks — it drains the `mpsc::Receiver` via `try_iter()` (non-blocking,
-no shared lock with the producer). The algorithm thread sends frames through the channel;
-the two sides share no explicit mutex, so debugger step-over cannot deadlock on HRW code.
-
-**Historical — step-over deadlocks on WSL2 (no longer applicable).** Under WSL2, LLDB's
-step-over deadlocked on multi-threaded Rust programs (symptom: a spinning "Local variables"
-indicator), in both single-thread and all-threads mode. The root cause was WSL2's ptrace
-implementation. Development moved to native Windows, where the debugger uses Windows debug
-APIs and the deadlock does not occur.
-
-**Stepping.** Under CodeLLDB, VS Code's F10/F11 step only the *selected* thread, which freezes
-the UI thread and leaves the animation stale — live trace then gives you nothing that replay
-does not. Continue (F5) runs all threads, which is why it advances the animation; use it under
-*Debug HRW (GPUI window)*. *(The egui window's launch entries defined all-threads aliases —
-`ns`, `si`, `so` — typed in the Debug Console; the GPUI entry has none.)*
-
-Live trace on Windows has several other environmental requirements — a linker-folding hazard
-in the anchor itself, the build profile, and the GPU backend. See
-[`setup-windows.md`, *Live trace debugging*](setup-windows.md#live-trace-debugging--why-each-precaution-exists)
-and [`../README.md`](../README.md).
+F10 and F11 step only the selected thread; Continue (F5) runs them all.

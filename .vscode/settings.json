@@ -4,7 +4,7 @@
   //
   // NOTE: the CodeLens builds its own debug configuration and does NOT read
   // launch.json — so it gets neither WGPU_BACKEND=gl nor the all-threads
-  // stepping aliases. Launch live trace sessions from the launch-configuration
+  // stepping aliases. Launch from the launch-configuration
   // dropdown instead. See hrw/docs/architecture.md.
   "rust-analyzer.debug.engine": "vadimcn.vscode-lldb",
 

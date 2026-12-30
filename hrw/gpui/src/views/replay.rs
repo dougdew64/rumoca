@@ -18,13 +18,13 @@ use super::camera::{Camera, pan_and_zoom};
 use super::matrix::{LEAST_PICTURE, Mark, Picture, Shows, element, pointed_out};
 use super::*;
 use crate::widgets::{SliderState, button, slider, tip};
-use hrw::LiveState;
 
 /// The time between steps can be set from 50 ms to 2 s.
 const INTERVAL: (f64, f64) = (50.0, 2000.0);
-/// The height of the step's headline and of its progress line, fixed so that the picture
-/// below does not jump from step to step.
-const WORDS_HEIGHT: f32 = 44.0;
+/// The most room a step's headline takes above a picture, five lines, and its progress, three.
+/// Up to that, the room is what the replay's longest one needs ([`Replay::steady`]).
+const HEADLINE_MOST: f32 = 131.0;
+const PROGRESS_MOST: f32 = 69.0;
 /// Tearing's solve sequence: the width of its step column and of each name column.
 const STEP_COLUMN: f32 = 90.0;
 const NAME_COLUMN: f32 = 160.0;
@@ -92,11 +92,11 @@ impl Scene {
 }
 
 pub struct Replay {
-    slug: String,
     data: Value,
     scene: Scene,
-    live: LiveState,
     cursor: usize,
+    /// The steps whose headline and whose progress are the longest.
+    longest: (usize, usize),
     /// Milliseconds between steps.
     interval: f64,
     speed: SliderState,
@@ -111,9 +111,8 @@ impl Replay {
         let seconds = data["interval"].as_f64().unwrap_or(0.5);
         let mut this = Self {
             scene: Scene::new(slug, data)?,
-            slug: slug.to_owned(),
-            live: LiveState::Idle,
             cursor: 0,
+            longest: longest(items(&data["frames"])),
             interval: (seconds * 1000.0).clamp(INTERVAL.0, INTERVAL.1),
             speed: SliderState::default(),
             playing: None,
@@ -202,32 +201,28 @@ impl Replay {
     // ---- Drawing ----
 
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        // While a live run goes, the debugger decides the step.
-        let free = !self.live.is_busy();
         let (playing, last) = (self.is_playing(), self.cursor + 1 >= self.len());
-        let can_back = free && !playing && self.cursor > 0;
-        let can_step = free && !playing && !last;
+        let can_back = !playing && self.cursor > 0;
+        let can_step = !playing && !last;
         let play = if playing {
             button("play", "\u{23f8} Pause", true)
                 .on_click(cx.listener(|this, _, _, cx| this.pause(cx)))
         } else {
-            button("play", "\u{25b6} Play", free).when(free, |b| {
-                b.on_click(cx.listener(|this, _, _, cx| this.play(cx)))
-            })
+            button("play", "\u{25b6} Play", true)
+                .on_click(cx.listener(|this, _, _, cx| this.play(cx)))
         };
-        let reset = button("reset", "\u{23ee} Reset", free).when(free, |b| {
-            b.on_click(cx.listener(|this, _, _, cx| {
+        let reset =
+            button("reset", "\u{23ee} Reset", true).on_click(cx.listener(|this, _, _, cx| {
                 this.pause(cx);
                 this.seek(0, cx);
-            }))
-        });
+            }));
         let back = button("back", "\u{25c0} Back", can_back)
             .when(can_back, |b| {
                 b.on_click(cx.listener(|this, _, _, cx| {
                     this.seek(this.cursor.saturating_sub(1), cx);
                 }))
             })
-            .when(free && !playing && !can_back, |b| {
+            .when(!playing && !can_back, |b| {
                 b.tooltip(tip("Already at the first frame"))
             });
         let step = button("step", "Step \u{25b6}", can_step)
@@ -236,7 +231,7 @@ impl Replay {
                     this.seek(this.cursor + 1, cx);
                 }))
             })
-            .when(free && !playing && last, |b| {
+            .when(!playing && last, |b| {
                 b.tooltip(tip("Already at the last frame"))
             });
         let speed = slider(
@@ -269,52 +264,20 @@ impl Replay {
                     .child(speed)
                     .child(format!("{:.0} ms", self.interval)),
             )
-            .children(self.debug(cx))
-            .children(self.live.badge().map(|(words, colour)| {
-                div()
-                    .debug_selector(|| "live-badge".into())
-                    .text_color(rgb(hrw::colors::rgb24(colour)))
-                    .child(words)
-            }))
     }
 
-    /// The steps of a live run are counted as they come, so its label has no total yet.
-    /// Until it starts, the recorded steps are still on screen, and are labelled as such.
     fn label(&self) -> String {
-        let of = match self.live {
-            LiveState::Arming => LiveState::Idle,
-            live => live,
-        };
-        hrw::frame_label(self.cursor, self.len(), of)
-    }
-
-    /// *Debug*, on a replay whose phase can be run again under the debugger.
-    fn debug(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let kind = LiveKind::of_view(&self.slug)?;
-        let free = !self.live.is_busy();
-        Some(
-            button("debug", "Debug", free)
-                .tooltip(tip(if free {
-                    "Run this phase again, stopping in VS Code at every step: Continue (F5) \
-                     goes to the next. HRW must have been started by VS Code\u{2019}s debugger."
-                } else {
-                    "This phase is being run live"
-                }))
-                .when(free, |b| {
-                    b.on_click(cx.listener(move |this, _, _, cx| {
-                        this.pause(cx);
-                        cx.emit(ViewEvent::Debug(kind));
-                    }))
-                }),
-        )
+        hrw::frame_label(self.cursor, self.len())
     }
 
     /// The step's headline: its sign, and what happened, in the step's colour if it has one.
     fn headline(&self) -> gpui::Div {
-        let frame = self.frame();
+        Self::headline_of(self.frame()).debug_selector(|| "headline".into())
+    }
+
+    fn headline_of(frame: &Value) -> gpui::Div {
         let colour = frame["color"].as_str().map(theme::css);
         div()
-            .debug_selector(|| "headline".into())
             .flex()
             .gap_2()
             .text_size(theme::size(16.0))
@@ -335,9 +298,8 @@ impl Replay {
             .child(text(t))
     }
 
-    /// Matching's and the graph's words: the step, the goal, and how far it has got.
-    fn picture_words(&self) -> gpui::Div {
-        let frame = self.frame();
+    /// How far matching or the graph has got at `frame`.
+    fn progress_of(&self, frame: &Value) -> gpui::Div {
         let matching = matches!(self.scene, Scene::Matching { .. });
         let progress = if matching {
             let colour = if frame["complete"] == true {
@@ -358,27 +320,75 @@ impl Replay {
         } else {
             strings(&frame["notes"])
         };
-        // Fixed heights, so that the picture below does not jump from step to step.
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_x_2()
+            .child(progress)
+            .children(notes.into_iter().map(|note| dim(note).min_w_0()))
+    }
+
+    /// Matching's and the graph's words: the step, the goal, and how far it has got.
+    fn picture_words(&self) -> gpui::Div {
         div()
             .flex_none()
             .flex()
             .flex_col()
             .gap_1()
-            .child(
-                self.headline()
-                    .h(theme::size(WORDS_HEIGHT))
-                    .overflow_hidden(),
-            )
+            .child(self.steady(
+                "headline-room",
+                HEADLINE_MOST,
+                Self::headline_of(&self.data["frames"][self.longest.0]),
+                self.headline(),
+            ))
             .child(dim(format!("Goal: {}", text(&self.data["goal"]))))
             .child(
+                self.steady(
+                    "progress-room",
+                    PROGRESS_MOST,
+                    self.progress_of(&self.data["frames"][self.longest.1]),
+                    self.progress_of(self.frame())
+                        .debug_selector(|| "progress".into()),
+                ),
+            )
+    }
+
+    /// The words of this step, `now`, in the room the replay's `longest` needs, so that the
+    /// picture below does not jump from step to step. The two lie side by side, each as wide
+    /// as the pane: the longest is laid out but not drawn, and a margin of minus one width
+    /// brings `now` back over it. Past `most`, the room stops growing and `now` scrolls.
+    fn steady(
+        &self,
+        name: &'static str,
+        most: f32,
+        longest: gpui::Div,
+        now: gpui::Div,
+    ) -> gpui::Div {
+        let most = theme::size(most);
+        div()
+            .debug_selector(move || name.into())
+            .w_full()
+            .flex()
+            .items_start()
+            .child(
                 div()
-                    .h(theme::size(WORDS_HEIGHT))
+                    .w_full()
+                    .flex_none()
+                    .max_h(most)
                     .overflow_hidden()
-                    .flex()
-                    .flex_wrap()
-                    .gap_x_2()
-                    .child(progress)
-                    .children(notes.into_iter().map(|note| dim(note).min_w_0())),
+                    .invisible()
+                    .child(longest),
+            )
+            .child(
+                div()
+                    // Named by the step too, so that each step starts at its first line.
+                    .id((name, self.cursor))
+                    .w_full()
+                    .flex_none()
+                    .ml(gpui::relative(-1.0))
+                    .max_h(most)
+                    .overflow_y_scroll()
+                    .child(now),
             )
     }
 
@@ -532,6 +542,21 @@ fn lines() -> gpui::Div {
     div().flex().flex_col().gap_1()
 }
 
+/// Which steps say the most, in their headline and in their progress, by letters.
+fn longest(frames: &[Value]) -> (usize, usize) {
+    let most = |size: fn(&Value) -> usize| {
+        let steps = frames.iter().enumerate();
+        steps.max_by_key(|(_, f)| size(f)).map_or(0, |(i, _)| i)
+    };
+    (
+        most(|f| text(&f["heading"]).len()),
+        most(|f| {
+            let notes = strings(&f["notes"]);
+            text(&f["unmatched"]).len() + notes.iter().map(String::len).sum::<usize>()
+        }),
+    )
+}
+
 fn dim(text: String) -> gpui::Div {
     div().text_color(rgb(theme::WEAK)).child(text)
 }
@@ -571,43 +596,8 @@ impl StageView for Replay {
             which: self.scene.name(),
             step: self.cursor,
             steps: self.len(),
-            live: self.live,
             says: (!self.is_empty()).then(|| hrw::report_replay::frame_context(self.frame())),
         })
-    }
-
-    fn live(&mut self, news: LiveNews, cx: &mut Context<Self>) {
-        match news {
-            LiveNews::Arming => {
-                self.playing = None;
-                self.live = LiveState::Arming;
-            }
-            LiveNews::NotStarted => self.live = LiveState::Idle,
-            LiveNews::Started(opening) => {
-                if let Some(scene) = Scene::new(&self.slug, &opening) {
-                    self.scene = scene;
-                }
-                self.data = opening;
-                self.cursor = 0;
-                self.live = LiveState::Running;
-                let followed = std::mem::take(&mut self.followed);
-                self.follow(&followed, cx);
-            }
-            LiveNews::Steps(steps) => {
-                if let Some(frames) = self.data["frames"].as_array_mut() {
-                    frames.extend(steps);
-                }
-                self.cursor = self.len().saturating_sub(1);
-                self.settle();
-            }
-            LiveNews::Finished(steps) => {
-                self.data["frames"] = Value::Array(steps);
-                self.cursor = self.len().saturating_sub(1);
-                self.live = LiveState::Finished;
-                self.settle();
-            }
-        }
-        cx.notify();
     }
 
     fn aim(&mut self, equation: usize, cx: &mut Context<Self>) -> bool {
@@ -638,13 +628,10 @@ impl Render for Replay {
             .flex_col()
             .gap_2()
             .text_size(theme::size(14.0));
-        if self.is_empty() && self.live == LiveState::Idle {
+        if self.is_empty() {
             return page.child(dim(self.label()));
         }
         let page = page.child(self.controls(cx));
-        if self.is_empty() {
-            return page;
-        }
         let canvas_under =
             |page: gpui::Stateful<gpui::Div>, words: gpui::Div, canvas: gpui::AnyElement| {
                 page.child(words).child(
@@ -1128,7 +1115,7 @@ mod tests {
         assert!(bottom >= BORDER, "room under the last row for its names");
     }
 
-    /// Live news moves the cursor to the newest step, and a link's step is checked.
+    /// A link's step is checked, and a refused one moves nothing.
     #[gpui::test]
     fn the_cursor_stays_on_a_step(cx: &mut gpui::TestAppContext) {
         let data = replay("MatchingAnim");
@@ -1139,16 +1126,6 @@ mod tests {
             assert!(r.seek_step(n - 1, cx));
             assert!(!r.seek_step(n, cx), "no step past the last");
             assert_eq!(r.cursor(), n - 1);
-            let mut opening = data.clone();
-            opening["frames"] = Value::Array(Vec::new());
-            r.live(LiveNews::Started(opening), cx);
-            assert_eq!((r.cursor(), r.len()), (0, 0));
-            r.live(LiveNews::Steps(frames[..2].to_vec()), cx);
-            assert_eq!((r.cursor(), r.len()), (1, 2), "the newest step is shown");
-            r.live(LiveNews::Finished(frames.clone()), cx);
-            assert_eq!((r.cursor(), r.len()), (n - 1, n));
-            r.live(LiveNews::Finished(Vec::new()), cx);
-            assert_eq!(r.cursor(), 0, "no steps leaves the cursor at the start");
         });
     }
 }

@@ -214,10 +214,6 @@ pub enum HrwLink {
     /// The moment is where a replay's content lives: "the algorithm gives up here",
     /// "this is the tear that cascades". Naming only the view leaves the reader to find
     /// it by scrubbing.
-    ///
-    /// **Recorded playback only.** A live session has no meaningful frame count until
-    /// it ends — that was a real bug Doug caught — so a frame index cannot mean anything
-    /// stable there. Seeking a live view is refused like any out-of-range frame.
     SeekFrame(StageKind, SubView, usize),
     /// `hrw://stage/<Stage>/<SubView>/node/<path>` — open a stage tree and **point at a
     /// node**, expanding its ancestors and scrolling it into view.

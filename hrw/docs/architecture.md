@@ -238,16 +238,16 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**92 modules, 98,246 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**89 modules, 94,959 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 11,819 |
-| `worker.rs` | 8,319 |
-| `compile_report.rs` | 7,363 |
-| `bridge.rs` | 5,478 |
+| `worker/tests.rs` | 11,774 |
+| `worker.rs` | 8,159 |
+| `compile_report.rs` | 7,366 |
+| `bridge.rs` | 4,863 |
 | `fidelity.rs` | 3,617 |
-| `doc_citations.rs` | 3,357 |
+| `doc_citations.rs` | 3,355 |
 | `figure.rs` | 2,389 |
 | `context_hook.rs` | 2,163 |
 | `walk_writer.rs` | 2,058 |
@@ -255,37 +255,35 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `diagnostics.rs` | 1,559 |
 | `stage_summaries.rs` | 1,547 |
 | `survey.rs` | 1,336 |
-| `cosim.rs` | 1,324 |
 | `simulation_view.rs` | 1,308 |
-| `lib.rs` | 1,283 |
-| `matching_anim.rs` | 1,233 |
 | `walk_marks.rs` | 1,191 |
 | `tree_facts.rs` | 1,148 |
+| `matching_anim.rs` | 1,126 |
 | `parse_view.rs` | 1,110 |
 | `flatten_view.rs` | 1,102 |
 | `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,036 |
 | `worker/preparation.rs` | 1,030 |
-| `links.rs` | 1,007 |
+| `lib.rs` | 1,026 |
+| `cosim.rs` | 1,015 |
+| `links.rs` | 1,003 |
 | `instance_view.rs` | 998 |
 | `dae_expr_format.rs` | 971 |
 | `field_help.rs` | 933 |
-| `connection_anim.rs` | 921 |
 | `links/tests.rs` | 893 |
-| `tearing_anim.rs` | 863 |
+| `connection_anim.rs` | 860 |
 | `diagram.rs` | 826 |
-| `tarjan_anim.rs` | 814 |
 | `identifier_index.rs` | 809 |
+| `tearing_anim.rs` | 800 |
 | `spyplot.rs` | 786 |
-| `reduction_anim.rs` | 768 |
+| `tarjan_anim.rs` | 744 |
 | `pantelides_ladder.rs` | 741 |
 | `plot_labels.rs` | 714 |
 | `expr_format.rs` | 672 |
+| `reduction_anim.rs` | 671 |
 | `asking.rs` | 665 |
-| `live_trace.rs` | 654 |
-| `playback.rs` | 631 |
 | `arch_doc.rs` | 628 |
-| `compiled.rs` | 625 |
+| `compiled.rs` | 622 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
 | `curve_point.rs` | 580 |
@@ -297,15 +295,15 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `source_tokens.rs` | 525 |
 | `finding.rs` | 524 |
 | `source_view.rs` | 522 |
-| `pre_lowering_anim.rs` | 518 |
+| `pre_lowering_anim.rs` | 490 |
 | `instance_tree.rs` | 480 |
 | `stage_view.rs` | 470 |
 | `variable_browser.rs` | 469 |
 | `index_reduction_view.rs` | 468 |
+| `playback.rs` | 445 |
 | `sweep_watchdog.rs` | 430 |
 | `gate_policy.rs` | 427 |
-| `live_debug.rs` | 395 |
-| `report_replay.rs` | 393 |
+| `report_replay.rs` | 389 |
 | `report_matrix.rs` | 386 |
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 376 |
@@ -320,12 +318,11 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `models.rs` | 283 |
 | `report.rs` | 265 |
 | `source_summary.rs` | 259 |
-| `matching_ledger.rs` | 239 |
 | `test_support.rs` | 233 |
 | `worker/test_msl.rs` | 221 |
 | `timing.rs` | 200 |
 | `report_source.rs` | 192 |
-| `walk_breakpoints.rs` | 150 |
+| `matching_ledger.rs` | 159 |
 | `pointing.rs` | 140 |
 | `json_read.rs` | 119 |
 | `matrix_marks.rs` | 114 |
@@ -334,5 +331,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **98,246** |
+| **total** | **94,959** |
 <!-- END GENERATED module-sizes -->

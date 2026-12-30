@@ -1,49 +1,18 @@
 //! Frame playback shared by every animated algorithm view.
 //!
-//! ## What this replaces
-//!
-//! `MatchingAnimation`, `TarjanAnimation` and `ReductionAnimation` each carried
-//! the *same seven fields* — `frames`, `cursor`, `playing`, `interval`,
-//! `elapsed`, `live_rx`, `live_done` — differing only in the frame type. On top
-//! of them sat five methods (`position`, `is_live`, `live_finished`,
-//! `live_state`, `is_empty`) that were **byte-identical** in all three files,
-//! plus ~30 lines of identical timing prologue at the top of each `ui()`.
-//! `ReductionAnimation` was those seven fields and nothing else.
-//!
-//! The duplication was logged and *deliberately deferred* — Phase 7 reworks the
-//! animation views, and de-duplicating early risks churn. What changed the
-//! calculus is `docs/ideas.md` #40, which adds a **fourth** animated view
-//! (`pre()` lowering) before Phase 7 arrives. Copying the pattern a fourth time
-//! would leave Phase 7 four near-duplicates instead of three, so the debt was
-//! paid first — and the new view is built on this rather than beside it.
+//! A replay's frames were recorded during the compile. Playing them on a timer is the
+//! window's (`hrw/gpui/src/views/replay.rs`). Until 2026-12-30 an animation could also be
+//! *live*, its frames arriving one at a time from a phase run again under the debugger
+//! (`DECISIONS.md`, that day).
 //!
 //! ## Why a generic struct rather than a trait
 //!
-//! A trait would have shared the *behaviour* and left the seven fields declared
-//! three times, so the state could still drift. Composition shares both: an
-//! animation owns a `Playback<T>` and adds only what is genuinely its own —
-//! `MatchingAnimation` keeps `n_eq`/`n_var`/names/rows, `ReductionAnimation`
-//! keeps nothing at all. [`Animated`] is the small trait *on top*,
-//! for the parts that cannot be generic (what the current frame *means*).
-//!
-//! ## Live sessions
-//!
-//! An animation is in one of two modes, and the same type covers both:
-//!
-//! - **Recorded** — frames computed during compilation. Playing them on a timer is
-//!   the window's (`hrw/gpui/src/views/replay.rs`); the egui window's play/pause
-//!   timing state lived here until 2026-12-16.
-//! - **Live** — an algorithm thread pushes frames through an `mpsc` channel as a
-//!   debugger steps it. The cursor follows the newest frame, and `live_done` reports
-//!   completion without taking a lock, so LLDB's post-step variable evaluation
-//!   never contends with the producer.
-
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
+//! A trait would share the *behaviour* and leave the state declared in every view, where it
+//! could drift. Composition shares both: an animation owns a `Playback<T>` and adds only
+//! what is genuinely its own. [`Animated`] is the small trait *on top*, for the parts that
+//! cannot be generic (what the current frame *means*).
 
 use serde_json::Value;
-
-use crate::LiveState;
 
 /// What every animated algorithm view can say about itself.
 ///
@@ -59,7 +28,7 @@ use crate::LiveState;
 ///
 /// **`current_frame_context` is why this trait exists now rather than later.**
 /// The capture's `view.animation` used to emit position only — `which`,
-/// `frame`, `frame_count`, `live_state` — so a question asked while paused on
+/// `frame`, `frame_count` — so a question asked while paused on
 /// frame 12 told Claude *where* the user was but not *what they were looking
 /// at*, since frames live only in memory. Each view already computes a
 /// human-readable description of the current step in order to draw it; this
@@ -69,18 +38,12 @@ pub trait Animated {
     /// `(cursor, frame count)`.
     fn position(&self) -> (usize, usize);
 
-    fn live_state(&self, arming: bool) -> LiveState;
-
-    /// What the frame under the cursor shows. `None` before the first frame of
-    /// a live session has arrived — a real state, not a failure.
+    /// What the frame under the cursor shows. `None` when there are
+    /// no frames.
     fn current_frame_context(&self) -> Option<Value>;
 
-    /// Take in the frames a live session has delivered since the last call.
-    fn sync_live(&mut self);
-
     /// Frame `i` as the page data has it: one entry of the replay's `frames`. `None` past
-    /// the end. A live session sends its frames to the GPUI window with this, one at a
-    /// time; the recorded replay is all of them.
+    /// the end.
     fn frame_json(&self, i: usize) -> Option<Value>;
 
     /// Jump to frame `n`, for `hrw://…/frame/<n>`. `false` when the frame does not
@@ -91,63 +54,19 @@ pub trait Animated {
     fn seek(&mut self, n: usize) -> bool;
 }
 
-/// Cursor and live-session state for a sequence of algorithm frames.
+/// The frames of one algorithm's run, and a cursor on them.
 ///
 /// `T` is the frame type — `MatchingFrame`, `TarjanFrame`,
 /// `IndexReductionFrame`, and whatever #40 adds.
 pub struct Playback<T> {
     frames: Vec<T>,
     cursor: usize,
-    /// Receiver end of the live trace channel. The animation drains new frames
-    /// from it without contending on the producer's lock.
-    live_rx: Option<mpsc::Receiver<T>>,
-    /// Whether the live algorithm thread has finished. Atomic rather than
-    /// mutex-guarded so a debugger evaluating variables after each step cannot
-    /// block the producer.
-    live_done: Arc<AtomicBool>,
 }
 
 impl<T> Playback<T> {
-    /// Playback over frames already computed during compilation.
-    ///
-    /// `live_done` starts **true** because that is the honest answer to *"is a
-    /// live session still running?"* for frames that came out of a compile —
-    /// **and for no other reason, which is a correction.** This doc used to say
-    /// `live_debug_lifecycle` released a stray breakpoint on the strength of it.
-    /// That function no longer exists, and the breakpoint-cleanup safety net it
-    /// names was deliberately deleted (`docs/ideas.md` #74): releasing the anchor
-    /// when nothing was in flight is what stopped the *next* Debug press
-    /// working. What releases it now is the window's `live_debug::Breakpoint::release`
-    /// calls (`hrw/gpui/src/window/debug.rs`) — a failed start, another model opened,
-    /// the window quitting — and **not one of those reads a [`LiveState`], so none of them can see
-    /// this flag.**
-    ///
-    /// **Measured 2026-08-20, because the field still looks load-bearing:**
-    /// flipping this to `false` fails exactly **one** test in the suite,
-    /// `tests::a_recorded_animation_reports_no_running_session`, which reads it
-    /// directly. Every other reader arrives through [`Self::live_state`], which
-    /// consults `live_finished()` only inside `if self.is_live()` — and a
-    /// recorded playback has no `live_rx`, so the flag is unreachable from
-    /// there. It is `true` because it is true, not because something depends
-    /// on it.
+    /// Playback over frames recorded during the compile.
     pub fn recorded(frames: Vec<T>) -> Self {
-        Self {
-            frames,
-            cursor: 0,
-            live_rx: None,
-            live_done: Arc::new(AtomicBool::new(true)),
-        }
-    }
-
-    /// Playback fed by a live algorithm thread. Starts empty — frames arrive as
-    /// the debugger advances the producer.
-    pub fn live(rx: mpsc::Receiver<T>, done: Arc<AtomicBool>) -> Self {
-        Self {
-            frames: Vec::new(),
-            cursor: 0,
-            live_rx: Some(rx),
-            live_done: done,
-        }
+        Self { frames, cursor: 0 }
     }
 
     /// Where playback stands: `(cursor, frame count)`.
@@ -186,56 +105,14 @@ impl<T> Playback<T> {
         self.cursor
     }
 
-    /// The frame under the cursor, or `None` before any frame has arrived.
+    /// The frame under the cursor, or `None` when there are none.
     pub fn current(&self) -> Option<&T> {
         self.frames.get(self.cursor)
     }
 
-    fn is_live(&self) -> bool {
-        self.live_rx.is_some()
-    }
-
-    fn live_finished(&self) -> bool {
-        self.live_done.load(Ordering::Acquire)
-    }
-
-    /// Nothing to show: no recorded frames and no live session to produce any.
+    /// Nothing to show.
     pub fn is_empty(&self) -> bool {
-        self.frames.is_empty() && self.live_rx.is_none()
-    }
-
-    /// Map the raw live-session flags onto the shared [`LiveState`].
-    ///
-    /// `arming` comes from the app: the Debug button's breakpoint handshake
-    /// takes several frames, and throughout them this view is still showing the
-    /// *recorded* animation — so the animation alone cannot tell that a session
-    /// is starting, and its controls would stay enabled after the click.
-    pub fn live_state(&self, arming: bool) -> LiveState {
-        if self.is_live() {
-            if self.live_finished() {
-                LiveState::Finished
-            } else {
-                LiveState::Running
-            }
-        } else if arming {
-            LiveState::Arming
-        } else {
-            LiveState::Idle
-        }
-    }
-
-    /// Drain any frames the live producer has pushed since the last frame.
-    ///
-    /// The cursor jumps to the newest arrival, which is what makes a debugger
-    /// step visibly advance the animation.
-    pub fn sync_live(&mut self) {
-        if let Some(rx) = &self.live_rx {
-            let before = self.frames.len();
-            self.frames.extend(rx.try_iter());
-            if self.frames.len() > before {
-                self.cursor = self.frames.len().saturating_sub(1);
-            }
-        }
+        self.frames.is_empty()
     }
 }
 
@@ -269,73 +146,11 @@ mod tests {
     }
 
     /// An empty replay accepts no seek at all, rather than panicking on frame 0.
-    ///
-    /// Live sessions start empty, which is exactly when a stray link is most likely.
     #[test]
     fn seeking_an_empty_replay_is_refused() {
         let mut p: Playback<u8> = Playback::recorded(Vec::new());
         assert!(!p.seek(0));
         assert_eq!(p.position(), (0, 0));
-    }
-
-    fn recorded(n: usize) -> Playback<usize> {
-        Playback::recorded((0..n).collect())
-    }
-
-    #[test]
-    fn live_frames_pull_the_cursor_to_the_newest_arrival() {
-        let (tx, rx) = mpsc::channel();
-        let done = Arc::new(AtomicBool::new(false));
-        let mut p = Playback::live(rx, Arc::clone(&done));
-
-        assert_eq!(p.live_state(false), LiveState::Running);
-        assert!(
-            !p.is_empty(),
-            "a live session is not empty even before its first frame"
-        );
-
-        tx.send(10).unwrap();
-        tx.send(20).unwrap();
-        p.sync_live();
-        assert_eq!(p.position(), (1, 2), "the cursor follows the newest frame");
-        assert_eq!(p.current(), Some(&20));
-
-        done.store(true, Ordering::Release);
-        assert_eq!(p.live_state(false), LiveState::Finished);
-    }
-
-    /// `Arming` is distinct from `Running`: the breakpoint handshake takes
-    /// several frames, during which the *recorded* animation is still showing.
-    #[test]
-    fn arming_is_reported_before_a_session_exists() {
-        let p = recorded(2);
-        assert_eq!(p.live_state(false), LiveState::Idle);
-        assert_eq!(p.live_state(true), LiveState::Arming);
-    }
-
-    /// A recorded animation reports its session as finished.
-    ///
-    /// **This is the only test in the suite that can see `live_done`'s value for
-    /// a recorded playback**, verified 2026-08-20 by flipping
-    /// [`Playback::recorded`] to `false` and running the fast suite: this one
-    /// failed and nothing else did. In particular the two view-level guards
-    /// named `recorded_animation_reports_no_live_session`
-    /// (`matching_anim`, `tarjan_anim`) **stayed green**, because they assert
-    /// [`Playback::live_state`] and that returns `Idle` from `is_live()` being
-    /// false, without ever consulting the flag.
-    ///
-    /// Those two were written as the must-fire guard for the 2026-07-27
-    /// regression where `live_done` was `false` here, and **they could not have
-    /// caught it** — a wrong negative of exactly the kind `CLAUDE.md` warns
-    /// about, since believing them means not looking. They still assert
-    /// something worth holding, one layer up; this holds the flag itself.
-    #[test]
-    fn a_recorded_animation_reports_no_running_session() {
-        let p = recorded(2);
-        assert!(!p.is_live());
-        assert!(p.live_finished());
-        assert!(!p.is_empty());
-        assert!(Playback::<usize>::recorded(vec![]).is_empty());
     }
 }
 
@@ -372,9 +187,8 @@ mod tests_animated_contract {
     /// rebase's disabled views was re-modelled; kept so a future disablement has a
     /// named, expiring place.
     ///
-    /// A placeholder has no step enum, builds no frame context, and reports
-    /// `LiveState::Idle` without consulting a `Playback` it does not own — so
-    /// the three checks in this module would each fail on it for a true reason.
+    /// A placeholder has no step enum, and builds no frame context, so
+    /// the checks in this module would each fail on it for a true reason.
     /// Exempting them by name keeps those checks meaningful for every view that
     /// does render frames.
     ///

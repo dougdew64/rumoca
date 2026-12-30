@@ -21,11 +21,10 @@
 //! This file holds the window's state, its frame and the divider. Each panel is a file
 //! beside it: `menus`, `chat`, `classes`, `dialogs`, `links`, `export`,
 //! `requests`, `source`, `source_summary`, `log`, `stage`, `run`, `find`,
-//! `question`, `debug`, `walk` and `walk_writing`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
+//! `question`, `walk` and `walk_writing`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
 
 mod chat;
 mod classes;
-mod debug;
 mod dialogs;
 mod export;
 mod find;
@@ -74,7 +73,6 @@ use crate::tree_view::{self, TreeEvent, TreeView};
 use crate::views::{self, ViewEvent, ViewHandle, search::Search};
 use crate::widgets::{SliderState, button, checkbox, menu_box, menu_item, slider, tab, tip};
 use classes::Classes;
-use debug::Live;
 use dialogs::Dialogs;
 use find::Finder;
 use links::Goal;
@@ -272,7 +270,6 @@ pub struct HrwWindow {
     /// What writes walks, and the folder their jobs go under, when a test chose them;
     /// otherwise Claude, found when asked, and the bridge folder.
     walk_writer: Option<(hrw::walk_writer::Writer, PathBuf)>,
-    live: Live,
     /// How long a co-simulation has made no pass (`run.rs`).
     quiet: run::Quiet,
     classes: Classes,
@@ -411,7 +408,6 @@ impl HrwWindow {
             }
         })
         .detach();
-        this.warm_debugger(cx);
         this.watch_requests(cx);
         this.watch_walk_file(cx);
         this.watch_chat(cx);
@@ -487,7 +483,6 @@ impl HrwWindow {
             walks_writing: Vec::new(),
             write_walk_after_run: false,
             walk_writer: None,
-            live: Live::new(cx),
             quiet: run::Quiet::default(),
             classes: Classes::default(),
             dialogs: Dialogs::new(cx),
@@ -606,7 +601,6 @@ impl HrwWindow {
         // The status line is cleared, unless the old run's file could not be taken away.
         self.notice = self.write_run(None);
         self.reloading = None;
-        self.end_live();
         self.drop_views();
         // A class's IR, shown or asked for, was read for the last compile.
         self.leave_classes();
@@ -958,7 +952,6 @@ impl HrwWindow {
             ViewEvent::Follow(name) => self.toggle_follow(name, cx),
             ViewEvent::PointAt(path) => self.point_at(question::node(path), None, cx),
             ViewEvent::ShowDaeEquation(equation) => self.show_dae_equation(*equation, cx),
-            ViewEvent::Debug(kind) => self.debug(*kind, cx),
             ViewEvent::LightSource(lines) => {
                 self.lit_lines.clone_from(lines);
                 self.lit_by = Some((self.stage, self.view(self.stage)));
@@ -1097,19 +1090,10 @@ impl HrwWindow {
 
     /// Start the scenario's co-simulation, and show the Simulation tab, where it is drawn.
     pub fn cosimulate(&mut self, cx: &mut Context<Self>) {
-        self.start_cosimulation(None, cx);
-    }
-
-    /// Start it, stopping in the debugger at each solver step when `debug` says so.
-    fn start_cosimulation(
-        &mut self,
-        debug: Option<hrw::cosim::DebugSteps>,
-        cx: &mut Context<Self>,
-    ) {
         if !self.session.can_cosimulate() {
             return;
         }
-        if let Err(why) = self.session.cosimulate(debug) {
+        if let Err(why) = self.session.cosimulate() {
             self.notice = Some(why);
             cx.notify();
             return;

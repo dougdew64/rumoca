@@ -333,10 +333,8 @@ opt-level = 3
 # breakpoint, and it simply never fires. Nothing distinguishes it from a line
 # that was never reached. Add a crate here the first time you try to set a
 # breakpoint in it, not after losing an hour to that.
-#
-# See hrw/docs/architecture.md § Live trace debugging on Windows.
 
-# Carries the live-trace breakpoint anchor.
+# Matching, Tarjan, tearing and index reduction, which walks and links offer breakpoints in.
 [profile.dev.package.rumoca-phase-structural]
 opt-level = 0
 

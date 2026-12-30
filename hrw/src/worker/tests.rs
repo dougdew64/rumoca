@@ -8260,7 +8260,7 @@ fn expects_a_response(msg: &ToWorker) -> bool {
         | ToWorker::OpenDef(_)
         | ToWorker::Simulate { .. }
         | ToWorker::CoSimulate { .. } => true,
-        ToWorker::SetTracing(_) | ToWorker::LiveDebugConnections { .. } => false,
+        ToWorker::SetTracing(_) => false,
     }
 }
 
@@ -8279,7 +8279,6 @@ fn is_terminal(msg: &FromWorker) -> bool {
         FromWorker::Log(_)
         | FromWorker::CompileProgress { .. }
         | FromWorker::CoSimPasses { .. }
-        | FromWorker::CoSimStep { .. }
         | FromWorker::SimulatedSoFar { .. } => false,
     }
 }
@@ -8310,11 +8309,8 @@ fn is_terminal(msg: &FromWorker) -> bool {
 ///
 /// # What this does NOT cover
 ///
-/// `LiveDebugConnections` is *classified* but not *driven* — it needs a live
-/// `LiveTrace` with a debugger stepping it, which is a harness this test has no
-/// business building. Its contract, no response but `done` signalled, is stated
-/// on the variant itself. Nor does this check ordering under load: the loop is
-/// serial by construction, so there is no interleaving to catch today.
+/// Ordering under load: the loop is serial by construction, so there is no interleaving to
+/// catch today.
 #[test]
 fn every_request_the_worker_answers_produces_exactly_one_response() {
     use std::time::Duration;
@@ -8358,7 +8354,6 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
                 scenario: missing.with_file_name("no-such-scenario.toml"),
                 pacing: None,
                 stop: Arc::new(std::sync::atomic::AtomicBool::new(false)),
-                debug: None,
             },
         ),
     ];
@@ -9528,31 +9523,6 @@ fn a_panic_is_answered_without_blaming_a_phase() {
     }
 }
 
-/// **A fire-and-forget request that panics still releases whatever waits on it.**
-///
-/// `LiveDebugConnections` owes no response, but it does own a `done` flag that
-/// `handle` sets after the call — so a panic skips it, and the live `Playback`
-/// waits for a session that already ended. That is the same hang this whole
-/// change removes, reappearing in the one arm that answers nothing.
-#[test]
-fn a_panic_in_a_fire_and_forget_request_still_signals_its_done_flag() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-
-    let done = Arc::new(AtomicBool::new(false));
-    let reply = PanicReply::Silent(Some(Arc::clone(&done)));
-    assert!(
-        panic_response(reply, "boom").is_none(),
-        "a fire-and-forget request must not grow a response",
-    );
-    assert!(
-        done.load(Ordering::SeqCst),
-        "the waiter was never released, so its controls spin forever",
-    );
-
-    // And the arm with nothing to release must not invent something to do.
-    assert!(panic_response(PanicReply::Silent(None), "boom").is_none());
-}
-
 /// Does this note say the stage did not run?
 ///
 /// **Two wordings, both meaning "did not run", and they are not synonyms.**
@@ -10406,8 +10376,8 @@ fn each_tolerance_source_has_its_own_words() {
 // The workspace `CLAUDE.md` rule (2026-11-26): every tab names the Rumoca call it
 // observes (`bridge::phase_source`), and a test proves that call is on the path that
 // produces the simulation. The tests below are those proofs for the tabs whose proof
-// is not elsewhere. Simplify through Solve lowering, and the live sessions, are proven
-// in `preparation`-facing tests and `live_trace::tests`.
+// is not elsewhere. Simplify through Solve lowering are proven in
+// `preparation`-facing tests.
 
 /// **A parse failure logs a Parse bracket and no other, and leaves none open.**
 ///
@@ -10939,7 +10909,7 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
         (
             "src/worker.rs",
             ".compile_model_strict_reachable_uncached_with_recovery(",
-            "the compile every Parse..DAE tab reads; Run's compile; the connections live session",
+            "the compile every Parse..DAE tab reads; Run's compile",
         ),
         (
             "src/worker.rs",
@@ -10960,16 +10930,6 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "src/worker.rs",
             "rumoca_phase_dae::trace::take_capture(",
             "captures the compile's own DAE construction steps",
-        ),
-        (
-            "src/worker.rs",
-            "rumoca_phase_flatten::connections::trace::start_live(",
-            "the connections live session, around the same compile",
-        ),
-        (
-            "src/worker.rs",
-            "rumoca_phase_flatten::connections::trace::end_live(",
-            "the connections live session, around the same compile",
         ),
         (
             "src/worker.rs",
@@ -11027,11 +10987,6 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "src/worker.rs",
             "rumoca_phase_structural::collect_same_instant_reads(",
             "not a phase: the same query, on the DAE the Events tab already reads",
-        ),
-        (
-            "src/live_trace.rs",
-            "rumoca_sim::prepare_runtime_observed(",
-            "a live session: the same call, on the same DAE",
         ),
         (
             "src/cosim.rs",

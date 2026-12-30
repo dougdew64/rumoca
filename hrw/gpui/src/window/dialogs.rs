@@ -497,9 +497,9 @@ const USING_HRW: [(&str, &str); 8] = [
     ),
     (
         "Debug",
-        "Start HRW from VS Code\u{2019}s debugger, then press Debug on a \u{25b6} view: the \
-         phase runs again and stops at each step, and Continue (F5) goes to the next. For the \
-         place where a field is set, right-click its tree row and choose Show this being set.",
+        "Start HRW from VS Code\u{2019}s debugger. A \u{23fa} link in a walk sets a breakpoint \
+         in Rumoca, and the next compile or run stops there. For the place where a field is \
+         set, right-click its tree row and choose Show this being set.",
     ),
     (
         "Pictures",

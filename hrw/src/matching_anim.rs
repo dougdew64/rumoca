@@ -14,7 +14,7 @@
 //!
 //! Controls: play/pause, step forward/back, reset, speed slider.
 
-use rumoca_phase_structural::{MatchingRecord, MatchingStep, StructuralRecord};
+use rumoca_phase_structural::{MatchingRecord, MatchingStep};
 
 use crate::incidence_view::IncidenceMatrix;
 use crate::matrix_marks::Mark;
@@ -23,14 +23,8 @@ use crate::playback::{Animated, Playback};
 /// Seconds between auto-advance frames.
 const FRAME_INTERVAL: f64 = 0.4;
 
-/// Animation state machine — supports three modes:
-/// 1. **Recorded**: pre-computed frames from `from_incidence` (play/pause/step)
-/// 2. **Live**: reads frames from an `mpsc` channel receiver as a debugger
-///    steps through the algorithm on a worker thread
+/// The matching search, step by step, on the matrix it ran over.
 pub struct MatchingAnimation {
-    /// Cursor and live-session state — see [`Playback`]. The three
-    /// animation views used to declare those seven fields each; now only the
-    /// matrix geometry below is this view's own.
     playback: Playback<MatchingRecord>,
     n_eq: usize,
     n_var: usize,
@@ -70,11 +64,7 @@ impl MatchingAnimation {
     /// "nothing yet" — it reported **"every equation is unmatched"**, the strongest
     /// possible claim about the model, from having no data at all.
     ///
-    /// A recorded animation always has frames (`from_captured_frames` returns `None`
-    /// otherwise), so this was unreachable there. **A live debug session is the case
-    /// that reaches it**: the panel renders while frames are still arriving from the
-    /// debugger thread, and until the first one lands the system looked singular.
-    /// Found by the 2026-08-04 sweep.
+    /// `from_captured_frames` makes no animation without frames, so this is a guard.
     #[cfg(test)]
     pub(crate) fn match_progress(&self) -> Option<(usize, usize)> {
         let last = self.playback.frames().last()?;
@@ -186,52 +176,6 @@ impl MatchingAnimation {
     // which compares the published unknown names, row labels and per-row
     // column sets against a fresh `build_incidence` **as ordered sequences**.
 
-    /// Start a live debug session: spawn a thread that runs the matching
-    /// algorithm with a `LiveTrace` producer, then return an animation that
-    /// drains frames from the channel receiver. The debugger breakpoint on
-    /// `live_trace_breakpoint` pauses the thread after each frame push;
-    /// the user steps with F5.
-    ///
-    /// **The session ending does not release the anchor breakpoint**, which is
-    /// why there is no completion callback here. There used to be an
-    /// `on_complete` whose sole job was removing it before the thread exited,
-    /// so LLDB would not deliver SIGSTOP/SIGCHLD on thread termination — a
-    /// workaround for a debugger and platform HRW no longer runs on, and the
-    /// exact mechanism that made every Debug press after the first silently
-    /// fail to stop (`docs/ideas.md` #74). The anchor now clears only on the
-    /// three events that end its reason to exist: a failed spawn, a model
-    /// change, and app exit.
-    /// **Takes the DAE, not just the matrix, since the v0.10.0 rebase.** It
-    /// used to rebuild `eq_vars` from `mat.rows()` and re-run
-    /// `maximum_matching` over that — stepping a projection of the system
-    /// rather than the system. `spawn_structural_live` runs the analysis
-    /// Rumoca runs, over the DAE itself; the matrix is still needed for the
-    /// labels and geometry the pane draws.
-    pub fn start_live(
-        mat: &IncidenceMatrix,
-        dae: std::sync::Arc<rumoca_ir_dae::Dae>,
-        frame_delay: std::time::Duration,
-    ) -> Option<Self> {
-        let (rx, done) = crate::live_trace::spawn_structural_live(
-            dae,
-            frame_delay,
-            "matching-debug",
-            |record| match record {
-                StructuralRecord::Matching(matching) => Some(matching),
-                StructuralRecord::Tarjan(_) | StructuralRecord::Tearing(_) => None,
-            },
-        )?;
-
-        Some(Self {
-            playback: Playback::live(rx, done),
-            n_eq: mat.n_eq(),
-            n_var: mat.n_var(),
-            equation_names: mat.equation_texts().to_vec(),
-            unknown_names: mat.unknown_names().to_vec(),
-            rows: mat.rows().to_vec(),
-        })
-    }
-
     pub fn is_empty(&self) -> bool {
         self.playback.is_empty()
     }
@@ -240,10 +184,6 @@ impl MatchingAnimation {
 impl Animated for MatchingAnimation {
     fn position(&self) -> (usize, usize) {
         self.playback.position()
-    }
-
-    fn live_state(&self, arming: bool) -> crate::LiveState {
-        self.playback.live_state(arming)
     }
 
     /// The step description the view is drawing, plus how much of the matching
@@ -263,10 +203,6 @@ impl Animated for MatchingAnimation {
             "n_equations": self.n_eq,
             "n_unknowns": self.n_var,
         }))
-    }
-
-    fn sync_live(&mut self) {
-        self.playback.sync_live();
     }
 
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
@@ -800,7 +736,7 @@ mod tests {
     ///
     /// **Replaces `MatchingAnimation::from_incidence`, which ran the algorithm.**
     /// Every test below asserts *playback* behaviour — not empty, starts paused
-    /// at frame zero, reports no live session — and none of them cares where the
+    /// at frame zero — and none of them cares where the
     /// steps came from. Running a real search to obtain them made these tests
     /// depend on the algorithm's output, so a change to Kuhn's tie-breaking
     /// could fail a test about a pause button.
@@ -965,15 +901,11 @@ mod tests {
     /// **`"No matching trace available."` cannot be reached, and this pins why.**
     ///
     /// Written 2026-11-03 while trying to *cover* that message, which turned out to
-    /// be impossible: `MatchingAnimation` has exactly two constructors and neither
-    /// can produce one for which `is_empty()` is true.
+    /// be impossible: `MatchingAnimation` has one constructor, and it
+    /// cannot produce one for which `is_empty()` is true.
     ///
-    /// - `from_captured_frames` returns `None` on an empty frame list by design —
-    ///   `app.rs` reports the absence instead of the pane re-deriving anything — so
-    ///   every recorded animation that exists has at least one frame.
-    /// - `start_live` builds `Playback::live`, and `is_empty()` requires
-    ///   `live_rx.is_none()`. `sync_live` never drops the receiver, so a live
-    ///   animation stays non-empty even after the session finishes with no frames.
+    /// - `from_captured_frames` returns `None` on an empty frame list by design, so
+    ///   every animation that exists has at least one frame.
     ///
     /// **So the branch is dead and the string is a claim the pane can never make.**
     /// That is the C17 class, which `every_absence_message_a_pane_shows_is_named_by_a_test`
@@ -982,7 +914,7 @@ mod tests {
     ///
     /// **This test exists because that reasoning was only ever written in prose.**
     /// An unreachability argument is itself checkable, and if a later change gives
-    /// either constructor an empty path, the message becomes reachable and untested
+    /// the constructor an empty path, the message becomes reachable and untested
     /// at the same moment — the exact combination the budget is there to prevent.
     /// This fails then, and the fix at that point is a real rendering test.
     ///
@@ -997,27 +929,6 @@ mod tests {
             "an empty frame list must yield no animation at all \u{2014} if it now \
              yields one, `No matching trace available.` has become reachable and \
              needs a rendering test",
-        );
-
-        // A live session that finished without delivering a frame: the nearest thing
-        // to empty that can actually exist.
-        let (tx, rx) = std::sync::mpsc::channel::<MatchingRecord>();
-        drop(tx);
-        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let mut anim = MatchingAnimation {
-            playback: Playback::live(rx, done),
-            n_eq: mat.n_eq(),
-            n_var: mat.n_var(),
-            equation_names: mat.equation_texts().to_vec(),
-            unknown_names: mat.unknown_names().to_vec(),
-            rows: mat.rows().to_vec(),
-        };
-        anim.playback.sync_live();
-        assert!(
-            !anim.is_empty(),
-            "a finished, frameless live session must still not read as empty \u{2014} \
-             `is_empty()` requires the receiver to be gone, and `sync_live` does not \
-             drop it. If that changed, the dead branch above is now live",
         );
     }
 
@@ -1037,24 +948,6 @@ mod tests {
         let matched = last.match_eq.iter().filter(|m| m.is_some()).count();
         assert_eq!(matched, 3, "3x3 system should have perfect matching");
     }
-
-    // `live_mode_receives_all_frames` is retired rather than ported, and it
-    // was testing two things that now live elsewhere.
-    //
-    // **Channel draining and live-cursor behaviour** are `Playback`'s, and
-    // `playback::tests` covers them directly without a thread —
-    // `live_frames_pull_the_cursor_to_the_newest_arrival` and
-    // `a_busy_live_session_stops_playback_rather_than_pausing_it`.
-    //
-    // **Spawning and delivery** are no longer this type's at all: all three
-    // animations go through `live_trace::spawn_structural_live`, so one test of
-    // that helper covers what three animation-level tests used to, and covers
-    // it where the code is. See `live_trace::tests`.
-    //
-    // Porting it would also have meant a real compile here, because
-    // `start_live` takes a `Dae` now — the point of the redesign being that a
-    // live session steps `sort` over the real system rather than re-running an
-    // algorithm over the pane's rows.
 
     /// **Frame numbering is a contract that labs depend on.**
     ///

@@ -155,38 +155,6 @@ pub enum ToWorker {
     },
     /// Enable or disable Rumoca's internal `tracing` subscriber on this thread.
     SetTracing(bool),
-    /// **Step connection expansion under the debugger, on this thread.**
-    ///
-    /// # Why this one is a worker command when no other live debug is
-    ///
-    /// Every other live-stepped view spawns an algorithm thread from the *UI* thread
-    /// with copied data — matching gets an `IncidenceMatrix`, `pre()` lowering gets a
-    /// flat model. Connection expansion cannot: it runs inside
-    /// `compile_model_strict_reachable_*`, which needs the resolved `ClassTree` (the
-    /// whole MSL) and the session that owns it. Shipping that to the UI thread to arm
-    /// a breakpoint was the blocker recorded as `docs/ideas.md` #9.
-    ///
-    /// The session already lives here, so the work comes to the data rather than the
-    /// reverse.
-    ///
-    /// # And the pass being stepped is the compilation
-    ///
-    /// The others *re-run* their algorithm so the debugger has something to stop
-    /// inside — a second execution that has to be argued equivalent to the first.
-    /// This installs `connections::trace::start_live` around a real compile, so the
-    /// frames and the breakpoint both come from the run that actually happens.
-    ///
-    /// `trace` carries the producer half of the channel the UI is already draining;
-    /// `done` tells the animation the session ended, since a live `Playback` cannot
-    /// know that from an empty channel.
-    LiveDebugConnections {
-        path: PathBuf,
-        /// Simple model name, so the worker need not re-parse to qualify it.
-        model: String,
-        trace:
-            crate::live_trace::LiveTrace<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
-        done: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    },
     /// **Run a scenario's co-simulation** (`crate::cosim::run`): Rumoca's scheduled loop
     /// with HRW as its host, until `stop` is set. `pacing` overrides the scenario's.
     ///
@@ -199,9 +167,6 @@ pub enum ToWorker {
         scenario: PathBuf,
         pacing: Option<rumoca_sim::SimPacingMode>,
         stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
-        /// Stop in the debugger at each solver step, each told first as
-        /// [`FromWorker::CoSimStep`].
-        debug: Option<crate::cosim::DebugSteps>,
     },
 }
 
@@ -1679,8 +1644,7 @@ pub enum FromWorker {
         /// That is true by construction rather than by care: since 2026-11-26
         /// these are the steps of the first `Source` analysis captured inside
         /// solve lowering's real preparation (`preparation::structural_stage`),
-        /// the same capture the Structural report is read from. A live session
-        /// steps the same analysis (`live_trace::spawn_structural_live`).
+        /// the same capture the Structural report is read from.
         matching_frames: Vec<rumoca_phase_structural::MatchingRecord>,
         /// The SCC search, from the same run, **one segment per traversal**.
         ///
@@ -1733,11 +1697,7 @@ pub enum FromWorker {
         /// what the consumers actually wanted anyway: every reader goes through
         /// `inspect`, which borrows.
         ///
-        /// *(The old comment said "for live-debug replay of index reduction".
-        /// That consumer is gone — see `preparation::index_reduction_stage` — but
-        /// the field is not: `app::tearing_dae` hands it to the live sessions,
-        /// which run the real preparation on it. *(Corrected 2026-11-28: this also
-        /// said the simulation path reads it; `ToWorker::Simulate` carries no DAE.)*
+        /// Read by the fidelity tools and tests, and for the construction record.
         dae: Option<std::sync::Arc<rumoca_ir_dae::Dae>>,
         /// Connection-expansion frames (MLS §9), **captured during the compile
         /// above**; empty for a model with no `connect()`. *(Comment corrected
@@ -1800,13 +1760,6 @@ pub enum FromWorker {
         scenario: PathBuf,
         passes: Vec<crate::cosim::Pass>,
     },
-    /// A co-simulation being debugged is about to be held at a solver step: the step, and
-    /// the passes that ended before it and were not sent yet.
-    CoSimStep {
-        scenario: PathBuf,
-        passes: Vec<crate::cosim::Pass>,
-        step: crate::cosim::LiveStep,
-    },
     /// A co-simulation ended: how many passes it made, or why it could not run.
     CoSimEnded {
         scenario: PathBuf,
@@ -1829,10 +1782,8 @@ enum PanicReply {
     DefTree(String),
     Simulated(PathBuf),
     CoSimEnded(PathBuf),
-    /// Fire-and-forget. The flag, when present, still has to be signalled: a
-    /// `LiveDebugConnections` that panics without setting `done` leaves the live
-    /// `Playback` waiting for a session that already ended.
-    Silent(Option<Arc<std::sync::atomic::AtomicBool>>),
+    /// Fire-and-forget: nothing waits for it.
+    Silent,
 }
 
 /// How to answer `msg` if handling it panics.
@@ -1845,8 +1796,7 @@ fn panic_reply(msg: &ToWorker) -> PanicReply {
         ToWorker::CompileLibraryModel(name) => PanicReply::Compiled(PathBuf::from(name)),
         ToWorker::OpenDef(name) => PanicReply::DefTree(name.clone()),
         ToWorker::Simulate { path, .. } => PanicReply::Simulated(path.clone()),
-        ToWorker::SetTracing(_) => PanicReply::Silent(None),
-        ToWorker::LiveDebugConnections { done, .. } => PanicReply::Silent(Some(Arc::clone(done))),
+        ToWorker::SetTracing(_) => PanicReply::Silent,
         ToWorker::CoSimulate { scenario, .. } => PanicReply::CoSimEnded(scenario.clone()),
     }
 }
@@ -1926,7 +1876,7 @@ impl PanicReply {
     fn model(&self) -> Option<PathBuf> {
         match self {
             Self::Compiled(path) | Self::Simulated(path) => Some(path.clone()),
-            Self::CoSimEnded(_) | Self::Libraries | Self::DefTree(_) | Self::Silent(_) => None,
+            Self::CoSimEnded(_) | Self::Libraries | Self::DefTree(_) | Self::Silent => None,
         }
     }
 }
@@ -1948,12 +1898,7 @@ fn panic_response(reply: PanicReply, note: &str) -> Option<FromWorker> {
             scenario,
             result: Err(note.to_owned()),
         }),
-        PanicReply::Silent(done) => {
-            if let Some(flag) = done {
-                flag.store(true, std::sync::atomic::Ordering::SeqCst);
-            }
-            None
-        }
+        PanicReply::Silent => None,
     }
 }
 
@@ -1968,7 +1913,6 @@ fn spawn_cosimulation(
     scenario: PathBuf,
     pacing: Option<rumoca_sim::SimPacingMode>,
     stop: Arc<std::sync::atomic::AtomicBool>,
-    debug: Option<crate::cosim::DebugSteps>,
     tx: mpsc::Sender<Answer>,
     wake: Arc<std::sync::Mutex<impl Fn() + Send + 'static>>,
 ) {
@@ -1978,30 +1922,14 @@ fn spawn_cosimulation(
     let spawned = thread::Builder::new()
         .name("rumoca-cosimulation".to_owned())
         .spawn(move || {
-            // An `Arc`, which is one value with several owners, on any thread: the solver's
-            // step watcher keeps one, and the thread that hands the passes over uses it too.
-            let send = Arc::new(move |message: FromWorker| {
+            let send = |message: FromWorker| {
                 let _ = tx.send(Answer { request, message });
                 if let Ok(wake) = wake.lock() {
                     wake();
                 }
-            });
-            let stepping = debug.map(|steps| {
-                let (send, scenario) = (Arc::clone(&send), scenario.clone());
-                crate::cosim::Stepping {
-                    steps,
-                    tell: Box::new(move |passes, step| {
-                        send(FromWorker::CoSimStep {
-                            scenario: scenario.clone(),
-                            passes,
-                            step,
-                        });
-                    }),
-                    hold: Box::new(crate::live_trace::live_trace_breakpoint),
-                }
-            });
+            };
             let result = guard(|| {
-                crate::cosim::run(&scenario, pacing, stop, stepping, |passes| {
+                crate::cosim::run(&scenario, pacing, stop, |passes| {
                     send(FromWorker::CoSimPasses {
                         scenario: scenario.clone(),
                         passes,
@@ -2108,7 +2036,6 @@ impl Worker {
                         scenario,
                         pacing,
                         stop,
-                        debug,
                     } = msg
                     {
                         spawn_cosimulation(
@@ -2116,7 +2043,6 @@ impl Worker {
                             scenario,
                             pacing,
                             stop,
-                            debug,
                             tx_res.clone(),
                             Arc::clone(&wake),
                         );
@@ -2688,12 +2614,11 @@ impl WorkerState {
                 scenario,
                 pacing,
                 stop,
-                debug: _,
             } => {
                 // `emit` belongs to this thread, and the passes arrive on another, so they
                 // are emitted together at the end.
                 let mut passes = Vec::new();
-                let result = crate::cosim::run(&scenario, pacing, stop, None, |batch| {
+                let result = crate::cosim::run(&scenario, pacing, stop, |batch| {
                     passes.extend(batch);
                 });
                 if !passes.is_empty() {
@@ -2703,20 +2628,6 @@ impl WorkerState {
                     });
                 }
                 Some(FromWorker::CoSimEnded { scenario, result })
-            }
-            ToWorker::LiveDebugConnections {
-                path,
-                model,
-                trace,
-                done,
-            } => {
-                self.live_debug_connections(&path, &model, &trace);
-                // Signalled whatever happened, including a failed compile: a live
-                // `Playback` that never learns the session ended leaves its controls
-                // disabled for good, which is `docs/ideas.md` #74's defect in a new
-                // place.
-                done.store(true, std::sync::atomic::Ordering::Release);
-                None
             }
             ToWorker::CompileLibraryModel(name) => Some(self.compile_model_by_name(&name, emit)),
             ToWorker::OpenDef(name) => Some(self.open_def(&name)),
@@ -2867,8 +2778,7 @@ impl WorkerState {
         // run**, and HRW is an observatory: "watch the compiler work" has to mean the
         // compiler actually worked. Breakpoints in a phase crate then fire exactly
         // once per model per session and never again, which on 2026-07-28 read as a
-        // debugger defect and cost four rounds of misdiagnosis (see
-        // `docs/setup-windows.md`, *Live trace debugging*, precaution 5).
+        // debugger defect and cost four rounds of misdiagnosis.
         //
         // The `remove_document`/`update_document` dance above defeats *document*
         // caching; it does not touch this one.
@@ -3611,76 +3521,6 @@ impl WorkerState {
             Some(&prepared),
             emit,
         )
-    }
-
-    /// Run a real compile with a **live** connection sink installed, so a debugger
-    /// stopped on the live-trace anchor is stopped inside connection expansion.
-    ///
-    /// # What the reader is standing in when it stops
-    ///
-    /// `trace::start_live` hands each frame to a closure that calls
-    /// `LiveTrace::push`, and `push` calls `live_trace_breakpoint`. So the stack at
-    /// the stop is:
-    ///
-    /// ```text
-    /// compile_model_strict_reachable_uncached_with_recovery
-    ///   └ … flatten …
-    ///       └ generate_connection_set_equations   <- Rumoca's algorithm
-    ///           └ connections::trace::emit
-    ///               └ (this closure)
-    ///                   └ LiveTrace::push
-    ///                       └ live_trace_breakpoint   <- the anchor
-    /// ```
-    ///
-    /// Walking *up* from the anchor lands in Rumoca's own code with Rumoca's own
-    /// locals — which is the point, and why `rumoca-phase-flatten` was given
-    /// `opt-level = 0` before anyone tried it.
-    ///
-    /// # No re-run, unlike every other live-stepped view
-    ///
-    /// The others execute their algorithm a second time so there is something to
-    /// step. This steps **the compilation**, because the live sink is ambient and the
-    /// session lives on this thread.
-    ///
-    /// # The scope is closed on every path
-    ///
-    /// A sink left installed keeps firing on later compiles — the reader would hit a
-    /// breakpoint during an ordinary opened file load with no session in flight. So
-    /// `end_live` runs whether the compile succeeded, failed, or produced no model.
-    fn live_debug_connections(
-        &mut self,
-        path: &Path,
-        model: &str,
-        trace: &crate::live_trace::LiveTrace<
-            rumoca_phase_flatten::connections::trace::ConnectionFrame,
-        >,
-    ) {
-        let Ok(source) = std::fs::read_to_string(path) else {
-            return;
-        };
-        let uri = path.to_string_lossy().to_string();
-        // Same reason as `compile`: an unchanged document short-circuits and the
-        // phase code never re-executes, so nothing would be emitted and nothing
-        // would stop. The compile unit comes with it, as in `compile_target`.
-        self.register_file(path, &uri, &source);
-        let qualified = self.session.qualify_model_name(&uri, model);
-
-        // Gate the start, so the reader can arrive before the first frame does.
-        // Identical in purpose to `LiveTrace::wait_for_debugger` on the spawned
-        // threads: without it the pass can run to completion between the click and
-        // the debugger attaching, and the session looks like it never happened.
-        trace.wait_for_debugger();
-
-        let sink = trace.clone();
-        rumoca_phase_flatten::connections::trace::start_live(Box::new(
-            move |frame: &rumoca_phase_flatten::connections::trace::ConnectionFrame| {
-                sink.push(frame.clone());
-            },
-        ));
-        let _ = self
-            .session
-            .compile_model_strict_reachable_uncached_with_recovery(&qualified);
-        rumoca_phase_flatten::connections::trace::end_live();
     }
 
     /// Compile a model **already present in a loaded library**, by qualified

@@ -6680,7 +6680,7 @@ and the window on Windows with the compiler included (the trial without it type-
 ## 2026-12-10 (late night) — live debugging in the GPUI window
 
 - **Debug runs a phase live from the GPUI window**, on the same five replays as egui. The
-  handshake with VS Code and the live steps are shared Rust (`src/live_debug.rs`); egui keeps
+  handshake with VS Code and the live steps are shared Rust (`live_debug.rs`, removed 2026-12-30); egui keeps
   its own copy of the handshake until it is deleted, with the wording and the timeout shared.
 - **A live run sends only its new steps.** Each animation now makes its page data one frame at
   a time (`Animated::frame_json`), and the recorded replay is all of those frames, so the two
@@ -8663,3 +8663,19 @@ increase?'"* (`ideas.md` #90.)
   listening** (a refused datagram, seen because the socket is now connected). They used to send it
   every second until answered; with the plant held at a breakpoint in its first pass the copies
   queued, and the controller stayed about 21 passes behind for the whole run.
+- **2026-12-30: live debugging is removed from HRW** (Doug, after stepping Rumoca and his controller
+  without HRW: *"There were no distractions from HRW code which had been added solely to enable a
+  feature which in hindsight seems suspect"*). Gone: *Debug* on five replays and on a co-simulation,
+  the threads and channels behind them, the breakpoint handshake with VS Code, and the replay
+  states that existed for it. **Why**: the call stack held HRW's code as well as Rumoca's, and HRW
+  had to show a program that is stopped while being that program. It had been unstable for as long
+  as it existed; the cause was never found. **Kept**: the replays, a walk's breakpoint links
+  (`hrw://breakpoint/…`; only the anchors in HRW's own file went), *Show this being set*, and the
+  VS Code extension as it was. Rumoca's hooks for it stay in `crates/` unused by HRW
+  (`preparation_trace::set_live_listener`, `connections::trace::start_live`,
+  `LoopHost::step_watcher`): whether to offer them upstream or remove them is Doug's call.
+- **2026-12-30, from Doug's trial of that removal.** *Events* starts unchecked on the plots, in the
+  window and the report. A step's words above Matching ▶ and BLT ▶ have the room the longest
+  step needs, up to five lines, then they scroll. The two *Step through Instantiate* launch
+  entries (2026-12-05) are gone with their program, build task, lldb script and staleness test:
+  a walk's breakpoint links do their job in the real compile.

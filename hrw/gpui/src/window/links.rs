@@ -52,19 +52,6 @@ impl HrwWindow {
     }
 
     fn carry_out(&mut self, action: HrwLink, cx: &mut Context<Self>) {
-        if matches!(
-            action,
-            HrwLink::ArmBreakpoint(_) | HrwLink::ArmBreakpointInCode(_)
-        ) && self.live.is_waiting()
-        {
-            // Both are asked for in the same file, so this would replace the other.
-            self.notice = Some(
-                "a Debug session is still arming \u{2014} wait for it to stop, then click this \
-                 again"
-                    .to_owned(),
-            );
-            return;
-        }
         if let Some(said) = links::carry_outside(&action, |name| self.file_named(name)) {
             self.notice = said;
             return;

@@ -35,9 +35,7 @@
 //! The steps now come from the first `Source` analysis captured inside solve
 //! lowering's real preparation (`worker::preparation`), which observes the
 //! tearing the compiler performed, and the block names come from that same
-//! analysis's report. A live session still re-runs — that is what the Debug
-//! button asks for — but the same preparation on the same DAE
-//! (`live_trace::spawn_structural_live`), so it steps the same analysis.
+//! analysis's report.
 //!
 //! # The hazard this view exists to avoid, and where it is handled now
 //!
@@ -50,7 +48,7 @@
 //! yields **up to two passes** under different tear priorities, only one of
 //! which is adopted, which `TearingStep::PlanSelected` names.
 
-use rumoca_phase_structural::{StructuralRecord, TearingRecord, TearingStep};
+use rumoca_phase_structural::{TearingRecord, TearingStep};
 
 use crate::playback::{Animated, Playback};
 
@@ -88,20 +86,14 @@ pub struct BlockFrame {
     pub frame: TearingRecord,
 }
 
-/// Replay of tearing — recorded or live.
+/// Replay of tearing.
 pub struct TearingAnimation {
     playback: Playback<BlockFrame>,
-    /// Names per coupled block, parallel to `BlockFrame::block`. Populated on
-    /// construction for a recorded replay; for a live session it is built up
-    /// front too, since running the blocks is cheap and only the *frames* need
-    /// to arrive from the debugger thread.
+    /// Names per coupled block, parallel to `BlockFrame::block`.
     blocks: Vec<BlockNames>,
 }
 
 /// The coupled blocks' names, read from the structural report's JSON.
-///
-/// Shared by the recorded and live constructors so the two cannot label the
-/// same blocks differently.
 ///
 /// **The report's `blocks` array holds every block, scalar ones included, and
 /// scalar blocks are never torn.** Filtering to `kind == "coupled"` first is
@@ -250,51 +242,6 @@ impl TearingAnimation {
         })
     }
 
-    /// Start a live debug session: `sort`'s own tearing, on a thread that
-    /// parks until the debugger attaches, pushing steps as they are produced.
-    ///
-    /// **Takes the report as well as the DAE since the v0.10.0 rebase**,
-    /// because the renderer needs the block names from the first step onward
-    /// and they are no longer recoverable by rebuilding the BLT here. They
-    /// come from the same report the recorded path uses, so a live session and
-    /// a replay label the blocks identically.
-    ///
-    /// Each step is tagged with the block whose `BlockStart` most recently
-    /// went past — the ordinal the trace states, never a running count of
-    /// pass groups.
-    pub fn start_live(
-        report: &serde_json::Value,
-        dae: std::sync::Arc<rumoca_ir_dae::Dae>,
-        frame_delay: std::time::Duration,
-    ) -> Option<Self> {
-        let blocks = block_names_from_report(report)?;
-        let mut current = None;
-        let (rx, done) = crate::live_trace::spawn_structural_live(
-            dae,
-            frame_delay,
-            "tearing-debug",
-            move |record| {
-                let StructuralRecord::Tearing(frame) = record else {
-                    return None;
-                };
-                if let TearingStep::BlockStart { ordinal, .. } = frame.step {
-                    current = Some(ordinal);
-                }
-                // A step before any `BlockStart` cannot be placed, so it is
-                // dropped rather than guessed onto block 0.
-                Some(BlockFrame {
-                    block: current?,
-                    frame,
-                })
-            },
-        )?;
-
-        Some(Self {
-            playback: Playback::live(rx, done),
-            blocks,
-        })
-    }
-
     pub fn is_empty(&self) -> bool {
         self.playback.is_empty()
     }
@@ -303,10 +250,6 @@ impl TearingAnimation {
 impl Animated for TearingAnimation {
     fn position(&self) -> (usize, usize) {
         self.playback.position()
-    }
-
-    fn live_state(&self, arming: bool) -> crate::LiveState {
-        self.playback.live_state(arming)
     }
 
     /// The sentence on screen plus the two running sets the greedy loop carries:
@@ -334,10 +277,6 @@ impl Animated for TearingAnimation {
         self.playback.seek(n)
     }
 
-    fn sync_live(&mut self) {
-        self.playback.sync_live();
-    }
-
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
         let bf = self.playback.frames().get(i)?;
         let names = self.blocks.get(bf.block).cloned().unwrap_or_default();
@@ -352,8 +291,7 @@ impl Animated for TearingAnimation {
 }
 
 /// Look a block-local index back up, degrading to the index itself rather than
-/// panicking — a live session renders frames before it is certain the name
-/// table matches, and a missing name must not take the app down.
+/// panicking: a missing name must not take the app down.
 fn name_of(names: &[String], i: usize) -> String {
     names.get(i).cloned().unwrap_or_else(|| format!("#{i}"))
 }
@@ -763,7 +701,6 @@ mod tests {
         };
         assert!(anim.is_empty());
         assert!(anim.current_frame_context().is_none());
-        assert_eq!(anim.live_state(false), crate::LiveState::Idle);
     }
 
     /// **"Nothing torn yet" while the tear set is empty, and the names once it is not.**

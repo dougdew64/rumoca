@@ -122,7 +122,7 @@ pub const PLOT_JS: &str = r#"
     // labelled on the trajectories. The pointer near one shows its detail.
     const markers = sim.markers || [];
     let moments = [];
-    let showEvents = true;
+    let showEvents = false; // until its box is checked, as in the window
     function drawMarkers(g, p, labelled) {
       const [top, bottom] = [TOP, p.height - BOTTOM];
       const inView = (m) => m.t >= view.x0 && m.t <= view.x1;
@@ -334,7 +334,7 @@ pub const PLOT_JS: &str = r#"
       const toggle = el('label', 'sim-events');
       const check = document.createElement('input');
       check.type = 'checkbox';
-      check.checked = true;
+      check.checked = showEvents;
       toggle.title = sim.events_toggle_tip;
       toggle.append(check, ' ' + sim.events_toggle);
       check.addEventListener('change', () => { showEvents = check.checked; redraw(); });

@@ -46,7 +46,6 @@ work can be offered upstream.
 |---|---|
 | **Thirteen stage tabs** | Parse → Resolve → Instantiate → Typecheck → Flatten → DAE → Simplify → Structural → Index reduction → Initialization → Events → Solve lowering → Simulation. Each shows its IR as a tree and says what the stage did to its input. Simplify, Structural and Index reduction show the steps solve lowering's preparation took, in the run that simulates |
 | **Six animated algorithms** | Matching, Tarjan/BLT, index reduction, tearing, connection expansion and `pre()` lowering, each replaying the steps Rumoca recorded during the compile |
-| **Live debugger stepping** | For five of the six (not `pre()` lowering): the real algorithm pauses at each step and the animation follows. Not a re-implementation — the actual Rumoca code |
 | **Source ↔ equation traceability** | Find a variable and see where it went in every stage; click a DAE equation and see the source line it came from |
 | **A report** | Any compile exported as one self-contained page with the same stage tabs and views, opened in VS Code beside the chat |
 | **A verified corpus** | Fidelity checks over **2,774 MSL models**, zero violations |
@@ -92,7 +91,7 @@ question needs more than prose. HRW can also ask Claude to write a walk of a run
 ## Getting started
 
 **[`docs/setup-windows.md`](docs/setup-windows.md)** — from a bare machine to a running app,
-and on to live-trace debugging; its last section covers Linux (Fedora). HRW's window is
+and on to debugging Rumoca; its last section covers Linux (Fedora). HRW's window is
 GPUI, so far built and run on Linux only. The short version:
 
 ```sh

@@ -19,30 +19,6 @@
 //! a cursor over them; nothing is recomputed, and there is no second implementation that
 //! could drift from the first.
 //!
-//! **And there is also a live path, which is a different thing from the replay above.**
-//! [`ReductionAnimation::start_live`] spawns a real run through
-//! [`crate::live_trace::spawn_reduction_live`] and paces it against a breakpoint, so its
-//! frames arrive as the algorithm produces them rather than being read off a finished
-//! report. Both are legitimate, and `CLAUDE.md` says which is not: feeding an
-//! already-completed report into the frame channel on a timer would be **a recording
-//! wearing a live label**, the fiction this repository has removed twice.
-//!
-//! **The seam that makes it real is ours and is additive**: since 2026-11-27,
-//! `preparation_trace::set_live_listener` in `rumoca-phase-structural`, which hands each
-//! reduction record of solve lowering's real preparation over as it happens
-//! (`live_trace::spawn_reduction_live`); before that, `watch_prepare_for_solve`, which
-//! reduced the raw DAE. Observation-only, and committed separately from `hrw/` so an
-//! upstream cherry-pick stays clean. Before any seam
-//! existed, `start_live` returned `None` unconditionally and this pane's Debug button
-//! armed a breakpoint that reported nothing — the same symptom PreLowering had, but for
-//! the opposite reason: the seam here was merely *private*, not absent. `CLAUDE.md`
-//! carries that distinction, because from the HRW side the two look identical.
-//!
-//! So this view has a live path like the other three (`live_debug::LiveKind::Reduction`),
-//! and a `start_live` that went back to returning `None` would fail the window's
-//! `a_live_run_shows_the_steps_the_compile_took` (`hrw/gpui/tests/window.rs`), which
-//! runs it live on `CartesianPendulum`, rather than passing quietly.
-//!
 //! ## What replaced the funnel
 //!
 //! This module used to step through a **ten-step dummy-derivative funnel**:
@@ -56,7 +32,6 @@
 
 use serde_json::Value;
 
-use crate::LiveState;
 use crate::playback::{Animated, Playback};
 
 /// Seconds between auto-advance frames.
@@ -79,10 +54,6 @@ pub enum ReductionStep {
     Start,
     /// One observed record, as the stage published it.
     ///
-    /// **The record itself, not an index into a vector**, because a live session has no
-    /// vector: records arrive one at a time down a channel. Carrying it in the frame is
-    /// what lets the recorded and live paths share every accessor below instead of
-    /// having two of each.
     Record(Value),
 }
 
@@ -90,7 +61,7 @@ pub enum ReductionStep {
 pub struct ReductionAnimation {
     /// The raw system's size, for the opening frame.
     ///
-    /// `None` for a live session, which has no published payload to read it from.
+    /// `None` when the report does not carry it.
     before: Option<(u64, u64, u64)>,
     /// The residue the first round reported, which is where the search began.
     opening_residue: Option<u64>,
@@ -138,60 +109,6 @@ impl ReductionAnimation {
         })
     }
 
-    /// Run reduction on a worker thread and step its records as they arrive.
-    ///
-    /// **A real live session since 2026-11-04**, when `watch_prepare_for_solve` landed
-    /// in `rumoca-phase-structural` (replaced 2026-11-27 by the preparation trace's live
-    /// listener, so the session watches the run that simulates). It returned `None`
-    /// unconditionally before that,
-    /// because the only crate-external surface handed back a finished report and
-    /// replaying one on a timer would have been a recording wearing a live label.
-    ///
-    /// `None` when the thread cannot be spawned, which the window handles
-    /// (`hrw/gpui/src/window/debug.rs`): it releases the breakpoint and says the live run
-    /// could not be started.
-    ///
-    /// # What a live session has that the recorded one does not
-    ///
-    /// The same records in the same order — so nothing here is *more true* than the
-    /// replay. What it adds is a **breakpoint that fires inside the real reduction**:
-    /// the thread waits for the debugger before the first step and pauses between
-    /// pushes, so `docs/setup-windows.md`'s anchor can stop in `dae_transform.rs` with
-    /// a candidate half-attempted and the locals live. That is the thing a trace cannot
-    /// give, and the reason `CLAUDE.md` protects this path.
-    #[must_use]
-    pub fn start_live(
-        dae: &std::sync::Arc<rumoca_ir_dae::Dae>,
-        frame_delay: std::time::Duration,
-    ) -> Option<Self> {
-        // Every record is a frame: unlike the structural views, there is no sub-kind to
-        // filter — the reduction's log is already exactly this view's subject.
-        // **Each record is published the same way the stage publishes it**, through
-        // `worker::reduction_record_to_json` and the compile's own source map. A second
-        // rendering here would be a second vocabulary for one thing, and a reader
-        // stepping live would see different words than the replay gives.
-        let dae_for_records = std::sync::Arc::clone(dae);
-        let (rx, done) = crate::live_trace::spawn_reduction_live(
-            std::sync::Arc::clone(dae),
-            frame_delay,
-            "reduction-debug",
-            move |record| {
-                Some(ReductionStep::Record(
-                    crate::worker::reduction_record_to_json(&record, dae_for_records.source_map()),
-                ))
-            },
-        )?;
-        Some(Self {
-            // **No opening frame and no `before` size for a live session.** Both are
-            // read off the published payload, which this path does not have — and
-            // inventing a `Start` here would claim a residue nobody reported. The
-            // recorded view is where the opening state comes from.
-            before: None,
-            opening_residue: None,
-            playback: Playback::live(rx, done),
-        })
-    }
-
     /// Whether there is anything to step through.
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -200,9 +117,8 @@ impl ReductionAnimation {
 
     /// Records in the log.
     ///
-    /// **Counted rather than derived from the frame count**, because the two paths
-    /// differ by one: a recorded run opens on `Start` and a live one has no opening
-    /// frame to read a size from. Counting the `Record` frames is right for both.
+    /// **Counted rather than derived from the frame count**, which is one longer: a replay
+    /// opens on `Start`.
     #[must_use]
     pub fn n_records(&self) -> usize {
         self.records_through(usize::MAX).count()
@@ -477,15 +393,6 @@ impl Animated for ReductionAnimation {
         self.playback.position()
     }
 
-    fn live_state(&self, arming: bool) -> LiveState {
-        // **Delegated, not hardcoded `Idle`.** This view runs live
-        // (`live_debug::LiveKind::Reduction`), and `LiveReplay::news` asks this whether
-        // the run is over — a hardcoded `Idle` would report "no session" during a
-        // real one, which is the defect `connection_anim`'s own comment records. For a
-        // recorded cursor the playback answers `Idle` anyway.
-        self.playback.live_state(arming)
-    }
-
     /// What the frame under the cursor shows.
     ///
     /// Always `Some` for a non-empty log: the opening frame is a real state, not an
@@ -520,10 +427,6 @@ impl Animated for ReductionAnimation {
     /// record is frame 1 — which is also how the on-screen counter reads.
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
-    }
-
-    fn sync_live(&mut self) {
-        self.playback.sync_live();
     }
 
     fn frame_json(&self, i: usize) -> Option<Value> {

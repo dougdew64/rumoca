@@ -3,38 +3,6 @@
   "version": "2.0.0",
   "tasks": [
     {
-      // Builds `hrw/tools/instantiate_walk.rs` for the "Step through Instantiate"
-      // launch configs. Its own target directory (target/debug-walk) and settings, so
-      // your normal builds are untouched. Each setting is needed for stepping:
-      //   opt-level=0          variables are not optimised away; lines step in order
-      //   debug=2 (+ "*")      full variable info; the dev profile keeps line tables only
-      //   split-debuginfo=off  lldb shows only arguments, no locals, when the
-      //                        variable info sits in separate .dwo files (gdb copes)
-      //   frame pointers       lldb cannot unwind the call stack through Rumoca's large
-      //                        unoptimised frames without them
-      // All four were found by testing on 2026-12-05. The first build takes about 9
-      // minutes; later ones rebuild only what changed.
-      "label": "build instantiate_walk (stepping)",
-      "type": "process",
-      "command": "cargo",
-      "args": [
-        "build", "-p", "hrw", "--example", "instantiate_walk",
-        "--config", "profile.dev.opt-level=0",
-        "--config", "profile.dev.debug=2",
-        "--config", "profile.dev.split-debuginfo=\"off\"",
-        "--config", "profile.dev.package.\"*\".debug=2"
-      ],
-      "options": {
-        "env": {
-          "CARGO_TARGET_DIR": "${workspaceFolder}/target/debug-walk",
-          "RUSTFLAGS": "-C force-frame-pointers=yes"
-        }
-      },
-      "group": "build",
-      "problemMatcher": ["$rustc"],
-      "presentation": { "reveal": "always", "panel": "shared" }
-    },
-    {
       // Builds the controller for "Debug co-simulation controller": unoptimised, with full
       // variable information, in build/debug, so the normal build stays as it is. Which
       // controller: the one the focused file belongs to. The script says the rest.
@@ -57,9 +25,15 @@
       // Builds the `rumoca` program for "Debug Rumoca co-simulation", after the focused
       // file's controller (whose build also makes the message schema Rumoca reads). Its own
       // target directory (target/debug-cosim) and settings, so your normal builds are
-      // untouched. The settings are those of "build instantiate_walk (stepping)", for the
-      // same reasons, except that only the crates that run the simulation are unoptimised:
-      // the compile before it stays as fast as in any debug build.
+      // untouched. Each setting is needed for stepping (found by testing, 2026-12-05):
+      //   opt-level=0          variables are not optimised away; lines step in order. Only
+      //                        the crates that run the simulation, so that the compile
+      //                        before it stays as fast as in any debug build
+      //   debug=2              full variable info; the dev profile keeps line tables only
+      //   split-debuginfo=off  lldb shows only arguments, no locals, when the variable
+      //                        info sits in separate .dwo files (gdb copes)
+      //   frame pointers       lldb cannot unwind the call stack through Rumoca's large
+      //                        unoptimised frames without them
       "label": "build rumoca (co-simulation stepping)",
       "type": "process",
       "command": "cargo",

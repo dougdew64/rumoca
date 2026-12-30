@@ -15,9 +15,7 @@
 
 use std::collections::HashSet;
 
-use rumoca_phase_structural::{
-    MatchingRecord, StructuralRecord, TarjanRecord, TarjanStepRecord as TarjanStep,
-};
+use rumoca_phase_structural::{MatchingRecord, TarjanRecord, TarjanStepRecord as TarjanStep};
 
 use crate::incidence_view::IncidenceMatrix;
 use crate::playback::{Animated, Playback};
@@ -90,9 +88,8 @@ fn scc_membership(n_nodes: usize, sccs: &[Vec<usize>]) -> Vec<Option<usize>> {
 /// Seconds between auto-advance frames.
 const FRAME_INTERVAL: f64 = 0.5;
 
-/// Animation state for Tarjan SCC discovery — supports recorded and live modes.
+/// Animation state for Tarjan SCC discovery.
 pub struct TarjanAnimation {
-    /// Cursor and live-session state — see [`Playback`].
     playback: Playback<TarjanRecord>,
     n_nodes: usize,
     node_names: Vec<String>,
@@ -108,7 +105,6 @@ pub struct TarjanAnimation {
 }
 
 /// Build the equation dependency graph from a matching result.
-/// Factored out so both `from_incidence` and `start_live` can use it.
 ///
 /// The edge rule, which is what makes the graph Tarjan runs on meaningful:
 /// **equation A depends on equation B when A references a variable matched to
@@ -248,58 +244,6 @@ impl TarjanAnimation {
         })
     }
 
-    /// Start a live debug session for Tarjan's algorithm.
-    ///
-    /// **Takes the compile's matching steps and the DAE since the v0.10.0
-    /// rebase.** It used to re-run matching over the pane's rows purely to
-    /// build the dependency graph, then run Tarjan over that — two
-    /// reconstructions from a projection of the system. The graph now comes
-    /// from the matching the compile actually produced, and the SCC search
-    /// being stepped is `sort`'s own, over the DAE itself.
-    ///
-    /// **No completion callback**, and deliberately — see
-    /// [`crate::matching_anim::MatchingAnimation::start_live`]. The
-    /// `on_complete` that used to release the anchor breakpoint here was an
-    /// LLDB SIGSTOP workaround, and releasing it is what broke every Debug
-    /// press after the first (`docs/ideas.md` #74).
-    pub fn start_live(
-        mat: &IncidenceMatrix,
-        matching_frames: &[MatchingRecord],
-        dae: std::sync::Arc<rumoca_ir_dae::Dae>,
-        frame_delay: std::time::Duration,
-    ) -> Option<Self> {
-        let n_eq = mat.n_eq();
-        if n_eq == 0 {
-            return None;
-        }
-        // Same addressing check as `from_captured_frames`: the graph is drawn
-        // on this matrix, so the matching it is built from must describe this
-        // matrix's system.
-        let last = matching_frames.last()?;
-        if last.match_eq.len() != n_eq || last.match_eq.iter().flatten().any(|&v| v >= mat.n_var())
-        {
-            return None;
-        }
-        let adj = build_dep_graph(mat, &last.match_eq, &invert_matching(last, mat.n_var()));
-
-        let (rx, done) =
-            crate::live_trace::spawn_structural_live(dae, frame_delay, "tarjan-debug", |record| {
-                match record {
-                    StructuralRecord::Tarjan(tarjan) => Some(tarjan),
-                    StructuralRecord::Matching(_) | StructuralRecord::Tearing(_) => None,
-                }
-            })?;
-
-        Some(Self {
-            playback: Playback::live(rx, done),
-            n_nodes: n_eq,
-            node_names: mat.equation_texts().to_vec(),
-            rows: mat.rows().to_vec(),
-            unknown_names: mat.unknown_names().to_vec(),
-            adj,
-        })
-    }
-
     pub fn is_empty(&self) -> bool {
         self.playback.is_empty()
     }
@@ -313,10 +257,6 @@ impl Animated for TarjanAnimation {
     /// animated view, and both fields are otherwise private.
     fn position(&self) -> (usize, usize) {
         self.playback.position()
-    }
-
-    fn live_state(&self, arming: bool) -> crate::LiveState {
-        self.playback.live_state(arming)
     }
 
     /// The step description the view is drawing, plus how many strongly
@@ -341,10 +281,6 @@ impl Animated for TarjanAnimation {
     /// index means and on refusing an out-of-range one.
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
-    }
-
-    fn sync_live(&mut self) {
-        self.playback.sync_live();
     }
 
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
@@ -610,7 +546,7 @@ mod tests {
     ///
     /// **Replaces `TarjanAnimation::from_incidence`**, which ran matching and
     /// then Tarjan from scratch. The tests below assert playback behaviour —
-    /// not empty, starts paused, reports no live session — and none cares where
+    /// not empty, starts paused — and none cares where
     /// the steps came from, so running two real algorithms to get them made
     /// tests about a pause button depend on both.
     ///
@@ -690,12 +626,6 @@ mod tests {
             assert!(!desc.is_empty());
         }
     }
-
-    // `live_mode_receives_all_frames` is retired here for the same reasons it
-    // was in `matching_anim`: channel draining is `Playback`'s and tested in
-    // `playback::tests`, and spawning is `live_trace::spawn_structural_live`'s,
-    // which all three animations now share. One test of the helper covers what
-    // three animation-level tests did, where the code actually is.
 
     #[test]
     fn build_dep_graph_constructs_adjacency() {

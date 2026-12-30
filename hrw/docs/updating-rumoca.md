@@ -201,9 +201,6 @@ and it is the real work of a large rebase.
     `the_resolve_tab_reads_the_tree_the_compile_uses`, and
     `the_run_integrates_the_preparation_the_tabs_show`: Parse, Resolve, and Simplify through Solve
     lowering read the compile and the one preparation the simulation integrates.
-  - `live_trace::tests::a_live_session_steps_the_frames_the_compile_recorded` (slow-tests) and
-    `rumoca-sim`'s `the_live_listener_hears_exactly_the_captured_preparation`: a debug session
-    steps the run that was recorded, not a re-run of its own.
 - *(Until 2026-11-27 this step said to watch a Drivetrain test so that HRW's copy of Rumoca's
   preparation funnel stayed in the same **order** as the original. That instructed the rebase to
   maintain the defect: HRW running phases itself on an input the solve path never uses. The funnel

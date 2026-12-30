@@ -1702,6 +1702,45 @@ fn a_replay_plays_and_steps() {
     assert_eq!(at(cx).0, 0);
 }
 
+/// A step's words are drawn whole, and the picture below them stays where it is (Doug,
+/// 2026-12-30: a headline of two lines was cut off). In a narrow pane, so that they wrap.
+#[test]
+fn a_steps_words_are_whole_and_the_picture_stays_put() {
+    let mut app = app(38);
+    let (view, cx) = window(&mut app);
+    resize(cx, 900.0, 900.0);
+    let mut heights = Vec::new();
+    for (model, slug) in [
+        ("CartesianPendulum", "MatchingAnim"),
+        ("NonlinearLoop", "TarjanAnim"),
+    ] {
+        open(&view, model, cx);
+        click(cx, "tab:Structural");
+        click(cx, &format!("tab:view:{slug}"));
+        click(cx, "button:reset");
+        let mut place = None;
+        for _ in 0..25 {
+            for (words, room) in [("headline", "headline-room"), ("progress", "progress-room")] {
+                let words = cx.debug_bounds(words).expect("the words");
+                let room = cx.debug_bounds(room).expect("their room");
+                assert!(
+                    words.top() >= room.top() - px(0.5)
+                        && words.bottom() <= room.bottom() + px(0.5)
+                        && (words.left() - room.left()).abs() < px(0.5),
+                    "{slug}: {words:?} in {room:?}"
+                );
+                heights.push(f32::from(words.size.height) as i32);
+            }
+            let under = cx.debug_bounds("progress-room").unwrap().bottom();
+            assert_eq!(*place.get_or_insert(under), under, "{slug} jumped");
+            click(cx, "button:step");
+        }
+    }
+    heights.sort();
+    heights.dedup();
+    assert!(heights.len() > 2, "some words must wrap: {heights:?}");
+}
+
 /// Every kind of replay there is draws each of its steps inside the pane.
 #[test]
 fn every_replay_draws_every_step() {
@@ -1744,18 +1783,7 @@ fn every_replay_draws_every_step() {
     assert!(drawn.iter().eq(all), "{drawn:?}");
 }
 
-// ---- Live debugging ----
-
-/// Answer a request for a breakpoint as the VS Code extension does, with `reply`.
-fn vs_code_replies(reply: &str) {
-    let folder = Path::new(hrw::bridge::BRIDGE_DIR);
-    std::fs::write(folder.join("breakpoint-ack.json"), reply).expect("a reply");
-}
-
-const ARMED: &str = r#"{"breakpointPresent": true}"#;
-const NOT_ARMED: &str = r#"{"breakpointPresent": false, "reason": "breakpoints are off"}"#;
-
-/// Let the window's timers run while a live run goes on its own thread.
+/// Let the window's timers run while something goes on another thread.
 fn until(
     cx: &mut VisualTestContext,
     what: &str,
@@ -1769,181 +1797,6 @@ fn until(
             .advance_clock(std::time::Duration::from_millis(25));
         cx.run_until_parked();
     }
-}
-
-fn live_state(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> hrw::LiveState {
-    view.read_with(cx, |w, cx| w.shown(cx))
-        .expect("a replay")
-        .live
-}
-
-/// What every step of the replay on screen says, from the last back to the first.
-fn headings(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> Vec<Value> {
-    let shown =
-        |cx: &mut VisualTestContext| view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
-    let steps = shown(cx).steps;
-    while shown(cx).step + 1 < steps {
-        click(cx, "button:step");
-    }
-    let mut said = Vec::new();
-    loop {
-        let now = shown(cx);
-        said.push(now.says.expect("a step")["heading"].clone());
-        if now.step == 0 {
-            return said;
-        }
-        click(cx, "button:back");
-    }
-}
-
-/// A live run takes the steps the compile recorded, each is drawn as it comes, the
-/// reader cannot move while it goes, and can afterwards.
-#[test]
-fn a_live_run_shows_the_steps_the_compile_took() {
-    let mut app = app(50);
-    app.executor().allow_parking();
-    let (view, cx) = window(&mut app);
-    resize(cx, 1280.0, 900.0);
-    for (model, stage, slug) in [
-        ("NonlinearLoop", "Structural", "MatchingAnim"),
-        ("NonlinearLoop", "Structural", "TarjanAnim"),
-        ("NonlinearLoop", "Structural", "TearingAnim"),
-        ("CartesianPendulum", "Index reduction", "Animate"),
-    ] {
-        open(&view, model, cx);
-        click(cx, &format!("tab:{stage}"));
-        click(cx, &format!("tab:view:{slug}"));
-        let recorded = headings(&view, cx);
-        click(cx, "button:debug");
-        assert_eq!(live_state(&view, cx), hrw::LiveState::Arming, "{slug}");
-        bounds(cx, "live-badge");
-        vs_code_replies(ARMED);
-        until(cx, "the run starts", |cx| {
-            live_state(&view, cx) == hrw::LiveState::Running
-        });
-        assert!(view.read_with(cx, |w, _| w.breakpoint().0));
-        assert_eq!(
-            view.read_with(cx, |w, _| w.notice().map(str::to_owned)),
-            None
-        );
-        // Steps arrive one by one, and the newest is the one on screen.
-        let mut seen = std::collections::BTreeSet::new();
-        until(cx, "the run ends", |cx| {
-            let shown = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
-            assert!(shown.steps == 0 || shown.step + 1 == shown.steps);
-            seen.insert(shown.steps);
-            inside(cx, "right", "replay-controls", slug);
-            if shown.live == hrw::LiveState::Running {
-                let before = shown.step;
-                click(cx, "button:back");
-                let after = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
-                assert!(after.step >= before, "the debugger decides the step");
-            }
-            shown.live == hrw::LiveState::Finished
-        });
-        let live = headings(&view, cx);
-        assert!(
-            seen.len() >= live.len(),
-            "{slug}: {seen:?} of {}",
-            live.len()
-        );
-        // Reduction's recording opens with the system before the search, which is not a
-        // step the search took.
-        let opening = usize::from(slug == "Animate");
-        assert_eq!(live, recorded[..recorded.len() - opening], "{slug}");
-        bounds(cx, "live-badge");
-        assert!(
-            view.read_with(cx, |w, _| w.breakpoint().0),
-            "the breakpoint stays for the next run"
-        );
-    }
-}
-
-/// When VS Code sets no breakpoint the run still goes, and the reader is told why it will
-/// not stop.
-#[test]
-fn a_run_that_will_not_stop_says_why() {
-    let mut app = app(51);
-    app.executor().allow_parking();
-    let (view, cx) = window(&mut app);
-    resize(cx, 1280.0, 900.0);
-    open(&view, "NonlinearLoop", cx);
-    click(cx, "tab:Structural");
-    click(cx, "tab:view:TearingAnim");
-    click(cx, "button:debug");
-    vs_code_replies(NOT_ARMED);
-    until(cx, "the run ends", |cx| {
-        live_state(&view, cx) == hrw::LiveState::Finished
-    });
-    view.read_with(cx, |w, _| {
-        assert!(
-            w.notice()
-                .is_some_and(|n| n.contains("breakpoints are off"))
-        );
-        assert!(!w.breakpoint().0);
-    });
-}
-
-/// Opening another model while a run goes takes the breakpoint away, and the new model's
-/// replay is its own. One run at a time.
-#[test]
-fn another_model_ends_a_live_run() {
-    let mut app = app(52);
-    app.executor().allow_parking();
-    let (view, cx) = window(&mut app);
-    resize(cx, 1280.0, 900.0);
-    open(&view, "NonlinearLoop", cx);
-    click(cx, "tab:Structural");
-    click(cx, "tab:view:MatchingAnim");
-    click(cx, "button:debug");
-    vs_code_replies(ARMED);
-    until(cx, "the run starts", |cx| {
-        live_state(&view, cx) == hrw::LiveState::Running
-    });
-    click(cx, "tab:view:TarjanAnim");
-    click(cx, "button:debug");
-    view.read_with(cx, |w, _| {
-        assert!(w.notice().is_some_and(|n| n.contains("Structural")));
-    });
-    open(&view, "CartesianPendulum", cx);
-    assert_eq!(bridge_file("breakpoint-request.json")["action"], "remove");
-    assert!(!view.read_with(cx, |w, _| w.breakpoint().0));
-    click(cx, "tab:Structural");
-    click(cx, "tab:view:MatchingAnim");
-    let steps = view
-        .read_with(cx, |w, cx| w.shown(cx))
-        .expect("a replay")
-        .steps;
-    cx.executor()
-        .advance_clock(std::time::Duration::from_secs(1));
-    cx.run_until_parked();
-    let after = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
-    assert_eq!((after.steps, after.live), (steps, hrw::LiveState::Idle));
-}
-
-/// Leaving HRW takes the breakpoint out of VS Code.
-#[test]
-fn quitting_takes_the_breakpoint_away() {
-    let mut app = app(55);
-    app.executor().allow_parking();
-    {
-        let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(None, window, cx));
-        vs_code_replies(NOT_ARMED);
-        until(cx, "the warming ends", |cx| {
-            !view.read_with(cx, |w, _| w.breakpoint().1)
-        });
-        open(&view, "NonlinearLoop", cx);
-        click(cx, "tab:Structural");
-        click(cx, "tab:view:MatchingAnim");
-        click(cx, "button:debug");
-        vs_code_replies(ARMED);
-        until(cx, "the breakpoint", |cx| {
-            view.read_with(cx, |w, _| w.breakpoint().0)
-        });
-        assert_ne!(bridge_file("breakpoint-request.json")["action"], "remove");
-    }
-    app.quit();
-    assert_eq!(bridge_file("breakpoint-request.json")["action"], "remove");
 }
 
 /// A question asked at a step carries the step and what it says.
@@ -1972,39 +1825,6 @@ fn a_question_at_a_step_carries_the_step() {
         !text.contains("color"),
         "how it is drawn is no part of it: {text}"
     );
-}
-
-/// Connection expansion runs live on the compiler's own thread. Starting the window has
-/// VS Code set the breakpoint once and take it away.
-#[test]
-fn connections_run_live_on_the_compiler_thread() {
-    let mut app = app(54);
-    app.executor().allow_parking();
-    let file = test_model("RcCircuit");
-    let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(Some(file), window, cx));
-    resize(cx, 1280.0, 900.0);
-    assert!(
-        view.read_with(cx, |w, _| w.breakpoint().1),
-        "asked at the start"
-    );
-    vs_code_replies(ARMED);
-    until(cx, "the answer", |cx| {
-        !view.read_with(cx, |w, _| w.breakpoint().1)
-    });
-    assert_eq!(bridge_file("breakpoint-request.json")["action"], "remove");
-    assert!(!view.read_with(cx, |w, _| w.breakpoint().0));
-    until(cx, "the page", |cx| {
-        view.read_with(cx, |w, _| w.session.page.is_some())
-    });
-    click(cx, "tab:Flatten");
-    click(cx, "tab:view:Connections");
-    let recorded = headings(&view, cx);
-    click(cx, "button:debug");
-    vs_code_replies(NOT_ARMED);
-    until(cx, "the run ends", |cx| {
-        live_state(&view, cx) == hrw::LiveState::Finished
-    });
-    assert_eq!(headings(&view, cx), recorded);
 }
 
 // ---- Dialogs and settings ----
@@ -4813,6 +4633,8 @@ fn the_plots_mark_rumocas_events_and_the_walks_moments() {
     assert!(!event_times.is_empty(), "the ball bounces");
     let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
     let markers = |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.markers_on_screen());
+    assert!(markers(cx).0.is_empty(), "none until the box is checked");
+    click(cx, "plot-events");
     assert_eq!(markers(cx).0, event_times, "one marker per event");
     assert!(markers(cx).1.is_empty(), "no walk, no moments");
     let first = event_times[0];
@@ -5411,59 +5233,6 @@ fn a_library_model_opens_at_its_declaration() {
     assert!(
         find(cx, "source-line:1").is_none(),
         "scrolled to the declaration"
-    );
-}
-
-/// A breakpoint link followed while a live run waits for its own breakpoint is refused
-/// out loud: both are asked for in the same file, and one would replace the other.
-#[test]
-fn a_breakpoint_link_waits_for_a_live_run_to_arm() {
-    let mut app = app(72);
-    app.executor().allow_parking();
-    let (view, cx) = window(&mut app);
-    resize(cx, 1280.0, 900.0);
-    open(&view, "NonlinearLoop", cx);
-    click(cx, "tab:Structural");
-    click(cx, "tab:view:MatchingAnim");
-    click(cx, "button:debug");
-    assert_eq!(live_state(&view, cx), hrw::LiveState::Arming);
-    let notice = follow(&view, "hrw://breakpoint/decision", cx).expect("a notice");
-    assert!(notice.contains("still arming"), "{notice}");
-    // Let the run go and end, so the breakpoint file is left as it was.
-    vs_code_replies(NOT_ARMED);
-    until(cx, "the run ends", |cx| {
-        view.read_with(cx, |w, _| {
-            w.notice().is_some_and(|n| !n.contains("still arming"))
-        })
-    });
-}
-
-/// A live run that cannot start says so: here the compile made a DAE but its structural
-/// report is missing, so there is no matrix to match on.
-#[test]
-fn a_live_run_that_cannot_start_says_so() {
-    let mut app = app(73);
-    app.executor().allow_parking();
-    let (view, cx) = window(&mut app);
-    let mut answer = compile("NonlinearLoop");
-    let FromWorker::Compiled { stages, .. } = &mut answer else {
-        panic!("a compile");
-    };
-    stages.structural.value = None;
-    view.update(cx, |w, cx| {
-        w.open(Asked::File(test_model("NonlinearLoop")), cx);
-        w.hear_last(answer, cx);
-    });
-    cx.run_until_parked();
-    view.update(cx, |w, cx| w.debug(hrw::live_debug::LiveKind::Matching, cx));
-    vs_code_replies(NOT_ARMED);
-    until(cx, "the window gives up", |cx| {
-        view.read_with(cx, |w, _| w.notice().is_some())
-    });
-    let notice = view.read_with(cx, |w, _| w.notice().map(str::to_owned));
-    assert_eq!(
-        notice.as_deref(),
-        Some("The live run could not be started.")
     );
 }
 
@@ -6143,10 +5912,10 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
 /// **A lockstep run whose controller has finished says that it is waiting, and what to do**
 /// (Doug, 2026-12-29: his controller had finished, and *Stop* stayed enabled with nothing to
 /// say why). Not before two seconds without a pass; a new pass takes the note away, and so
-/// does *Stop*, or the solver being held inside a pass by the debugger.
+/// does *Stop*.
 #[test]
 fn a_co_simulation_that_makes_no_more_passes_says_so() {
-    use hrw::cosim::{LiveStep, Pass, StepRow};
+    use hrw::cosim::Pass;
     let scenario = tank_scenario("cosim-quiet");
     let answer = {
         let scenario = scenario.clone();
@@ -6204,131 +5973,8 @@ fn a_co_simulation_that_makes_no_more_passes_says_so() {
     wait(cx, 3);
     assert!(says(cx), "and none after it");
 
-    let step = LiveStep {
-        step: StepRow {
-            start: 0.2,
-            t: 0.25,
-            h: 0.05,
-            order: 1,
-        },
-        states: vec![("h".to_owned(), 0.5)],
-    };
-    hear(
-        cx,
-        FromWorker::CoSimStep {
-            scenario: scenario.clone(),
-            passes: Vec::new(),
-            step,
-        },
-    );
-    wait(cx, 5);
-    assert!(!says(cx), "the solver is held inside a pass, not waiting");
-
-    hear(cx, passes(vec![pass(3)]));
-    wait(cx, 5);
-    assert!(says(cx));
     click(cx, "button:cosim-stop");
     assert!(!says(cx), "it has been asked to stop");
-    let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
-}
-
-/// **Debug starts the co-simulation when VS Code has answered, and each step the solver
-/// takes is drawn before the run is held at it**: on the plots there are, inside the pass
-/// that has not ended. When the pass ends, its own sample and steps take their place. A
-/// time that is not one cannot be debugged from.
-#[test]
-fn a_debugged_co_simulation_draws_each_solver_step() {
-    use hrw::cosim::{LiveStep, Pass, StepRow};
-    let scenario = tank_scenario("cosim-debug");
-    let answer = {
-        let scenario = scenario.clone();
-        deep(move || hrw::worker::compile_scenario(&scenario, Vec::new())).expect("no library")
-    };
-    let mut app = app(181);
-    app.executor().allow_parking();
-    let (view, cx) = window(&mut app);
-    resize(cx, 1600.0, 900.0);
-    view.update(cx, |w, cx| {
-        w.open_scenario(scenario.clone(), cx);
-        w.hear_last(answer, cx);
-    });
-    cx.run_until_parked();
-    click(cx, "tab:Simulation");
-    let field = view.read_with(cx, |w, _| w.debug_from_field());
-    field.update(cx, |field, cx| field.set_text("soon".to_owned(), cx));
-    cx.run_until_parked();
-    click(cx, "button:cosim-debug");
-    assert!(!view.read_with(cx, |w, _| w.breakpoint().1), "not a time");
-    field.update(cx, |field, cx| field.set_text("0.1".to_owned(), cx));
-    cx.run_until_parked();
-    click(cx, "button:cosim-debug");
-    view.read_with(cx, |w, _| {
-        assert!(w.breakpoint().1, "VS Code is asked first");
-        assert!(!w.session.cosim_running(), "and the run waits for it");
-    });
-    vs_code_replies(ARMED);
-    until(cx, "the run starts", |cx| {
-        view.read_with(cx, |w, _| w.session.cosim_running())
-    });
-
-    let row = |start: f64, t: f64| StepRow {
-        start,
-        t,
-        h: t - start,
-        order: 1,
-    };
-    let pass = |n: u64, steps: Vec<StepRow>| Pass {
-        pass: n,
-        time: 0.1 * n as f64,
-        values: vec![
-            ("h".to_owned(), 0.5 - 0.001 * n as f64),
-            ("q_in".to_owned(), 0.0),
-        ],
-        steps,
-        ..Pass::default()
-    };
-    let step = |passes: Vec<Pass>, start: f64, t: f64| FromWorker::CoSimStep {
-        scenario: scenario.clone(),
-        passes,
-        step: LiveStep {
-            step: row(start, t),
-            states: vec![("h".to_owned(), 0.499)],
-        },
-    };
-    // The first step held at brings the pass that ended before it.
-    let first = step(vec![pass(1, vec![row(0.0, 0.1)])], 0.1, 0.125);
-    view.update(cx, |w, cx| w.hear_last(first, cx));
-    cx.run_until_parked();
-    let plots = view.read_with(cx, |w, _| w.plots()).expect("a plot");
-    let drawn = |cx: &mut VisualTestContext| {
-        plots.read_with(cx, |p, _| (p.solver_step_count(), p.full_span().1))
-    };
-    assert_eq!(drawn(cx), (2, 0.125));
-    inside(cx, "right", "cosim-step", "where the solver is");
-    let second = step(Vec::new(), 0.125, 0.25);
-    view.update(cx, |w, cx| w.hear_last(second, cx));
-    cx.run_until_parked();
-    assert_eq!(drawn(cx), (3, 0.25));
-
-    // The pass ends, carrying the two steps, and the next pass's first step comes.
-    let ended = pass(2, vec![row(0.1, 0.125), row(0.125, 0.25)]);
-    let third = step(vec![ended], 0.2, 0.225);
-    view.update(cx, |w, cx| w.hear_last(third, cx));
-    cx.run_until_parked();
-    assert_eq!(drawn(cx).0, 4, "no step is drawn twice");
-    let same = view.read_with(cx, |w, _| w.plots()).expect("still plotted");
-    assert_eq!(same.entity_id(), plots.entity_id(), "grown, not replaced");
-
-    let end = FromWorker::CoSimEnded {
-        scenario: scenario.clone(),
-        result: Ok(2),
-    };
-    view.update(cx, |w, cx| w.hear_last(end, cx));
-    cx.run_until_parked();
-    view.read_with(cx, |w, _| {
-        assert!(w.session.cosim_step().is_none(), "the run has ended");
-        assert_eq!(w.session.cosim_passes(), 2);
-    });
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
 }
 

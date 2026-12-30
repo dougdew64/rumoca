@@ -745,9 +745,7 @@ mod tests {
     ///
     /// # What is deliberately allowed
     ///
-    /// **`start_live` may re-run anything.** A live debug session *is* the user
-    /// asking to execute an algorithm again under a debugger; that is the feature,
-    /// not a replay of a compile. Tests may too.
+    /// Tests may re-run a phase.
     ///
     /// What must not happen is a **default path** that re-derives: that is what makes
     /// the picture describe a run nobody saw.

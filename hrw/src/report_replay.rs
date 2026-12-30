@@ -5,25 +5,21 @@
 //! One player for all of them, laid out as the window's replay control row (egui's
 //! then, `gpui/src/views/replay.rs` now): ▶ Play / ⏸ Pause, ⏮ Reset, ◀ Back, Step ▶, the
 //! frame label (`crate::frame_label`, sent per frame from Rust), and the speed in
-//! milliseconds, starting at the view's own interval. **Without the window's Debug
-//! button**: a live session drives a real run from a breakpoint, which is a live feature
-//! the report does not have.
+//! milliseconds, starting at the view's own interval.
 //!
 //! Each replay's frames are composed in Rust (each animation's `to_json`), and a renderer
 //! here draws one frame; the player owns the cursor.
 
 /// The frame labels for a replay of `n` frames (`crate::frame_label`).
 pub fn frame_labels(n: usize) -> Vec<String> {
-    (0..n)
-        .map(|i| crate::frame_label(i, n, crate::LiveState::Idle))
-        .collect()
+    (0..n).map(|i| crate::frame_label(i, n)).collect()
 }
 
 /// A replay with its frames' labels, and what to say while it has none.
 pub fn labelled(mut replay: serde_json::Value) -> serde_json::Value {
     let n = replay["frames"].as_array().map_or(0, Vec::len);
     replay["labels"] = serde_json::json!(frame_labels(n));
-    replay["no_frames"] = serde_json::json!(crate::frame_label(0, 0, crate::LiveState::Idle));
+    replay["no_frames"] = serde_json::json!(crate::frame_label(0, 0));
     replay
 }
 

@@ -8,7 +8,7 @@
 //!
 //! *(Until 2026-12-23 this module also generated a reference document of the
 //! matching search, its emit sites, step ledger and recursion depths, for the
-//! live-trace labs. The labs and that document were deleted that day; git
+//! labs. The labs and that document were deleted that day; git
 //! history has both.)*
 
 /// The traced algorithm's source, read at build time from the sibling crate.
@@ -18,25 +18,12 @@
 /// produce an anchor that looks current.
 const MATCHING_SOURCE: &str = include_str!("../../crates/rumoca-phase-structural/src/matching.rs");
 
-/// The anchor's source, for the lines a reader is sent to stop at.
-///
-/// A sibling file since the v0.10.0 rebase, rather than one in the structural
-/// crate — see `live_trace.rs`'s header for why it moved. Still `include_str!`
-/// for the same reason as `MATCHING_SOURCE`: the anchors name lines of the
-/// source this binary was compiled against.
-const LIVE_TRACE_SOURCE: &str = include_str!("live_trace.rs");
-
-/// A line a live-trace lab points the reader at, found by what the line
-/// *says* rather than by where it currently sits.
-///
-/// **Doug, 2026-08-08: "Rotting is bad. If line numbers will help, add line
-/// numbers."** So the lab carries them — and
-/// `every_line_the_live_lab_cites_is_a_real_anchor` fails when they move,
-/// which is what makes carrying them safe rather than reckless.
+/// A line a link sends the reader to, found by what the line *says* rather than by where it
+/// currently sits.
 pub struct Anchor {
-    /// Stable name used in prose and in the generated reference.
+    /// Stable name, used in the link.
     pub name: &'static str,
-    /// File the line lives in, as a lab would write it.
+    /// The name of the file the line is in.
     pub file: &'static str,
     /// 1-based line.
     pub line: usize,
@@ -44,7 +31,7 @@ pub struct Anchor {
     pub what: &'static str,
 }
 
-/// Look an anchor up by the name a lab uses in `hrw://breakpoint/<name>`.
+/// Look an anchor up by its name in `hrw://breakpoint/<name>`.
 ///
 /// Returns the file, the line **derived from the current source**, and what the
 /// reader is being sent to look at.
@@ -83,10 +70,10 @@ fn line_where(source: &str, from: usize, pred: impl Fn(&str) -> bool) -> Option<
         .map(|(i, _)| i + 1)
 }
 
-/// The lines a live lab cites, derived from source.
+/// The lines that have a link, derived from source.
 ///
 /// Each is located by a distinctive fragment of the line itself, so moving code
-/// changes the number here and in the lab together — the whole point.
+/// changes the number here — the whole point.
 #[must_use]
 pub fn anchors() -> Vec<Anchor> {
     let mut out = Vec::new();
@@ -123,11 +110,6 @@ pub fn anchors() -> Vec<Anchor> {
     // the top. So the chain is **data, not stack**: a reader inspects `stack`
     // rather than counting frames, and a breakpoint here fires once per
     // displacement with the whole chain visible in one local.
-    //
-    // `derive_depths` is unaffected: it reads depth from the step sequence, not
-    // from the debugger, which is what makes the ledger a generated artifact.
-    // The live lab's *prose* is affected and must say stack-the-vector rather
-    // than stack-the-frames.
     let push_start = line_where(MATCHING_SOURCE, 0, |l| l.contains("fn run_augment_search("))
         .unwrap_or(fn_start);
     if let Some(line) = line_where(MATCHING_SOURCE, push_start, |l| {
@@ -151,45 +133,6 @@ pub fn anchors() -> Vec<Anchor> {
         });
     }
 
-    if let Some(line) = line_where(LIVE_TRACE_SOURCE, 0, |l| {
-        l.contains("live_trace_breakpoint(usize::MAX)")
-    }) {
-        out.push(Anchor {
-            name: "gate",
-            file: "live_trace.rs",
-            line,
-            what: "the startup gate, called before any algorithm work",
-        });
-    }
-    if let Some(line) = line_where(LIVE_TRACE_SOURCE, 0, |l| {
-        l.contains("live_trace_breakpoint(index)")
-    }) {
-        out.push(Anchor {
-            name: "push",
-            file: "live_trace.rs",
-            line,
-            what: "the per-frame anchor call, after the frame is sent and the delay slept",
-        });
-    }
-    // The anchor body — the line the bridge arms and the debugger reports.
-    // Structural, matching `bridge::find_live_trace_line`: signature, the line
-    // opening the body, then the first line that is neither blank nor comment.
-    if let Some(sig) = line_where(LIVE_TRACE_SOURCE, 0, |l| {
-        l.contains("pub fn live_trace_breakpoint(")
-    }) && let Some(open) = line_where(LIVE_TRACE_SOURCE, sig - 1, |l| l.contains('{'))
-        && let Some(line) = line_where(LIVE_TRACE_SOURCE, open, |l| {
-            let t = l.trim();
-            !t.is_empty() && !t.starts_with("//")
-        })
-    {
-        out.push(Anchor {
-            name: "anchor",
-            file: "live_trace.rs",
-            line,
-            what: "the breakpoint the Debug button arms — every live stop lands here",
-        });
-    }
-
     out
 }
 
@@ -198,42 +141,19 @@ mod tests {
     use super::*;
 
     /// **Every anchor is found.** A `None` from the scan would silently drop a
-    /// row, and a lab citing a line the reference does not list is exactly the
-    /// rot this module exists to stop.
+    /// row, and its link would stop parsing.
     #[test]
     fn every_anchor_resolves() {
         let found: Vec<&str> = anchors().iter().map(|a| a.name).collect();
         // `descend` replaced `recurse` when the search became iterative; see
         // `anchors`. Named here rather than discovered, so a renamed anchor
         // fails loudly instead of a lab citation quietly resolving to nothing.
-        for name in ["decision", "descend", "give_up", "gate", "push", "anchor"] {
+        for name in ["decision", "descend", "give_up"] {
             assert!(
                 found.contains(&name),
                 "anchor `{name}` was not located in the source \u{2014} its \
                  locating fragment must have changed: found {found:?}"
             );
         }
-    }
-
-    /// **The anchor agrees with what the bridge actually arms.**
-    ///
-    /// Two independent derivations of the same line: this module scans the
-    /// source compiled into the binary, `bridge::find_live_trace_line` scans the
-    /// file on disk at runtime and is what the Debug button sends to VS Code. If
-    /// they disagree, the lab tells the reader to look somewhere the debugger
-    /// will not stop.
-    #[test]
-    fn the_documented_anchor_is_the_one_the_bridge_arms() {
-        let documented = anchors()
-            .into_iter()
-            .find(|a| a.name == "anchor")
-            .expect("the anchor must resolve");
-        let (_, armed) = crate::bridge::find_live_trace_line().expect("bridge must locate it");
-        assert_eq!(
-            documented.line, armed,
-            "the lab would send the reader to live_trace.rs:{} while the Debug \
-             button arms :{armed}",
-            documented.line
-        );
     }
 }

@@ -759,9 +759,9 @@ this said `inspect_prepare_for_solve`, which observes a real reduction of the wr
 before solve lowering simplifies it. HRW stopped reading it on 2026-11-26.)*
 
 **The ask was built, and partly by us.** This fork's additive seam is the preparation capture
-above, with `preparation_trace::set_live_listener` for live stepping, committed separately for a
-clean cherry-pick. It is what makes live reduction stepping a real session rather than a
-recording wearing a live label. *(Its predecessor, `watch_prepare_for_solve` with the
+above, committed separately for a clean cherry-pick. Its `preparation_trace::set_live_listener`,
+made for HRW's live stepping, has had no user in HRW since that was removed on 2026-12-30.
+*(Its predecessor, `watch_prepare_for_solve` with the
 `ReductionWatcher` trait, reduced the raw DAE; it was replaced on 2026-11-27 and removed from the
 fork on 2026-11-28.)*
 

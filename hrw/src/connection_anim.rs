@@ -26,18 +26,8 @@
 //! of the flat model sees the consequence (two equality equations, not two
 //! separate pairs) without the cause.
 //!
-//! ## Recorded only, and why
-//!
-//! Unlike the matching, BLT, tearing and `pre()`-lowering replays this view has
-//! **no Debug button**, and the reason is plumbing rather than principle: the
-//! phase *is* instrumented for a live trace
-//! (`flatten_ref_with_options_traced`), but re-running it needs the resolved
-//! `ClassTree` and the instance overlay, and the tree contains the whole of the
-//! MSL. Shipping that to the UI thread to arm a breakpoint is a bigger change
-//! than this view is worth on its own; a worker-side live-debug path would be
-//! the right fix. Recorded playback is complete and faithful in the meantime —
-//! the worker re-runs flatten with an observer attached at compile time, so
-//! these frames come from a real run of the real pass.
+//! The frames were recorded by Rumoca's own connection expansion during the compile
+//! (`rumoca_phase_flatten::connections::trace`).
 
 use rumoca_phase_flatten::connections::trace::{ConnectionFrame, ConnectionStep};
 
@@ -167,33 +157,6 @@ impl ConnectionAnimation {
     pub fn from_frames(frames: Vec<ConnectionFrame>) -> Self {
         Self {
             playback: Playback::recorded(frames),
-        }
-    }
-
-    /// Attach to a live session the **worker** is running.
-    ///
-    /// # Why this takes a receiver instead of spawning
-    ///
-    /// Every other animation's `start_live` spawns a thread here and re-runs its
-    /// algorithm on copied data. This one cannot — connection expansion happens
-    /// inside `compile_model_strict_reachable_*`, which needs the session and the
-    /// resolved `ClassTree`, and both live on the worker.
-    ///
-    /// So the direction is reversed: the UI makes the channel, hands the producer to
-    /// the worker in [`crate::worker::ToWorker::LiveDebugConnections`], and keeps the
-    /// consumer. The animation's job is only to drain it.
-    ///
-    /// **`done` cannot be inferred from an empty channel** — a live pass between two
-    /// breakpoint stops is silent for as long as the reader stands there — so the
-    /// worker sets it, and the animation reads it to know the session ended rather
-    /// than stalled.
-    #[must_use]
-    pub fn start_live(
-        rx: std::sync::mpsc::Receiver<ConnectionFrame>,
-        done: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    ) -> Self {
-        Self {
-            playback: Playback::live(rx, done),
         }
     }
 
@@ -436,15 +399,6 @@ impl Animated for ConnectionAnimation {
         self.playback.position()
     }
 
-    fn live_state(&self, arming: bool) -> crate::LiveState {
-        // **Was hardcoded to `Idle`** while this view was recorded-only, and that
-        // stub outlived the reason for it: with a live path in place it reported
-        // "no session" during a real one, so the playback controls stayed enabled
-        // while the debugger owned the cursor, and `Finished` never arrived to
-        // re-enable them afterwards.
-        self.playback.live_state(arming)
-    }
-
     fn current_frame_context(&self) -> Option<serde_json::Value> {
         let frame = self.playback.current()?;
         let mut ctx = serde_json::json!({
@@ -472,10 +426,6 @@ impl Animated for ConnectionAnimation {
     /// index means and on refusing an out-of-range one.
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
-    }
-
-    fn sync_live(&mut self) {
-        self.playback.sync_live();
     }
 
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
@@ -782,17 +732,6 @@ mod tests {
         let anim = ConnectionAnimation::from_frames(Vec::new());
         assert!(anim.is_empty());
         assert!(anim.current_frame_context().is_none());
-        assert_eq!(
-            anim.live_state(false),
-            crate::LiveState::Idle,
-            "no frames and no session is Idle",
-        );
-        // **`Arming`, not `Idle`** — this used to assert `Idle` because
-        // `live_state` was stubbed to it while the view was recorded-only. The flag
-        // exists precisely so the controls disable during the breakpoint handshake,
-        // when the view is still showing the recorded animation and cannot tell from
-        // its own state that a session is starting.
-        assert_eq!(anim.live_state(true), crate::LiveState::Arming);
     }
 }
 

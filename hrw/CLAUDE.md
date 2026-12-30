@@ -102,23 +102,20 @@ the charter states it**; what follows is operational.
 **A STAGE'S OUTCOME IS A CLAIM TOO: `Outcome::Failed` means "the pipeline stopped here", so at most
 ONE stage per compile may carry it.** `the_corpus_outcome_matrix_is_unchanged` pins it.
 
-**"REPLAY" MEANS THREE THINGS AND ONLY ONE IS FORBIDDEN — judge by where the frames came from,
+**"REPLAY" MEANS TWO THINGS AND ONE IS FORBIDDEN — judge by where the frames came from,
 never by the word.**
 
 - **Playback** of frames recorded during the real compile is the animation feature and is
   **correct** (`worker::StructuralFrames` and the other recorded frames, drawn through
   `playback::Animated`).
-- **A live debug session** genuinely re-runs a phase because that is what was asked for
-  (`live_debug::LiveKind::Reduction`, run by `gpui/src/window/debug.rs`). It is legitimate and must
-  not be "fixed".
 - **Re-execution presented as the compile** is the fiction, and it is gone.
 
-**When a live path stops working, ask "can a seam exist?" before deleting it.** If the seam is
-merely private, **instrument Rumoca** — `watch_prepare_for_solve` in `rumoca-phase-structural` is
-the worked example, and it is the move to reach for first. Delete the path only when no seam can
-exist (the PreLowering live path, deleted 2026-11-03, re-ran a phase 0.10.0 removed, with no point
-inside `Dae::construct` to stand at). From the HRW side the two look identical, so check which you
-have. A Debug button that arms a breakpoint and reports nothing is a false affordance either way.
+**When HRW cannot observe something, ask "can a seam exist?" before giving it up.** If the seam is
+merely private, **instrument Rumoca**: it is the move to reach for first.
+
+**HRW HAS NO LIVE DEBUGGING, AND NONE IS TO BE ADDED BACK UNASKED** *(Doug, 2026-12-30)*. Rumoca is
+stepped with ordinary breakpoints in the real run, or without HRW at all: *Debug Rumoca
+co-simulation* ([`docs/debug-set-sites.md`](docs/debug-set-sites.md), *Stepping through Rumoca*).
 
 **A LARGE GREEN RESULT COVERS THE TERRITORY IT MEASURED AND NO MORE.** A check that asks about a
 noun cannot catch a wrong verb, a passing gate does not resolve this file's links, and nothing
@@ -388,7 +385,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >
 > ### ⟶ REPORT PARITY IS DONE (Doug, 2026-12-04; the account is in `DECISIONS.md`, 2026-12-16)
 >
-> **Every tab and sub-view is in the report except live debugging, and the GPUI window takes
+> **Every tab and sub-view is in the report, and the GPUI window takes
 > its tabs and their data from the report's.** The long-range goal stays: an animated
 > Pantelides view a reader with basic calculus can follow. Lessons: `docs/visualizing-rumoca.md`.
 >

@@ -1,9 +1,9 @@
 # HRW Debugger Bridge
 
 **Purpose:** what this VS Code extension does, how to build and install it, and what to check
-when the Debug button does nothing.
+when a breakpoint link does nothing.
 **Status:** 👤 reference, written for a human.
-**Read when:** setting up HRW's live-trace debugging, or when a breakpoint that should have
+**Read when:** setting up debugging with HRW, or when a breakpoint that should have
 been armed was not.
 
 ## What it does
@@ -25,17 +25,17 @@ Claude exchange context):
 HRW writes          breakpoint-request.json
 this extension      reads it, calls vscode.debug.addBreakpoints() or removeBreakpoints(),
                     deletes the request
-this extension      writes breakpoint-ack.json
-HRW reads           the ack, and knows the breakpoint is live
+this extension      writes breakpoint-ack.json, which says whether the
+                    breakpoint is there
 ```
 
 A file watcher rather than a socket: no port to choose, no handshake, and it survives either
 side restarting.
 
-## Build and install — required, or the Debug button silently does nothing
+## Build and install — required, or breakpoint links silently do nothing
 
 **`out/` is gitignored**, so a fresh clone has no compiled extension. This is the single most
-common reason live trace appears broken.
+common reason a breakpoint link appears broken.
 
 **Node.js is a prerequisite** and is not needed anywhere else in this project, so a machine set
 up for HRW may well not have it: `winget install OpenJS.NodeJS.LTS`. A new shell is needed
@@ -71,7 +71,7 @@ Then **reload VS Code**. Confirm with `code --list-extensions`, which should lis
 **To check it is working:** open the **"HRW Bridge"** output channel. A successful arm logs
 
 ```
-Armed: live_trace.rs:<line>
+Armed: <file>:<line>
 ```
 
 and the status bar carries an item you can click to run **HRW: Clear Armed Breakpoints**.
@@ -116,7 +116,7 @@ can never tear.
 
 | Symptom | Cause |
 |---|---|
-| Debug button does nothing, "HRW Bridge" channel silent | Not built or not installed — the steps above |
+| A breakpoint link does nothing, "HRW Bridge" channel silent | Not built or not installed — the steps above |
 | Channel says *"No .hrw-bridge directory found"* | The workspace folder is wrong. **Open the repository root, not `hrw/`** |
 | Breakpoint arms but never hits | Wrong launch config — use **`Debug HRW (GPUI window)`**, and launch it from the dropdown rather than rust-analyzer's Debug CodeLens |
 | Locals show `<optimized out>` | The crate under study needs `opt-level = 0` in the workspace `Cargo.toml` |
@@ -141,7 +141,5 @@ asserts on literals it built itself — which is what the untestable layer force
 
 - 👤 [`../docs/setup-windows.md`](../docs/setup-windows.md) — the full machine setup; this
   extension is step 7
-- 👤 [`../docs/architecture.md`](../docs/architecture.md) §8 — how live trace works end to
-  end, and why each launch-config setting is not optional
 - [`../docs/debug-set-sites.md`](../docs/debug-set-sites.md) — the table mapping an IR field
   to the Rumoca line that assigns it *(Claude's working reference, not written for a human)*

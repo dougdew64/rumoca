@@ -158,10 +158,6 @@ pub const STAGES_DIR: &str = crate::manifest_path!(".hrw-bridge", "stages");
 pub const STAGES_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run", "stages");
 
 /// HRW writes breakpoint requests here; the VS Code extension watches it.
-///
-/// `pub(crate)` to match [`BREAKPOINT_ACK_FILE`]: the shutdown-release test in
-/// `app.rs` asserts on the request this path receives, and a test that rebuilt
-/// the path itself could pass while the real one moved.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub(crate) const BREAKPOINT_REQUEST_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "breakpoint-request.json");
@@ -169,17 +165,6 @@ pub(crate) const BREAKPOINT_REQUEST_FILE: &str =
 #[cfg(any(test, feature = "sandbox-bridge"))]
 pub(crate) const BREAKPOINT_REQUEST_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "breakpoint-request.json");
-/// The extension writes this ack file after processing a request, confirming
-/// the breakpoint is registered with LLDB. HRW polls for it before spawning
-/// the algorithm thread (see `check_breakpoint_ack`).
-#[cfg(not(any(test, feature = "sandbox-bridge")))]
-pub(crate) const BREAKPOINT_ACK_FILE: &str =
-    crate::manifest_path!(".hrw-bridge", "breakpoint-ack.json");
-/// The breakpoint ack under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(any(test, feature = "sandbox-bridge"))]
-pub(crate) const BREAKPOINT_ACK_FILE: &str =
-    crate::manifest_path!(".hrw-bridge", "test-run", "breakpoint-ack.json");
-
 /// Scratch models written by Claude to answer a question (ideas #42).
 ///
 /// **Why a second directory rather than `test-models/`.** The curated corpus has
@@ -823,17 +808,6 @@ fn now_ms() -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
-/// Absolute path to `live_trace_breakpoint`, resolved at compile time so the
-/// VS Code extension can set breakpoints without path resolution.
-///
-/// **Moved out of `crates/rumoca-phase-structural/` in the v0.10.0 rebase.**
-/// No Rumoca phase ever named `LiveTrace`, so a file of HRW plumbing inside a
-/// crate meant for a clean upstream cherry-pick was the wrong place for it;
-/// see `live_trace.rs`'s own header. The anchor is still on the algorithm
-/// thread and still inside the algorithm's call stack, so stepping is
-/// unchanged — only the file differs.
-const LIVE_TRACE_FILE: &str = crate::manifest_path!("src", "live_trace.rs");
-
 /// The traced matching algorithm, for `hrw://breakpoint/<anchor>` links.
 const MATCHING_FILE: &str = crate::manifest_path!(
     "..",
@@ -850,7 +824,6 @@ const MATCHING_FILE: &str = crate::manifest_path!(
 /// the debugger anywhere.
 pub fn traced_source_path(file: &str) -> std::io::Result<std::path::PathBuf> {
     let raw = match file {
-        "live_trace.rs" => LIVE_TRACE_FILE,
         "matching.rs" => MATCHING_FILE,
         other => {
             return Err(std::io::Error::new(
@@ -877,8 +850,8 @@ pub fn traced_source_path(file: &str) -> std::io::Result<std::path::PathBuf> {
 /// extension reports it as already present and changes nothing.
 ///
 /// **No `model` field, also deliberately.** The extension clears every armed
-/// breakpoint when the model *changes*, so a link carrying one could tear
-/// down the live-trace anchor as a side effect of arming something else.
+/// breakpoint when the model *changes*, so a link carrying one could take away
+/// a breakpoint another link had set.
 pub fn arm_source_breakpoint(file: &str, line: usize) -> std::io::Result<()> {
     let path = traced_source_path(file)?;
     write_breakpoint_request(&path, line)
@@ -909,8 +882,6 @@ pub fn arm_breakpoint_at(path: &Path, line: usize) -> std::io::Result<()> {
 
 /// The request the bridge extension arms from (`vscode-extension/src/extension.ts`).
 fn write_breakpoint_request(path: &Path, line: usize) -> std::io::Result<()> {
-    // A stale ack must not be mistaken for this request's reply.
-    let _ = fs::remove_file(BREAKPOINT_ACK_FILE);
     let request = json!({
         "version": 1,
         "breakpoints": [{ "path": path.display().to_string(), "line": line }]
@@ -1636,8 +1607,6 @@ pub struct AnimationView<'a> {
     /// Cursor position and total frames — "frame 12 of 47".
     pub frame: usize,
     pub frame_count: usize,
-    /// `LiveState` as a name: Idle, Arming, Running, Finished.
-    pub live_state: &'a str,
     /// What the frame under the cursor shows — the same description the view is
     /// drawing, from `playback::Animated::current_frame_context`.
     ///
@@ -1649,8 +1618,7 @@ pub struct AnimationView<'a> {
     /// algorithms is to watch them and ask, before he knows enough to phrase a
     /// question about the algorithm itself.
     ///
-    /// `None` before the first frame of a live session arrives — a real state,
-    /// not a failure.
+    /// `None` when the replay has no frames.
     pub frame_context: Option<Value>,
 }
 
@@ -1667,7 +1635,6 @@ impl View<'_> {
                 "which": a.which,
                 "frame": a.frame,
                 "frame_count": a.frame_count,
-                "live_state": a.live_state,
                 "showing": a.frame_context,
             })),
         })
@@ -2044,231 +2011,6 @@ fn write_focus_file(ask: &Ask) -> std::io::Result<PathBuf> {
         serde_json::to_string_pretty(&doc).unwrap_or_default(),
     )?;
     Ok(path)
-}
-
-/// What the extension said about the last breakpoint request.
-///
-/// **The ack used to be a `bool`, and that was the bug** (`docs/ideas.md` #75).
-/// The extension wrote `{"acked": true}` unconditionally at the end of every
-/// request — after arming nothing because every entry was a duplicate, after a
-/// removal that matched nothing, after any request at all — and HRW consumed it
-/// as `live_breakpoint_armed = acked`. The file answered *"I read your
-/// request"*; HRW read it as *"a breakpoint exists"*.
-///
-/// Those differ, and `#74` made the gap routine rather than theoretical: after
-/// the first Debug press of a session the anchor is already armed, so every
-/// later press correctly arms nothing. One click of VS Code's *Disable All
-/// Breakpoints* then produced nothing armed, nothing enabled, `acked: true`,
-/// HRW announcing a stepped session, and the algorithm running to completion
-/// with no stop and no notice — `#71`'s fiction, one layer down.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BreakpointAck {
-    /// No ack file yet — the extension has not replied.
-    Pending,
-    /// An **enabled** breakpoint now exists at every requested line.
-    Armed,
-    /// The extension replied and nothing is in place. Carries its reason.
-    NotArmed(String),
-    /// The extension replied in the pre-`#75` format, which cannot say what it
-    /// armed.
-    ///
-    /// **Treated as not-armed, and said out loud.** Guessing either way is
-    /// wrong: assuming armed reinstates the fiction, and assuming not-armed
-    /// silently breaks live trace against a stale build. Saying so converts the
-    /// hazard that started 2026-08-08 — an extension twelve days behind its
-    /// source, because a `git pull` runs no `tsc` — into a loud one at the first
-    /// Debug press.
-    Unreportable,
-}
-
-impl BreakpointAck {
-    /// Whether HRW may claim a breakpoint is armed. **Only [`Self::Armed`].**
-    #[must_use]
-    pub fn is_armed(&self) -> bool {
-        matches!(self, BreakpointAck::Armed)
-    }
-
-    /// Whether the extension replied at all — the handshake is over either way,
-    /// so the caller stops waiting and spawns.
-    #[must_use]
-    pub fn replied(&self) -> bool {
-        !matches!(self, BreakpointAck::Pending)
-    }
-}
-
-/// Parse an ack payload. Split from the file read so it is testable without one.
-///
-/// **A payload without `breakpointPresent` is [`BreakpointAck::Unreportable`]**,
-/// not a failure and not a success: that is exactly the old
-/// `{"acked": true}`, and the whole point is that it cannot answer the question.
-#[must_use]
-pub fn parse_breakpoint_ack(text: &str) -> BreakpointAck {
-    let Ok(v) = serde_json::from_str::<Value>(text) else {
-        return BreakpointAck::NotArmed(format!(
-            "the bridge wrote an ack that is not JSON ({} bytes)",
-            text.len()
-        ));
-    };
-    match v.get("breakpointPresent").and_then(Value::as_bool) {
-        Some(true) => BreakpointAck::Armed,
-        Some(false) => BreakpointAck::NotArmed(
-            v.get("reason")
-                .and_then(Value::as_str)
-                .unwrap_or("the bridge did not say why")
-                .to_owned(),
-        ),
-        None => BreakpointAck::Unreportable,
-    }
-}
-
-/// `check_breakpoint_ack` against an arbitrary path, so a test can exercise the
-/// consume-and-delete behaviour without touching the live bridge directory.
-pub(crate) fn check_breakpoint_ack_at(path: &Path) -> BreakpointAck {
-    if !path.exists() {
-        return BreakpointAck::Pending;
-    }
-    let text = fs::read_to_string(path).unwrap_or_default();
-    let _ = fs::remove_file(path);
-    parse_breakpoint_ack(&text)
-}
-
-/// Locate the breakpoint target inside `live_trace_breakpoint` and return the
-/// source file's canonical path plus a 1-based line number.
-///
-/// ## Why this targets the body, not the signature
-///
-/// Debuggers skip a function's prologue: ask for a breakpoint on the `pub fn`
-/// line and it resolves to the first *statement* instead (`exact_match = 0` in
-/// LLDB's `breakpoint list`). That is correct behavior, but it means the bridge
-/// and the debugger disagree about which line the breakpoint is on — so a
-/// bridge-armed breakpoint and a hand-set one at the same place appear as two
-/// separate entries in VS Code's breakpoint list, and the extension's duplicate
-/// check does not recognize them as the same location.
-///
-/// Asking for the line the debugger will actually use removes the discrepancy.
-///
-/// The scan is deliberately structural rather than a hard-coded offset: find
-/// the signature, advance to the line opening the body (which may be a later
-/// line if the signature ever wraps), then take the first line that is neither
-/// blank nor a comment.
-pub(crate) fn find_live_trace_line() -> std::io::Result<(std::path::PathBuf, usize)> {
-    let file = std::fs::canonicalize(LIVE_TRACE_FILE)?;
-    // On Windows, canonicalize produces \\?\C:\... extended-length paths.
-    // LLDB doesn't recognize that prefix, so strip it for breakpoint matching.
-    #[cfg(windows)]
-    let file = strip_windows_prefix(&file);
-    let source = fs::read_to_string(&file)?;
-    let lines: Vec<&str> = source.lines().collect();
-
-    let not_found = |what: &str| {
-        std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            format!("live_trace_breakpoint: {what} not found in source"),
-        )
-    };
-
-    let sig = lines
-        .iter()
-        .position(|l| l.contains("pub fn live_trace_breakpoint("))
-        .ok_or_else(|| not_found("signature"))?;
-
-    // The body opens on the signature line in the normal case; scanning forward
-    // keeps this correct if the parameter list is ever wrapped across lines.
-    let open = lines[sig..]
-        .iter()
-        .position(|l| l.contains('{'))
-        .map(|offset| sig + offset)
-        .ok_or_else(|| not_found("opening brace"))?;
-
-    // First real statement after the brace. An empty body would fall through to
-    // the closing `}` — which cannot happen, because an empty body is exactly
-    // the bug `breakpoint_anchor_store_is_observable` exists to prevent.
-    let stmt = lines[open + 1..]
-        .iter()
-        .position(|l| {
-            let t = l.trim();
-            !t.is_empty() && !t.starts_with("//")
-        })
-        .map(|offset| open + 1 + offset)
-        .ok_or_else(|| not_found("body statement"))?;
-
-    Ok((file, stmt + 1))
-}
-
-/// `arm_live_trace_breakpoint`, writing to `request_path`.
-///
-/// # This exists so that NO TEST EVER ARMS A REAL BREAKPOINT
-///
-/// Doug, 2026-08-15, after a first fix that was not enough: *"There's still a
-/// live_trace.rs breakpoint set."* Writing an arm request to
-/// `BREAKPOINT_REQUEST_FILE` is not a simulation — the extension is watching that
-/// exact path and puts a breakpoint in his editor. A guard that removes it
-/// afterwards was the wrong shape of answer, because **the extension declines to
-/// remove a breakpoint it did not add**: an arm landing on a location that already
-/// has one is reported `alreadyEnabled` and never enters `armedBreakpoints`, which
-/// is the only list either removal path consults. One reload of the VS Code window
-/// resets that list, and any breakpoint HRW armed before it becomes permanently
-/// unremovable — by HRW, and by the extension's own Clear command.
-///
-/// So the fix is not to clean up more reliably. It is to **never create it**:
-/// every test writes to a temp path, and
-/// `no_test_arms_a_breakpoint_on_the_watched_path` fails if one stops doing so.
-///
-/// The ack is cleared *beside the request*, not at `BREAKPOINT_ACK_FILE`, so a
-/// test cannot delete an ack the extension just wrote for the running app.
-pub(crate) fn arm_live_trace_breakpoint_to(
-    request_path: &Path,
-    model: Option<&str>,
-) -> std::io::Result<serde_json::Value> {
-    let _ = fs::remove_file(request_path.with_file_name("breakpoint-ack.json"));
-    let (file, line) = find_live_trace_line()?;
-    let path_str = file.display().to_string();
-    let mut request = json!({
-        "version": 1,
-        "breakpoints": [{ "path": path_str, "line": line }]
-    });
-    if let Some(s) = model {
-        request["model"] = json!(s);
-    }
-    write_breakpoint_request_to(request_path, &request)?;
-    Ok(request)
-}
-
-/// Serialize a breakpoint request to `path`.
-///
-/// Split out of the two public functions so that **one test can prove the file
-/// receives exactly the value they return**, which is the claim their new return
-/// type rests on and which cannot be checked at
-/// `BREAKPOINT_REQUEST_FILE` — the extension deletes that one. Pointed at a temp
-/// path, this is an ordinary round-trip test with no second process in it.
-///
-/// Without this seam the return value would be trusted rather than verified: today
-/// the same `request` is both written and returned, but nothing would fail if a
-/// later edit wrote a modified copy.
-fn write_breakpoint_request_to(path: &Path, request: &serde_json::Value) -> std::io::Result<()> {
-    let text = serde_json::to_string_pretty(request)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    fs::write(path, text)
-}
-
-/// `remove_live_trace_breakpoint`, writing to `request_path`.
-///
-/// Exists for the same reason as [`arm_live_trace_breakpoint_to`], though the
-/// stakes are lower: a removal request cannot *create* a breakpoint. What it
-/// avoids is the read-back race — the extension consumes a request and unlinks it,
-/// so a test that reopens the path to check what it wrote is racing a watcher.
-pub(crate) fn remove_live_trace_breakpoint_to(
-    request_path: &Path,
-) -> std::io::Result<serde_json::Value> {
-    let (file, line) = find_live_trace_line()?;
-    let path_str = file.display().to_string();
-    let request = json!({
-        "version": 1,
-        "action": "remove",
-        "breakpoints": [{ "path": path_str, "line": line }]
-    });
-    write_breakpoint_request_to(request_path, &request)?;
-    Ok(request)
 }
 
 /// Write each stage's full IR to `.hrw-bridge/stages/<name>.json`.
@@ -4167,7 +3909,6 @@ mod tests {
                     which: "reduction",
                     frame: 12,
                     frame_count: 47,
-                    live_state: "Running",
                     frame_context: Some(json!({ "step": "Round 0: state emf.phi" })),
                 }),
             },
@@ -4179,7 +3920,6 @@ mod tests {
         assert_eq!(doc["view"]["stage_view"], json!("MatchingAnim"));
         assert_eq!(doc["view"]["animation"]["frame"], json!(12));
         assert_eq!(doc["view"]["animation"]["frame_count"], json!(47));
-        assert_eq!(doc["view"]["animation"]["live_state"], json!("Running"));
         // Position alone said where the user was; `showing` says what they were
         // looking at, which is what makes a mid-animation question answerable.
         assert!(
@@ -4620,360 +4360,6 @@ mod tests {
         assert_eq!(doc["stage"], json!("(navigated definition)"));
     }
 
-    /// The bridge must target the anchor's first *statement*, not its signature.
-    ///
-    /// Debuggers skip the prologue, so a signature-line request silently
-    /// resolves one line lower — and the bridge-armed breakpoint then looks
-    /// like a different location from a hand-set one, producing a phantom
-    /// duplicate in VS Code's breakpoint list. See `find_live_trace_line`.
-    #[test]
-    fn find_live_trace_line_targets_first_body_statement() {
-        let (path, line) = find_live_trace_line().expect("find_live_trace_line");
-        let source = fs::read_to_string(&path).unwrap();
-        let lines: Vec<&str> = source.lines().collect();
-        let found = lines[line - 1];
-        let sig = lines
-            .iter()
-            .position(|l| l.contains("pub fn live_trace_breakpoint("))
-            .expect("anchor signature");
-
-        assert!(
-            line - 1 > sig,
-            "target should be after the signature (line {}), got line {line}",
-            sig + 1
-        );
-        let trimmed = found.trim();
-        assert!(!trimmed.is_empty(), "target should not be a blank line");
-        assert!(
-            !trimmed.starts_with("//"),
-            "target should not be a comment: {found}"
-        );
-        assert!(
-            !trimmed.contains("pub fn"),
-            "target should not be the signature line: {found}"
-        );
-        // The anchor's first statement records the frame index. If this fails,
-        // the anchor body changed — check that it is still non-empty (see
-        // `breakpoint_anchor_store_is_observable` in the structural crate).
-        assert!(
-            trimmed.contains("LAST_FRAME_INDEX"),
-            "expected the anchor's first statement, got: {found}"
-        );
-    }
-
-    /// A request path in the system temp directory — **never** the bridge
-    /// directory.
-    ///
-    /// `.hrw-bridge/breakpoint-request.json` is watched by Doug's running VS Code,
-    /// so writing an arm request there is not a simulation: a breakpoint appears in
-    /// his editor. See [`arm_live_trace_breakpoint_to`] for why cleaning up
-    /// afterwards was the wrong shape of answer.
-    fn temp_request_path(name: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("hrw-breakpoint-request-{name}.json"))
-    }
-
-    /// Tests arm, remove, and ack together, against a temp path.
-    ///
-    /// **Every assertion is on the value the bridge function returned, never on the
-    /// file it wrote.** Even off the watched path that is the better shape, and on
-    /// the watched path it was a race: the extension consumes a request and unlinks
-    /// it, and the read landed microseconds after the write, so it never lost —
-    /// which is what a flake looks like before it surfaces.
-    #[test]
-    fn live_trace_breakpoint_arm_remove_and_ack() {
-        let request = temp_request_path("arm-remove-ack");
-        let ack = request.with_file_name("breakpoint-ack.json");
-        let _ = fs::remove_file(&request);
-        let _ = fs::remove_file(&ack);
-
-        // arm
-        let req = arm_live_trace_breakpoint_to(&request, Some("TestModel")).expect("arm");
-        assert_eq!(req["version"], json!(1));
-        assert_eq!(req["model"], json!("TestModel"));
-        let bp = &req["breakpoints"][0];
-        assert!(bp["path"].as_str().unwrap().contains("live_trace.rs"));
-        assert!(bp["line"].as_u64().unwrap() > 0);
-        assert_eq!(bp.get("condition"), None, "no condition field when absent");
-
-        // remove
-        let req = remove_live_trace_breakpoint_to(&request).expect("remove");
-        assert_eq!(req["version"], json!(1));
-        assert_eq!(req["action"], json!("remove"));
-        assert!(
-            req["breakpoints"][0]["path"]
-                .as_str()
-                .unwrap()
-                .contains("live_trace.rs")
-        );
-
-        // ack — the LEGACY payload, which is what a stale extension writes.
-        // It replies, so the handshake ends; it cannot say what it armed, so it
-        // must not be read as armed. See `docs/ideas.md` #75.
-        fs::write(&ack, r#"{"acked":true}"#).unwrap();
-        let verdict = check_breakpoint_ack_at(&ack);
-        assert_eq!(
-            verdict,
-            BreakpointAck::Unreportable,
-            "a pre-#75 ack cannot report what it armed"
-        );
-        assert!(verdict.replied(), "it did reply, so the wait is over");
-        assert!(
-            !verdict.is_armed(),
-            "but replying is not evidence that a breakpoint exists"
-        );
-        assert!(!ack.exists(), "ack file should be deleted");
-        assert_eq!(
-            check_breakpoint_ack_at(&ack),
-            BreakpointAck::Pending,
-            "should be Pending once the ack file is gone"
-        );
-
-        let _ = fs::remove_file(&request);
-    }
-
-    /// **Arming writes only where it was told to, and clears only the ack beside
-    /// it.**
-    ///
-    /// The isolation the rest of this fix rests on. If `arm_live_trace_breakpoint_to`
-    /// leaked back to the constants — a stray `BREAKPOINT_REQUEST_FILE` in the body,
-    /// which is exactly the edit someone makes while "simplifying" — every test
-    /// would resume arming breakpoints in Doug's editor and
-    /// [`no_test_arms_a_breakpoint_on_the_watched_path`] below would still pass,
-    /// because the call site would look correct.
-    ///
-    /// So this asserts on the bridge directory *not changing*: a real observation of
-    /// the real path, and the one case where reading it is safe, because nothing in
-    /// this test ever writes there.
-    #[test]
-    fn arming_to_a_temp_path_does_not_touch_the_bridge_directory() {
-        let request = temp_request_path("isolation");
-        let _ = fs::remove_file(&request);
-
-        // Snapshot the real paths. Absent is the ordinary case and is a state too.
-        let before_request = fs::read_to_string(BREAKPOINT_REQUEST_FILE).ok();
-        let before_ack = fs::read_to_string(BREAKPOINT_ACK_FILE).ok();
-
-        arm_live_trace_breakpoint_to(&request, Some("TestModel")).expect("arm");
-        remove_live_trace_breakpoint_to(&request).expect("remove");
-
-        assert!(
-            request.exists(),
-            "the temp path must be where the request actually went",
-        );
-        assert_eq!(
-            fs::read_to_string(BREAKPOINT_REQUEST_FILE).ok(),
-            before_request,
-            "arming to a temp path must not write the watched request file",
-        );
-        assert_eq!(
-            fs::read_to_string(BREAKPOINT_ACK_FILE).ok(),
-            before_ack,
-            "arming to a temp path must not clear the live bridge's ack",
-        );
-
-        let _ = fs::remove_file(&request);
-    }
-
-    /// **No test arms a breakpoint on the watched path.**
-    ///
-    /// Doug, 2026-08-15, after a first fix that only cleaned up afterwards:
-    /// *"There's still a live_trace.rs breakpoint set."* Cleanup could not work,
-    /// because **the extension declines to remove a breakpoint it did not add** —
-    /// an arm onto an existing breakpoint is reported `alreadyEnabled` and never
-    /// enters `armedBreakpoints`, the only list either removal path consults. A
-    /// window reload empties that list, and anything armed before it becomes
-    /// permanently unremovable by HRW *and* by the extension's own Clear command.
-    ///
-    /// So the invariant is not "clean up reliably", it is **never arm**. Every test
-    /// uses `arm_live_trace_breakpoint_to` with a temp path; calling the
-    /// bridge-path `arm_live_trace_breakpoint` from a test is the regression.
-    ///
-    /// # Why a source check, and what the previous one taught
-    ///
-    /// Nothing dynamic can see this: the damage lands in an editor, and `#75`
-    /// records that VS Code exposes no `verified` field to extensions. The check it
-    /// replaces needed **three attempts to fire**, each failing the same way —
-    /// matching prose rather than code — and this one needed a fourth for the same
-    /// reason in a new dress: **a source check is text, and its own text is part of
-    /// the corpus.** Written literally, it matched itself, and the attribute it
-    /// splits on appeared in its own prose, cutting a chunk out of a doc comment.
-    ///
-    /// So the needle is *assembled at runtime* and the attribute is never written
-    /// out here. Both are load-bearing, not style: spelling either one literally
-    /// makes this test report itself and mask a real offender behind the noise.
-    /// # Why every source file, not just this one
-    ///
-    /// The first version scanned `bridge.rs` alone and passed while a full gate run
-    /// was still arming a real breakpoint — `app.rs`'s `prewarm_arms_awaits_ack_then_removes`
-    /// drives `tick_prewarm`, which arms the anchor for real. **A check scoped to
-    /// the file it lives in reads as a check on the invariant**, and the gap was
-    /// visible only in an ack timestamped inside the run.
-    #[test]
-    fn no_test_arms_a_breakpoint_on_the_watched_path() {
-        // Assembled so these files do not contain the strings being searched for.
-        let attribute = format!("#[{}]", "test");
-        let watched_call = format!("{}(", "arm_live_trace_breakpoint");
-        let prewarm_call = format!("{}(", "tick_prewarm");
-
-        let src = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut offenders: Vec<String> = Vec::new();
-        let mut scanned = 0usize;
-        let mut files = 0usize;
-
-        for entry in fs::read_dir(&src).expect("src/ is readable").flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("rs") {
-                continue;
-            }
-            let source = fs::read_to_string(&path).expect("a source file is readable");
-            let file = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("?")
-                .to_owned();
-            files += 1;
-
-            for chunk in source.split(attribute.as_str()).skip(1) {
-                // Everything past the next doc comment belongs to a different item.
-                let body = chunk.split("\n    ///").next().unwrap_or(chunk);
-                let Some(name) = body
-                    .lines()
-                    .find(|l| l.trim_start().starts_with("fn "))
-                    .map(|l| l.trim().to_owned())
-                else {
-                    // Not a test body — a prose fragment, or an attribute mentioned
-                    // in a comment. Skipped rather than counted, so `scanned` stays
-                    // a count of real bodies.
-                    continue;
-                };
-                scanned += 1;
-                // The direct call, and the app-level state machine that performs
-                // one. Both reach the same watched file.
-                if body.contains(watched_call.as_str()) || body.contains(prewarm_call.as_str()) {
-                    offenders.push(format!("{file}: {name}"));
-                }
-            }
-        }
-
-        assert!(
-            files >= 10 && scanned >= 100,
-            "only {scanned} test bodies across {files} files were scanned; the run \
-             or the split stopped matching, so this checks nothing",
-        );
-        assert!(
-            offenders.is_empty(),
-            "these tests arm the anchor on the WATCHED path, which puts a real \
-             breakpoint in the editor that the extension will refuse to remove \
-             later \u{2014} use `arm_live_trace_breakpoint_to` with \
-             `temp_request_path`: {offenders:?}",
-        );
-    }
-
-    /// **What the bridge functions return is what reaches the file.**
-    ///
-    /// `arm_live_trace_breakpoint` and `remove_live_trace_breakpoint` now return
-    /// their request so tests need not re-read a path the VS Code extension
-    /// deletes. That trade is only sound if the returned value and the written
-    /// bytes cannot disagree — otherwise every assertion above would be checking a
-    /// value that never reached disk, which is a *worse* failure than the race it
-    /// replaced: it would pass while the extension received something else.
-    ///
-    /// Verified against a **temp path**, which nothing watches, so the round trip
-    /// is an ordinary file test with no second process in it.
-    #[test]
-    fn a_written_breakpoint_request_round_trips_to_the_returned_value() {
-        let path = std::env::temp_dir().join("hrw-breakpoint-request-test.json");
-        let _ = fs::remove_file(&path);
-
-        // The two real shapes, so neither is checked only in the abstract.
-        for request in [
-            json!({
-                "version": 1,
-                "model": "TestModel",
-                "breakpoints": [{ "path": "x/live_trace.rs", "line": 173 }],
-            }),
-            json!({
-                "version": 1,
-                "action": "remove",
-                "breakpoints": [{ "path": "x/live_trace.rs", "line": 173 }],
-            }),
-        ] {
-            write_breakpoint_request_to(&path, &request).expect("write");
-            let text = fs::read_to_string(&path).expect("read back");
-            let parsed: serde_json::Value = serde_json::from_str(&text).expect("valid JSON");
-            assert_eq!(
-                parsed, request,
-                "the file must carry exactly the request the caller was handed, or \
-                 asserting on the return value proves nothing about what the \
-                 extension will read",
-            );
-        }
-
-        let _ = fs::remove_file(&path);
-    }
-
-    /// **An ack that cannot answer must not be read as either answer**
-    /// (`docs/ideas.md` #75).
-    ///
-    /// The old payload was `{"acked": true}` written after *every* request,
-    /// including ones that armed nothing. Reading it as armed reinstates `#71`'s
-    /// fiction; reading it as not-armed silently breaks live trace against a
-    /// stale extension. Neither is acceptable, so it gets its own verdict and
-    /// HRW says so on screen.
-    ///
-    /// **The stale-extension case is not hypothetical**: on 2026-08-08 this
-    /// machine ran a build twelve days behind its source, because `git pull`
-    /// runs no `tsc`. `Unreportable` is what makes that announce itself.
-    #[test]
-    fn an_ack_without_a_verdict_is_unreportable_not_armed() {
-        assert_eq!(
-            parse_breakpoint_ack(r#"{"acked":true}"#),
-            BreakpointAck::Unreportable
-        );
-        assert!(!parse_breakpoint_ack(r#"{"acked":true}"#).is_armed());
-        assert!(parse_breakpoint_ack(r#"{"acked":true}"#).replied());
-    }
-
-    /// The three verdicts a current bridge can send, and the reason survives.
-    #[test]
-    fn a_verdict_ack_is_read_exactly_as_sent() {
-        assert_eq!(
-            parse_breakpoint_ack(r#"{"version":2,"breakpointPresent":true}"#),
-            BreakpointAck::Armed
-        );
-
-        let disabled = parse_breakpoint_ack(
-            r#"{"version":2,"breakpointPresent":false,"reason":"a breakpoint exists at live_trace.rs:173 but is DISABLED"}"#,
-        );
-        assert!(!disabled.is_armed(), "a disabled breakpoint stops nothing");
-        match disabled {
-            // The reason reaches the user, so it must not be dropped in parsing:
-            // "not armed" without a cause is the silence this feature removes.
-            BreakpointAck::NotArmed(why) => assert!(why.contains("DISABLED"), "{why}"),
-            other => panic!("expected NotArmed, got {other:?}"),
-        }
-
-        // Absent reason is still NotArmed — a bridge that forgets to explain
-        // itself must not be promoted to success.
-        assert_eq!(
-            parse_breakpoint_ack(r#"{"version":2,"breakpointPresent":false}"#),
-            BreakpointAck::NotArmed("the bridge did not say why".to_owned())
-        );
-    }
-
-    /// Garbage on disk is a failure, not a success and not a crash.
-    ///
-    /// A torn or truncated write is the plausible cause; the extension writes
-    /// the ack directly rather than via temp-file+rename, unlike
-    /// `debug-state.json`.
-    #[test]
-    fn an_unparseable_ack_is_not_armed() {
-        let ack = parse_breakpoint_ack("{not json");
-        assert!(!ack.is_armed());
-        assert!(ack.replied(), "something was there, so the wait is over");
-        assert!(matches!(ack, BreakpointAck::NotArmed(_)));
-    }
-
     #[test]
     fn write_stages_creates_and_removes_files() {
         let val = json!({"equations": [1, 2, 3]});
@@ -5062,7 +4448,6 @@ mod tests {
             ("SCREENSHOT_REQUEST_FILE", SCREENSHOT_REQUEST_FILE),
             ("SCREENSHOT_RESULT_FILE", SCREENSHOT_RESULT_FILE),
             ("BREAKPOINT_REQUEST_FILE", BREAKPOINT_REQUEST_FILE),
-            ("BREAKPOINT_ACK_FILE", BREAKPOINT_ACK_FILE),
         ];
 
         for (name, path) in paths {

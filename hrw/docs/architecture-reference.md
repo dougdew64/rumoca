@@ -323,8 +323,6 @@ One tab per stage of `StageKind::COMPILATION`, plus Source, Log and Simulation, 
 outcome (`theme::outcome`): red for `Failed`, amber for `Flagged`, green for a stage that
 produced a value. A run is started and stopped on
 the Simulation tab, *Start simulation* or *Start co-simulation* and *Stop*, or started by F5.
-A co-simulation can also be started with *Debug*, which stops at each solver step
-(`debug-set-sites.md`).
 
 *History: until 2026-12-11 this section described the egui window — `app.rs`'s `App` struct
 and its generated field-group table, egui's immediate mode, `egui_commonmark` link hooks and
@@ -429,192 +427,19 @@ matching/BLT overlay lookups, which cross-reference by name.
 Six ▶ views replay an algorithm step by step: Matching ▶, BLT ▶ (Tarjan), Tearing ▶,
 Reduction ▶, Connections ▶ and pre() lowering ▶ (`report_replay.rs` lists them; the
 window draws them in `gpui/src/views/replay.rs`). Their steps are the ones Rumoca took
-in the compile on screen, recorded through Rumoca's observation seams — never a re-run.
-Two modes:
-
-1. **Recorded** (default): the compile's captured frames, built into each animation
+in the compile on screen, recorded through Rumoca's observation seams — never a re-run:
+the compile's captured frames, built into each animation
    (`matching_anim::from_captured_frames`, `tarjan_anim::from_captured_frames`,
    `tearing_anim::from_captured`, `reduction_anim::from_report`,
    `connection_anim::from_frames`, `pre_lowering_anim::from_sites`), played with
    Play/Pause, Reset, Back, Step and a speed slider (50 ms to 2 s a step).
-2. **Live debug**, for all but pre() lowering (`hrw::live_debug::LiveKind`):
-   frames arrive from a shared `LiveTrace<Frame>` buffer as a
-   separate algorithm thread runs. Clicking the "Debug" button automatically
-   arms a breakpoint on `live_trace_breakpoint` via the HRW Debugger Bridge
-   extension, then spawns the algorithm thread — no manual breakpoint setup
-   needed. After each frame push, a delay lets the UI render, then the
-   breakpoint fires. The user steps through the algorithm with Continue (F5).
 
-   **That delay is two-tier** (`crate::live_frame_delay`, 2026-08-08):
-   **150 ms when a breakpoint is armed**, 20 ms when none is. The sleep is the
-   only window in which the window can draw the frame just sent — after it, the
-   debugger freezes every thread including the UI's — and 20 ms is barely one
-   60 Hz vsync interval, so the paint completed only sometimes. Measured
-   stepping `ProportionalLoop`: in step at frames 3 and 12, **one frame behind
-   at frame 11** (`docs/ideas.md` #73; measured in the egui window). The short delay is kept for unstepped
-   runs because nothing pauses there, so it is pure wall-clock: 150 ms would
-   make a thousand-frame `Drivetrain` trace sleep for two and a half minutes.
+**Controls are enabled and disabled, never shown and hidden.** A control that vanishes gives no
+clue that the action exists or why it is unavailable, and the row reflows under the pointer.
 
-   All animation controls, playback and Debug, sit on **one row**
-   (`gpui/src/views/replay.rs`). The view cannot arm a session itself, so Debug
-   asks the window, and `gpui/src/window/debug.rs` runs the handshake and passes
-   each step back to the view; `hrw::live_debug` does the work without the window.
-
-   **Controls are enabled and disabled, never shown and hidden.** A control that
-   vanishes gives no clue that the action exists or why it is unavailable, and
-   the row reflows under the pointer as it goes. `LiveState` (in `lib.rs`) drives
-   this for both the Debug button and the playback row, and has four states
-   rather than the two booleans it replaced:
-
-   | State | Meaning | Debug | Play / Reset / Back / Step / Speed |
-   |-------|---------|-------|-----------------------------------|
-   | `Idle` | Recorded playback | enabled | enabled |
-   | `Arming` | Debug clicked; handshake in flight | disabled | disabled |
-   | `Running` | Debugger owns the cursor | disabled | disabled |
-   | `Finished` | Session over; frames are now recorded | enabled (re-run) | enabled |
-
-   `Arming` is the state the booleans could not express. The breakpoint
-   handshake takes several frames, and throughout them the view still holds the
-   *recorded* animation — so `is_live()` is false and the controls stayed live
-   right after the click. The view cannot detect it itself; the window tells it
-   (`LiveNews::Arming`).
-
-   `Finished` exists because a session's end must give the controls back: the egui
-   window once gated on whether a live channel had ever been set, which stayed true,
-   and left playback and Debug dead for good after one session. Disabled controls
-   carry hover text explaining why.
-
-   **Ack handshake**: HRW does not spawn the algorithm thread immediately
-   after writing the breakpoint request — the extension needs time to process
-   it and register the breakpoint with LLDB. Instead, HRW polls for an
-   acknowledgment file (`breakpoint-ack.json`) that the extension writes after
-   processing. The thread is spawned only after the ack arrives (or after a
-   3-second timeout if the extension isn't running). This guarantees the
-   breakpoint is registered before the thread starts.
-
-   **Startup gate**: the ack handshake guarantees that
-   `vscode.debug.addBreakpoints()` has been *called*, but that VS Code API is
-   asynchronous — LLDB may not have finished installing the breakpoint by the
-   time HRW sees the ack and spawns the thread. To close this gap, every
-   `start_live` thread calls `LiveTrace::wait_for_debugger()` as its very
-   first action, *before* any algorithm work begins. This sleeps 500ms (giving
-   LLDB time to finish breakpoint installation), then calls
-   `live_trace_breakpoint(usize::MAX)` with a sentinel index, so the debugger
-   pauses the thread at a point where zero frames have been pushed. The user's
-   first Continue (F5) releases the gate and the algorithm starts from step
-   zero — no steps are missed.
-
-   **Breakpoint pre-warm** (`warm_debugger`, in `gpui/src/window/debug.rs`): the
-   *first* breakpoint requested in a given source file costs far more than
-   later ones, because the debugger must resolve that file to a compilation
-   unit and load its line table. For the egui window's `hrw.exe` — a 21 MB `.text` section with a
-   correspondingly large PDB — that cold resolution takes well over a second,
-   comfortably longer than the 500 ms startup gate. The observable symptom was
-   sharp: the first Debug click of a session missed its breakpoint entirely and
-   the algorithm ran to completion, while the second click and every one after
-   worked. Rather than lengthen the wait — a guess paid on every live debug
-   start forever — HRW arms and immediately removes the anchor once on the first
-   UI frame, moving the cold resolution off the critical path. Nothing is left
-   armed; the debugger keeps the line table cached regardless. The arm/remove
-   pair must be sequenced through the ack (not issued back-to-back) because both
-   requests write the *same* file, so an immediate remove would overwrite the
-   arm before the extension ever read it. If a Debug click arrives mid-pre-warm,
-   the pre-warm abandons rather than consuming the ack that click is waiting for.
-
-   The four layers — pre-warm, ack handshake, startup sleep, sentinel breakpoint
-   call — are all necessary: the pre-warm removes the cold-resolution cost; the
-   ack prevents spawning before the request is processed; the sleep covers the
-   asynchronous breakpoint installation; the sentinel call provides the actual
-   pause point.
-
-   See [`setup-windows.md`, *Live trace debugging*](setup-windows.md#live-trace-debugging--why-each-precaution-exists) for
-   the environment this depends on — it is not self-contained in the code.
-
-   **The end of a session does NOT release the breakpoint, and the code that
-   used to is deleted.** An `on_complete` callback removed the anchor before the
-   algorithm thread exited, with a UI-side safety net in `live_debug_poll`
-   behind it, so LLDB would not deliver SIGSTOP/SIGCHLD on thread termination.
-   Both are gone, along with the `on_complete` parameter on all five
-   `start_live` functions — its only purpose (`docs/ideas.md` #74).
-
-   The workaround was written under CodeLLDB before the move to `cppvsdbg`.
-   Windows has no SIGSTOP, nothing tested the LLDB path, and the release was
-   actively harmful: **`cppvsdbg` will not re-bind a breakpoint at a location
-   whose breakpoint left its active set earlier in the same debug session** —
-   by removal *or* by being disabled. The second Debug press armed the same
-   line, VS Code drew it hollow, and the algorithm ran to completion without
-   stopping.
-
-   Leaving it armed between runs is safe: `live_trace_breakpoint` is
-   unreachable outside a live session, so an ordinary compile never reaches it.
-   Three releases remain, each ending the breakpoint's reason to exist —
-   a live session that failed to start, a model change (`end_live`), and app exit
-   (`on_app_quit`), all in `gpui/src/window/debug.rs`.
-
-The `LiveTrace<F>` type (in `hrw/src/live_trace.rs`) is the
-producer half of an `mpsc` channel. `LiveTrace::new()` returns
-`(LiveTrace<F>, mpsc::Receiver<F>)` — the producer moves into the algorithm
-thread, the receiver stays in the animation struct. The producer stores a bare
-`mpsc::Sender<F>` (no `Mutex` wrapper — `send()` takes `&self`) and the UI
-reads from the `Receiver` via `try_iter()`. The animation structs use
-`Arc<AtomicBool>` for the `live_done` flag instead of `Arc<Mutex<bool>>`.
-This design eliminates all explicit locks from the live debug path — the only
-synchronization is atomics and the `mpsc` channel's internal state.
-
-The algorithms do not take a `LiveTrace` (corrected 2026-11-28: this named four
-`*_with_trace` functions that no longer exist). Rumoca calls back into HRW through an
-observation seam, and HRW's callback pushes each frame to the channel the UI drains. A
-live connection session uses the flatten trace; matching, tearing and reduction use
-`rumoca_phase_structural::preparation_trace::set_live_listener`, which fires during the
-real `rumoca_sim::prepare_runtime_observed` run (`live_trace::watch_real_preparation`).
-Live mode uses `LiveTrace::new()` + `.with_frame_delay(crate::live_frame_delay(armed))`,
-which adds a sleep after each push (so the UI thread can render before the
-debugger pauses all threads) and calls `live_trace_breakpoint` — a dedicated
-`#[inline(never)]` function that the debugger resolves unambiguously. This is
-the upstreamable observability API. The delay is chosen by `hrw::live_debug` rather
-than by the animation, because only the caller knows whether the breakpoint
-handshake was *acked* — and `#71`'s rule is that a timeout is not an ack.
-
-### Live tracing and the steppers, continued
-
-**Why re-running the algorithm (clicking Debug again) is safe — a Rust ownership lesson.**
-The Debug button spawns a new algorithm thread that re-runs the algorithm.
-This is safe because the algorithm runs on private copies of the data and writes
-only to its own `LiveTrace` buffer — no shared mutable state is touched. Several
-Rust ownership mechanisms work together to guarantee this at compile time:
-
-- **Immutable borrow `&IncidenceMatrix`**: `start_live` takes `&IncidenceMatrix`,
-  not `&mut`. The compiler guarantees the algorithm thread cannot modify the
-  shared incidence data. In C++, this would be a `const&` convention that the
-  programmer promises to honor — Rust enforces it.
-
-- **Move semantics on `thread::spawn`**: the `move` closure forces the thread to
-  *own* everything it uses. The `eq_vars`, `n_eq`, `n_var` are moved into the
-  closure — they're private copies, not shared references. If you tried to
-  capture a reference to stack-local data, the compiler would reject it because
-  `thread::spawn` requires a `'static` closure. This makes dangling pointers
-  across threads a compile-time error.
-
-- **`Send` and `Sync` traits**: checked automatically by the compiler.
-  `LiveTrace<MatchingFrame>` is `Send` because its `Sender<F>` and
-  `Arc<AtomicUsize>` are both `Send`. The `Receiver<F>` held by the UI is
-  also `Send`. If `MatchingFrame` contained a `Rc` or a raw pointer, the
-  compiler would refuse to let it cross the thread boundary. You never have to
-  reason about whether `LiveTrace` is thread-safe — the compiler verifies it
-  structurally from its fields.
-
-- **RAII and `Drop`**: when clicking Debug replaces the old animation with a live
-  one, the old animation is dropped automatically. Its `Arc` clone is released; if
-  the old algorithm thread is still running, it holds the other `Arc` clone and
-  finishes normally — the `Arc` reference count manages the lifetime without
-  manual cleanup.
-
-The key insight: **the fact that this code compiles is itself the proof that
-re-running the algorithm is safe.** If any of these invariants were violated —
-mutable aliasing, dangling references, non-thread-safe types crossing
-boundaries — you'd get a compiler error, not a runtime bug. In C++ or Java, the
-equivalent code would work identically, but the safety guarantees would be
-conventions enforced by code review, not by the type system.
+*(Until 2026-12-30 a replay could also run live, its algorithm stopped at each step by the
+debugger. `DECISIONS.md`, that day, says why it was removed; git has the code. To stop in the
+real run: [`debug-set-sites.md`](debug-set-sites.md), *Stepping through Rumoca*.)*
 
 **Matching animation** (`matching_anim.rs`): replays Kuhn's
 augmenting-path algorithm on the incidence matrix. Each frame highlights the
@@ -630,10 +455,7 @@ SCC) and edges are classified as tree/back edges.
 Rumoca ran in this compile, one observed record at a time — the rounds, each lane's
 candidates, and each attempt's outcome, as the summary panel lists them all at once.
 The frames are `worker::preparation::index_reduction_stage`'s records; nothing is
-recomputed. Live mode (`crate::live_trace::spawn_reduction_live`) runs the real
-preparation and receives each record as Rumoca makes it, through
-`preparation_trace::set_live_listener`. *(This described 0.9.20's
-dummy-derivative passes, and a live mode on a cloned raw `Dae`, until 2026-12-11.)*
+recomputed.
 
 **Tearing animation** (`tearing_anim.rs`): replays the greedy
 heuristic that breaks an algebraic loop open. Each frame is one decision — tear
@@ -645,8 +467,7 @@ the stage JSON has the answer but not the reasoning.
 
 Tearing works in each coupled block's own `0..n` index space and the report has
 already translated back to names, so this view needs its own **frames, captured during
-the compile** (`TearingAnimation::from_captured`), or a live session through the real
-compile (`start_live`). It never re-runs the algorithm. It is offered on the Structural
+the compile** (`TearingAnimation::from_captured`). It never re-runs the algorithm. It is offered on the Structural
 tab only: the Index Reduction tab's search is not observable inside each rebuild, so
 pairing the raw system's frames with reduced block names would animate a search that
 never happened (`worker::index_reduction_stage`). A singular model has no full matching,
@@ -693,12 +514,6 @@ taken before anything else can run.
 > silently replaced, because a document that has been wrong once should say where.**
 matters, since it is what makes an incompatible-connector model fail rather than
 expand.
-
-Recorded only: there is **no Debug button**, and the reason is plumbing rather
-than principle. The phase *is* instrumented for a live trace, but re-running it
-needs the resolved `ClassTree` (which contains the whole MSL) and the instance
-overlay on the UI thread. A worker-side live-debug path would be the right fix;
-see `docs/ideas.md` #9.
 
 ### Index reduction summary (`reduction_view.rs`; drawn by `gpui/src/views/search.rs`)
 
@@ -767,8 +582,7 @@ preparation the stage tabs show; the window's export carries the run on screen, 
 one exactly as *Start simulation* does and writes the page when it lands (`export_after_run`,
 `gpui/src/window/export.rs`); a run's
 stop time and tolerance travel on `SimData`. The replays are in (step 4;
-`report_replay.rs`): one player laid out as the window's control row, without the Debug button
-(live sessions stay in the window), and a renderer per replay — Reduction ▶, Matching ▶, BLT ▶,
+`report_replay.rs`): one player laid out as the window's control row, and a renderer per replay — Reduction ▶, Matching ▶, BLT ▶,
 Tearing ▶, Connections ▶ and pre() lowering ▶ — each fed by its animation's `to_json`, whose
 frame text (and, for the matrix replays, `matrix_marks::Mark`s) the window's pane draws from
 too. The export takes `ReportCaptures`, so every replay plays the run the stages came from,
@@ -1069,7 +883,7 @@ that from a sentence describing what the user clicked is the expensive part —
 and every field of it already lives in the window's state. The window's `snapshot`
 (`gpui/src/window/question.rs`, given to `diagnostics::set_snapshot`) carries the
 opened file, model, stage tab, sub-view, navigation, what is pointed at, the sequence
-counter and last emission error, the live-trace arming state, the simulation's state,
+counter and last emission error, the simulation's state,
 which stage IRs exist, and a few counts. The field list began as the 2026-07-28
 debugging session's findings turned into code (egui's `diagnostic_snapshot`).
 
@@ -1318,50 +1132,26 @@ boundaries also make instrumentation safe: adding observation hooks inside a pha
 can't corrupt downstream phases, because phases communicate only through their
 IR outputs.
 
-**Rust's ownership and concurrency guarantees.** The live algorithm stepping
-feature is a good example. A `LiveTrace<F>` shared buffer lets an algorithm
-thread push frames while the UI thread polls them — classic producer/consumer
-concurrency. In most languages this would require careful manual synchronization
-and defensive programming against data races. In Rust, the compiler enforces it:
-
-- The algorithm thread receives its inputs as *copies* (`move` closure) or
-  immutable borrows (`&IncidenceMatrix`), so it cannot corrupt the source data.
-- The `LiveTrace` uses a channel (`Sender<F>` on the producer,
-  `Receiver<F>` on the consumer) — no explicit locks, only atomics and
-  the channel's internal synchronization. `Send` trait bounds are checked
-  at compile time. A data race is a compile error, not a runtime bug.
-- When the algorithm thread finishes, Rust's RAII/`Drop` cleans up automatically.
-  No leaked threads, no forgotten locks.
-- Re-running an algorithm is safe because `start_live` copies all data into the
-  new thread — there is no shared mutable state to reset.
-
-This is why the live stepping feature was implementable in a single session rather
-than requiring weeks of careful concurrent programming. The language eliminated
-the entire class of bugs that would otherwise dominate the effort.
+**Rust's ownership and concurrency guarantees.** Compiles, runs and co-simulations go on their
+own threads while the window draws. The compiler checks what crosses between them (`Send`) and
+who may change what (ownership and borrowing), so a data race is a compile error, not a bug to
+find at run time.
 
 **egui's immediate-mode rendering** *(the egui window, deleted 2026-12-11; GPUI's
 `canvas` plays the same part now, painting from the same page data)*. Custom-painted views (incidence matrices,
 spy plots, matching animations, Tarjan graph visualizations) are straightforward
 because egui's `Painter` API is just "draw a rectangle here, draw text there" —
-there's no retained scene graph to synchronize with changing data. When a new
-algorithm frame arrives in the `LiveTrace` buffer, the UI simply reads it and
-paints it; there's no "update the widget" step, no virtual DOM diffing, no
-callback registration. This directness is what makes the three-tier animation
-architecture (static snapshot → recorded replay → live-stepped execution) work:
-all three tiers use the same painting code, just pointed at different data
-sources.
+there's no retained scene graph to synchronize with changing data. The UI simply reads a
+frame and paints it; there's no "update the widget" step, no virtual DOM diffing, no
+callback registration.
 
 **Why HRW is a native app, not a VS Code extension.** Rebuilding the observatory
 as a VS Code webview would lose type safety (custom views in HTML/JS/Canvas2D),
-the direct Rumoca library link (compilation would need IPC), and the live algorithm
-stepping architecture (spawning algorithm threads directly). The one real gap — live
+and the direct Rumoca library link (compilation would need IPC). The one real gap — live
 breakpoint arming on an already-running session — is now bridged by a lightweight
 **companion** VS Code extension (`vscode-extension/`) that watches
 `.hrw-bridge/breakpoint-request.json` and calls `vscode.debug.addBreakpoints()`.
-The two communicate through a file-based protocol with an ack handshake: HRW
-writes a request, the extension processes it and writes an ack, HRW reads the
-ack before proceeding. This ensures breakpoints are registered before algorithm
-threads start, and removed before algorithm threads exit.
+HRW writes the request file for a walk's breakpoint link, and Claude for *Show this being set*.
 
 **The side-by-side workflow** (HRW on one half of the screen, VS Code on the
 other) gives the best of both worlds: HRW's rich visual rendering and direct

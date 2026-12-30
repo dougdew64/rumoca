@@ -8,7 +8,7 @@
 //! stage tabs and sub-view tabs (`DECISIONS.md`, 2026-12-04 night): each stage's
 //! outcome, note and provenance, its Summary, its value as an expandable tree, the
 //! stage-specific views and replays, the Simulation tab's run, and an embedded source
-//! panel. Only live debugging stays the window's. No window opens.
+//! panel. No window opens.
 //!
 //! # Why a report, and why it is shaped like Rumoca's
 //!
@@ -920,7 +920,7 @@ fn parse_tree_of(
 /// directly.
 ///
 /// **A sub-view is listed where the page has its data**: every tab has a report form
-/// (live debugging aside), and a replay is listed where [`replays_json`] built one.
+/// and a replay is listed where [`replays_json`] built one.
 pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
     use crate::stage_view::*;
     let has = |key: &str| !data[key].is_null();
@@ -6845,7 +6845,7 @@ pub(crate) mod tests {
 
     /// **The page marks Rumoca's events and the walk's moments as the window does**
     /// (Doug, 2026-12-23): each event dashed in every plot, each moment solid with its label
-    /// on the trajectories, the *Events* box hiding the events alone, and the pointer on a
+    /// on the trajectories, the events only once their *Events* box is checked, and the pointer on a
     /// moment's line showing its detail. Must-fire: the counts come from the data, and the
     /// box changes them.
     #[test]
@@ -6874,6 +6874,8 @@ pub(crate) mod tests {
           const sim = document.querySelector('.sim');
           const plots = sim.querySelectorAll('.sim-plot');
           out.plots = plots.length;
+          out.events_at_first = sim.querySelectorAll('.marker.event').length;
+          sim.querySelector('.sim-events input').click(); await wait(20);
           out.events = sim.querySelectorAll('.marker.event').length;
           out.moments = sim.querySelectorAll('.marker.moment').length;
           out.labels = [...sim.querySelectorAll('.moment-label')].map((t) => t.textContent);
@@ -6894,6 +6896,7 @@ pub(crate) mod tests {
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         let plots = out["plots"].as_u64().unwrap();
         assert!(plots >= 1, "{out}");
+        assert_eq!(out["events_at_first"], 0, "none until asked for: {out}");
         assert_eq!(out["events"], plots, "the event in every plot: {out}");
         assert_eq!(out["moments"], plots, "the moment in every plot: {out}");
         assert_eq!(

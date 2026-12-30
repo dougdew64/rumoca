@@ -14,7 +14,6 @@ use gpui::{
     AnyView, App, Context, Entity, EventEmitter, FontWeight, HighlightStyle, Render, SharedString,
     StyledText, combine_highlights, prelude::*,
 };
-use hrw::live_debug::LiveKind;
 use hrw::worker::StageKind;
 use serde_json::Value;
 
@@ -44,23 +43,6 @@ pub enum ViewEvent {
     ShowDaeEquation(usize),
     /// Make this node of the stage's result the subject of the next question.
     PointAt(Vec<hrw::bridge::Seg>),
-    /// Run this view's phase again, live, under the debugger.
-    Debug(LiveKind),
-}
-
-/// What a live run tells the replay that shows it.
-#[derive(Debug)]
-pub enum LiveNews {
-    /// The breakpoint was asked for.
-    Arming,
-    /// It runs. The replay, with no steps yet.
-    Started(Value),
-    /// Nothing to run, or nothing to run it on.
-    NotStarted,
-    /// More steps.
-    Steps(Vec<Value>),
-    /// It is over; every step it took.
-    Finished(Vec<Value>),
 }
 
 /// What a replay is showing, for a question asked while it is on screen.
@@ -70,8 +52,7 @@ pub struct Shown {
     /// The step, from 0, and how many there are.
     pub step: usize,
     pub steps: usize,
-    pub live: hrw::LiveState,
-    /// What the step says; `None` before a live run's first.
+    /// What the step says; `None` when there are no steps.
     pub says: Option<Value>,
 }
 
@@ -116,9 +97,6 @@ pub trait StageView: Render + EventEmitter<ViewEvent> {
     fn shown(&self) -> Option<Shown> {
         None
     }
-
-    /// News of a live run of this view's phase.
-    fn live(&mut self, _news: LiveNews, _cx: &mut Context<Self>) {}
 }
 
 /// A view whose type has been forgotten: what the window keeps.
@@ -133,7 +111,6 @@ pub trait ViewHandle {
     fn position(&self, cx: &App) -> Option<(usize, usize, bool)>;
     fn reveal_part(&self, path: &str, cx: &mut App) -> bool;
     fn shown(&self, cx: &App) -> Option<Shown>;
-    fn live(&self, news: LiveNews, cx: &mut App);
 }
 
 impl<V: StageView> ViewHandle for Entity<V> {
@@ -166,9 +143,6 @@ impl<V: StageView> ViewHandle for Entity<V> {
     }
     fn shown(&self, cx: &App) -> Option<Shown> {
         self.read(cx).shown()
-    }
-    fn live(&self, news: LiveNews, cx: &mut App) {
-        self.update(cx, |view, cx| view.live(news, cx));
     }
 }
 

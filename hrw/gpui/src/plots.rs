@@ -201,7 +201,8 @@ pub struct Plots {
     log: bool,
     /// The run's events, from the page data (`markers`), drawn dashed in every plot.
     events: Vec<Marker>,
-    /// Whether the events are drawn: the *Events* check box.
+    /// Whether the events are drawn: the *Events* check box, off until the reader checks it
+    /// (Doug, 2026-12-30).
     show_events: bool,
     /// The open walk's moments in the system (`set_moments`), drawn solid and labelled.
     moments: Vec<Marker>,
@@ -394,7 +395,7 @@ impl Plots {
             shown: vec![at_first; trajectories.len()],
             log: false,
             events,
-            show_events: true,
+            show_events: false,
             moments: Vec::new(),
             event_colour: theme::from_hex(&text(&simulation["event_color"])),
             moment_colour: theme::from_hex(&text(&simulation["moment_color"])),

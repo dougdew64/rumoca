@@ -32,8 +32,6 @@ pub struct Compiled {
     pub connection: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
     pub pre_lowering: Vec<crate::pre_lowering_anim::PreLoweringSite>,
     pub construction: Option<DaeConstruction>,
-    /// Rumoca's own DAE, for a live run of the phases after it (`crate::live_debug`).
-    pub dae: Option<std::sync::Arc<rumoca_ir_dae::Dae>>,
     pub references: SourceReferences,
     /// What this compile tells its trees (`crate::tree_facts`).
     pub trees: TreeSource,
@@ -149,7 +147,6 @@ impl Compiled {
                 flat.as_ref(),
                 &construction_steps,
             ),
-            dae,
             library_line: library_source.as_ref().and_then(|l| l.decl_line),
             library_file: library_source.as_ref().map(|l| l.uri.clone()),
             library_text: library_source.map(|l| l.text),

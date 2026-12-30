@@ -417,16 +417,15 @@ you the code was clean **in a shape it will not ship in**.
   Verified 2026-12-17 on that one test (passes; ~3 min to rebuild the crate). The next ordinary
   build rebuilds it at level 0 again.
 
-## Stepping a replay in the GPUI window, on Linux
+## Stopping HRW at a breakpoint, on Linux
 
-Start *Debug HRW (GPUI window)*, press Debug on a replay, and Continue (F5) once per step.
 Two things look like failures and are not (both met and reproduced 2026-12-10):
 
 - **GNOME says HRW is not responding.** A breakpoint freezes the whole program, and GNOME
   asks after 5 seconds. Choose **Wait**: *Force Quit* is the preselected button and really
   kills HRW. **Doug keeps GNOME's check on; do not turn it off or offer to again.**
 - **"Exception: signal SIGSTOP", in `Poller::wait_impl`.** That is VS Code's Pause. Its
-  Continue button becomes Pause while HRW runs, so one press after the last step pauses
+  Continue button becomes Pause while HRW runs, so one press too many pauses
   HRW. Continue goes on as normal.
 
 ## Reading a debugger stop
@@ -480,7 +479,7 @@ separates an OOM from a stop, `panic` separates a Rust panic from a foreign exce
 the innermost frames say whose code was running.
 
 **And do not substitute `breakpoint-request.json` for it.** That file holds the line HRW *asked*
-to arm, which at the live-trace anchor coincides with where Doug is stopped — so answering from it
+to arm, which often coincides with where Doug is stopped — so answering from it
 looks like working debugger vision until the day he stops somewhere else. #70 records this trap in
 full; **right often enough to be trusted is the failure mode.**
 
@@ -488,7 +487,7 @@ full; **right often enough to be trusted is the failure mode.**
 
 - **`cppvsdbg` will not re-bind a breakpoint at a location whose breakpoint left the adapter's
   active set during a session** — by removal *or* by being disabled. Only a **new debug session**
-  recovers it. So a second Debug press can silently fail to stop. (`docs/ideas.md` #74)
+  recovers it. (`docs/ideas.md` #74)
 - **VS Code exposes no `verified` field to extensions**, so `breakpointPresent` can only ever mean
   *"an enabled breakpoint exists"* — never *"execution will stop there"*. Do not report the first
   as the second. (`docs/ideas.md` #75)

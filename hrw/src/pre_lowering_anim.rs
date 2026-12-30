@@ -51,29 +51,11 @@
 //! `rumoca-phase-dae` carries that reasoning; the pane shows which lane each
 //! read came from so the claim is checkable against a model.
 //!
-//! # What is still missing, and it is live stepping rather than the view
-//!
-//! The old view could run live, by re-running `to_dae_with_options_traced` over
-//! the flat model. That function does not exist, and re-running `Dae::construct`
-//! would report nothing without a tracing seam inside `lower_history_operator`.
-//!
-//! **So this view has no live path at all, and says so by not having one.** The
-//! `start_live` that returned `None` unconditionally is gone, and so is the egui
-//! window's live-debug gate around it — a Debug button that arms a breakpoint,
-//! waits and reports nothing is a false affordance. A test of that window refused the
-//! alternative: a view handed a live path must delegate `live_state` to its
-//! `Playback`, and one that delegates while holding only recorded frames answers
-//! `Arming` whenever any session is armed anywhere. Today `live_debug::LiveKind` has
-//! no kind for this view (`LiveKind::of_view("PreLowering")` is `None`, pinned by
-//! `every_kind_names_its_replay`), so the window offers no Debug here.
-//!
-//! The frames here are playback of what the compile produced — the correct
-//! category, not a re-execution presented as the compile. The seam live stepping
-//! would need is `docs/ideas.md` #96.
+//! The frames are playback of what the compile produced, not a re-execution presented as
+//! the compile.
 
 use serde_json::Value;
 
-use crate::LiveState;
 use crate::playback::{Animated, Playback};
 
 /// Seconds between auto-advance frames.
@@ -335,12 +317,6 @@ impl Animated for PreLoweringAnimation {
         self.playback.position()
     }
 
-    fn live_state(&self, _arming: bool) -> LiveState {
-        // Never live: there is no pass to re-run, and no seam inside
-        // construction to trace. See the module header.
-        LiveState::Idle
-    }
-
     /// `None` before a frame is under the cursor, which the trait defines as a
     /// real state rather than a failure — and here it is also the answer for a
     /// model with no history operator, where there is nothing to describe.
@@ -381,10 +357,6 @@ impl Animated for PreLoweringAnimation {
     /// index means and on refusing an out-of-range one.
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
-    }
-
-    fn sync_live(&mut self) {
-        self.playback.sync_live();
     }
 
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {

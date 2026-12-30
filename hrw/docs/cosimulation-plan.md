@@ -202,16 +202,11 @@ as controller, the tank's compiled schema committed as `tests/fixtures/tank.bfbs
 window's `a_scenario_is_co_simulated_with_a_growing_plot`. Checked by hand: HRW hosting the
 tank's scenario (`hrw/examples/cosim/tank-level`) with the real C++ controller paced at 20 ms (40 passes, stopped cleanly).
 
-**Debugging the solver (2026-12-29).** *Debug* beside *Start co-simulation* runs the same
-co-simulation and stops in VS Code after each solver step past a time the reader types. Rumoca
-tells its host of each accepted step, with the states at its end, before the pass it belongs to
-has ended (`LoopHost::step_watcher`); `cosim::Stepping` sends that step to the window
-(`FromWorker::CoSimStep`), waits for it to be drawn, and calls `live_trace_breakpoint` on the
-solver's own thread. Only the states have values at a step, so the other curves wait for the pass
-(`cosim::stepped_json`). Using it: [`debug-set-sites.md`](debug-set-sites.md), *A co-simulation's
-solver, step by step*. Tests: `scheduled_sim`'s `a_step_watcher_is_told_each_step_before_its_pass_ends`,
-`cosim::tests::a_debugged_run_is_held_at_each_solver_step`, and the window's
-`a_debugged_co_simulation_draws_each_solver_step`.
+**Debugging the solver.** *Debug Rumoca co-simulation* in VS Code runs the plant without HRW
+([`debug-set-sites.md`](debug-set-sites.md), *Stepping through Rumoca*). A *Debug* button that
+stopped HRW's own run at each solver step existed for a day and was removed on 2026-12-30
+(`../DECISIONS.md`). Rumoca's side of it, `LoopHost::step_watcher`, which tells a host of each
+accepted step as it happens, is still there; HRW does not use it.
 
 ## Steps 4 and 5 — the controller
 

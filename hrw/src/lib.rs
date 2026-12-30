@@ -31,7 +31,7 @@
 //! - **`identifier_index`** — cross-stage identifier index (source → flat names).
 //! - **`log_view`** — timestamped compilation/simulation log panel.
 //! - **`reduction_anim`** — index-reduction algorithm animation (step-by-step replay).
-//! - **`playback`** — frame cursor/timing/live-session state shared by every
+//! - **`playback`** — frames and cursor shared by every
 //!   animated algorithm view (`Playback<T>`), plus the `Animated` trait.
 //! - **`pre_lowering_anim`** — replay of `pre()` lowering: where a `__pre__.x`
 //!   parameter slot is manufactured (idea #40).
@@ -122,8 +122,6 @@ pub mod instance_tree;
 pub mod instance_view;
 pub mod json_read;
 pub mod links;
-pub mod live_debug;
-pub mod live_trace;
 pub mod log_view;
 pub mod machine_policy;
 pub mod matching_anim;
@@ -173,13 +171,6 @@ pub mod variable_browser;
 pub mod walk_marks;
 pub mod walk_writer;
 pub mod worker;
-
-/// Headless UI tests (`docs/verification-plan.md` item 2). Test-only: the
-/// harness is a dev-dependency and nothing here ships in the binary.
-/// The Instantiate walk's line breakpoints (`.vscode/launch.json`) still stop on the
-/// statements they name. Test-only.
-#[cfg(test)]
-mod walk_breakpoints;
 
 /// Minimum zoom level at which node labels are drawn in graph views
 /// (e.g. Tarjan SCC). Graph nodes are larger than matrix cells, so
@@ -464,138 +455,10 @@ pub fn byte_offset_to_line(source: &str, byte_offset: usize) -> u32 {
     source[..clamped].bytes().filter(|&b| b == b'\n').count() as u32 + 1
 }
 
-/// How long [`live_trace::LiveTrace::push`] sleeps between sending a frame and hitting the
-/// breakpoint anchor, when a human is stepping the session in a debugger.
-///
-/// **This is a race against the compositor, and 20 ms was losing it.** The sleep
-/// is the *only* time in which HRW's window can draw the frame that was just sent:
-/// once `live_trace_breakpoint` is reached, `cppvsdbg` freezes every thread
-/// including the UI's, so whatever is on screen at that instant stays there for
-/// as long as the user is stopped. A 60 Hz vsync interval is **16.7 ms**, so a
-/// 20 ms budget gave the window barely one frame period to wake, drain the channel and
-/// complete a paint — starting from wherever it happened to be in its own cycle.
-///
-/// **Measured 2026-08-08** (`docs/ideas.md` #73), in the egui window (deleted
-/// 2026-12-11; the GPUI window has the same race): stepping `ProportionalLoop`,
-/// the screen was in step at frames 3 and 12 and **one frame behind at frame
-/// 11**. An intermittent lag is worse than a constant one, because a lab cannot
-/// describe it and a learner reads it as their own mistake.
-///
-/// 150 ms is ~9 vsync intervals. It is invisible to a user who is clicking
-/// Continue, which is the only situation it applies to.
-pub const STEPPED_FRAME_DELAY: std::time::Duration = std::time::Duration::from_millis(150);
-
-/// The delay when the session will run without stopping — no breakpoint armed.
-///
-/// **Deliberately still 20 ms, and this is the reason the delay is two-tier
-/// rather than simply larger.** Nothing pauses here, so the sleep is pure
-/// wall-clock: it paces the producer so the animation is watchable rather than
-/// instantaneous. Raising it to [`STEPPED_FRAME_DELAY`] would make a
-/// thousand-frame `Drivetrain` trace sleep for **two and a half minutes** with
-/// nobody watching any individual frame.
-pub const FREE_RUN_FRAME_DELAY: std::time::Duration = std::time::Duration::from_millis(20);
-
-/// Pick the frame delay for a live session about to start.
-///
-/// `breakpoint_armed` must be HRW's *evidence* that a breakpoint exists — an
-/// acked handshake — not its hope. `docs/ideas.md` #71: a timeout is not an ack,
-/// and a session that believes it is being stepped when it is not would pay
-/// [`STEPPED_FRAME_DELAY`] per frame for nothing.
-#[must_use]
-pub fn live_frame_delay(breakpoint_armed: bool) -> std::time::Duration {
-    if breakpoint_armed {
-        STEPPED_FRAME_DELAY
-    } else {
-        FREE_RUN_FRAME_DELAY
-    }
-}
-
-/// Where an animation view is in the live-debug lifecycle.
-///
-/// Replaces the `is_live` / `live_finished` boolean pair. Four states, not
-/// three: `Arming` is distinct from `Running` because the Debug button's
-/// breakpoint handshake takes several frames, during which the view is still
-/// showing the *recorded* animation — so neither boolean could express "a live
-/// session is starting" and the controls stayed live-looking until the
-/// algorithm thread actually spawned.
-///
-/// ## UI rule
-///
-/// **Controls are enabled and disabled, never shown and hidden.** A button that
-/// vanishes gives no clue that the action exists or why it is unavailable, and
-/// the row reflows under the pointer. Everything stays in place; only
-/// interactivity changes.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum LiveState {
-    /// No live session. Ordinary recorded playback.
-    Idle,
-    /// Debug clicked; waiting for the breakpoint handshake and thread spawn.
-    Arming,
-    /// Live session running — the debugger owns the cursor, one frame per Continue.
-    Running,
-    /// Live session finished. The captured frames are now ordinary recorded
-    /// frames, so playback and a fresh Debug run both become available again.
-    Finished,
-}
-
-impl LiveState {
-    /// True while a live session owns the cursor — from the Debug click until
-    /// the algorithm thread finishes.
-    ///
-    /// Gates both the playback controls (the debugger is driving, so Play would
-    /// fight it) and the Debug button itself (no second session on top of a
-    /// running one).
-    pub fn is_busy(self) -> bool {
-        matches!(self, LiveState::Arming | LiveState::Running)
-    }
-
-    /// A stable name, for the capture and the crash log.
-    ///
-    /// Separate from [`LiveState::badge`] on purpose: the badge is display text
-    /// that may gain an ellipsis or change wording, while this is an identifier
-    /// something else reasons over. One string for looking at, one for matching.
-    pub fn name(self) -> &'static str {
-        match self {
-            LiveState::Idle => "Idle",
-            LiveState::Arming => "Arming",
-            LiveState::Running => "Running",
-            LiveState::Finished => "Finished",
-        }
-    }
-
-    /// Status badge text and colour, or `None` when there is nothing to say.
-    pub fn badge(self) -> Option<(&'static str, crate::colors::Colour)> {
-        match self {
-            LiveState::Idle => None,
-            LiveState::Arming => Some(("Arming\u{2026}", colors::ANIM_EXPLORE)),
-            LiveState::Running => Some(("Live", colors::ANIM_FAIL)),
-            LiveState::Finished => Some(("Live (done)", colors::ANIM_PATH_FOUND)),
-        }
-    }
-}
-
-/// Label for the frame counter.
-///
-/// **No denominator while a live session is running.** Frames arrive one at a
-/// time from the algorithm thread, so `cursor + 1` always equals the count so
-/// far — the label read "Frame 1/1, 2/2, … 11/11". That is not merely odd: a
-/// denominator is a claim about the total, and `3/3` says *you are at the end*
-/// when the algorithm may have fifty steps left. The total is genuinely unknown
-/// until the session finishes, and the honest rendering is to omit it rather
-/// than print the one number that happens to be available.
-///
-/// Once the session is `Finished` the frames are an ordinary recorded trace, the
-/// total is known, and `n/total` returns.
-///
-/// `n_frames` is zero while a live session is armed but the debugger is still
-/// paused at the startup gate — the controls render in that state so Reset stays
-/// reachable, and "Frame 1/0" would be nonsense.
-pub fn frame_label(cursor: usize, n_frames: usize, live: LiveState) -> String {
+/// Label for the frame counter. A trace with no frames has no "Frame 1/0".
+pub fn frame_label(cursor: usize, n_frames: usize) -> String {
     if n_frames == 0 {
         "No frames yet".to_owned()
-    } else if live.is_busy() {
-        // The debugger is still producing frames; the total does not exist yet.
-        format!("Frame {} \u{00b7} live", cursor + 1)
     } else {
         format!("Frame {}/{}", cursor + 1, n_frames)
     }
@@ -641,133 +504,13 @@ pub fn str_vec_checked(v: Option<&serde_json::Value>, what: &str) -> (Vec<String
 }
 
 #[cfg(test)]
-mod tests_live_delay {
-    /// One 60 Hz vsync interval. Not a tunable — a fact about the hardware the
-    /// stepped delay is racing, kept here so the assertion below states *why*
-    /// 150 ms rather than merely pinning the number someone happened to pick.
-    const VSYNC_60HZ: std::time::Duration = std::time::Duration::from_micros(16_667);
-
-    /// **A stepped session must give the window several frame periods, not one**
-    /// (`docs/ideas.md` #73).
-    ///
-    /// The sleep in `LiveTrace::push` is the only window in which the frame just
-    /// sent can be drawn: after it, `live_trace_breakpoint` freezes every thread
-    /// including the UI's, and whatever is on screen stays there until the user
-    /// continues. At 20 ms — **1.2 vsync intervals** — the paint completed
-    /// sometimes and not others, which was measured live: in step at frames 3
-    /// and 12, one frame behind at frame 11.
-    ///
-    /// **An intermittent lag is worse than a constant one**, because a lab
-    /// cannot describe it and a learner reads it as their own mistake. So this
-    /// asserts a *margin*, not equality: pinning `== 150ms` would pass for a
-    /// value that had drifted back under the vsync interval by a different route.
-    #[test]
-    fn a_stepped_session_clears_a_vsync_interval_with_margin() {
-        let stepped = super::live_frame_delay(true);
-        assert!(
-            stepped >= VSYNC_60HZ * 4,
-            "a stepped frame delay of {stepped:?} leaves the window too little room to \
-             finish a paint before the anchor freezes the UI thread; it must clear \
-             several 60 Hz vsync intervals ({VSYNC_60HZ:?} each)"
-        );
-    }
-
-    /// **A free-running session must NOT pay the stepped delay**, which is the
-    /// whole reason the delay is two-tier instead of simply larger.
-    ///
-    /// Nothing stops when no breakpoint is armed, so the sleep is pure
-    /// wall-clock. At `STEPPED_FRAME_DELAY` a thousand-frame `Drivetrain` trace
-    /// would sleep for two and a half minutes with nobody watching any
-    /// individual frame.
-    #[test]
-    fn a_free_running_session_keeps_the_short_delay() {
-        let free = super::live_frame_delay(false);
-        let stepped = super::live_frame_delay(true);
-        assert!(
-            free < stepped,
-            "an unstepped session must not pay the stepping delay: {free:?} vs {stepped:?}"
-        );
-        assert_eq!(
-            free,
-            super::FREE_RUN_FRAME_DELAY,
-            "the unarmed branch must return the free-run delay"
-        );
-    }
-}
-
-#[cfg(test)]
 mod tests_playback {
-    use super::LiveState;
-
-    /// The frame counter must stay sensible with zero frames — the controls
-    /// now render while a live session waits at the startup gate, so that
-    /// state is reachable rather than hypothetical.
+    /// The frame counter counts from 1, and stays sensible with no frames.
     #[test]
-    fn frame_label_handles_the_empty_live_case() {
-        use super::LiveState;
-        assert_eq!(super::frame_label(0, 0, LiveState::Idle), "No frames yet");
-        assert_eq!(super::frame_label(0, 1, LiveState::Idle), "Frame 1/1");
-        assert_eq!(super::frame_label(3, 10, LiveState::Idle), "Frame 4/10");
-    }
-
-    /// A running live session must not print a denominator.
-    ///
-    /// Frames arrive one at a time, so the count so far always equals
-    /// `cursor + 1` — the label read "1/1, 2/2, … 11/11", which says *you are at
-    /// the end* on every single frame. The total is unknown until the session
-    /// finishes; omitting it is the honest rendering. Doug caught this stepping
-    /// through all four animations.
-    #[test]
-    fn a_running_live_session_shows_no_total() {
-        use super::LiveState;
-        assert_eq!(
-            super::frame_label(0, 1, LiveState::Running),
-            "Frame 1 \u{00b7} live"
-        );
-        assert_eq!(
-            super::frame_label(10, 11, LiveState::Running),
-            "Frame 11 \u{00b7} live"
-        );
-        // Arming has no frames yet, so the empty case still wins.
-        assert_eq!(super::frame_label(0, 0, LiveState::Arming), "No frames yet");
-        // Once finished, the frames are an ordinary recorded trace and the total
-        // is real again.
-        assert_eq!(super::frame_label(3, 11, LiveState::Finished), "Frame 4/11");
-    }
-
-    /// Controls are disabled only *while* a live session owns the cursor — from
-    /// the Debug click through to the algorithm thread finishing.
-    ///
-    /// Two regressions are pinned here. `live_rx` is never cleared when a
-    /// session ends, so `is_live()` stays true forever; gating on that alone
-    /// left playback dead for good once the Debug button had been used. And
-    /// `Arming` must count as busy: the handshake takes several frames during
-    /// which the view still shows the *recorded* animation, so a boolean
-    /// `is_live` left the controls live right after the click.
-    #[test]
-    fn controls_disabled_only_while_a_live_session_is_in_flight() {
-        assert!(
-            !LiveState::Idle.is_busy(),
-            "recorded playback is always available"
-        );
-        assert!(
-            LiveState::Arming.is_busy(),
-            "the Debug click must disable immediately"
-        );
-        assert!(LiveState::Running.is_busy(), "the debugger owns the cursor");
-        assert!(
-            !LiveState::Finished.is_busy(),
-            "after a session the frames are ordinary recorded frames"
-        );
-    }
-
-    /// Idle is the only state with nothing to report; the rest are labelled.
-    #[test]
-    fn badge_present_except_when_idle() {
-        assert!(LiveState::Idle.badge().is_none());
-        for state in [LiveState::Arming, LiveState::Running, LiveState::Finished] {
-            assert!(state.badge().is_some(), "{state:?} should carry a badge");
-        }
+    fn frame_label_counts_from_one_and_handles_no_frames() {
+        assert_eq!(super::frame_label(0, 0), "No frames yet");
+        assert_eq!(super::frame_label(0, 1), "Frame 1/1");
+        assert_eq!(super::frame_label(3, 10), "Frame 4/10");
     }
 }
 

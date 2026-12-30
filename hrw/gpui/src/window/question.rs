@@ -53,7 +53,6 @@ impl Screen {
                 which: shown.which,
                 frame: shown.step,
                 frame_count: shown.steps,
-                live_state: shown.live.name(),
                 frame_context: shown.says.clone(),
             }),
         }
@@ -761,10 +760,6 @@ impl HrwWindow {
                 "pointing_at": self.asking.pointed_at.as_ref().map(point_json),
                 "last_emission_error": self.asking.error,
                 "status_line": self.notice,
-            },
-            "live_trace": {
-                "breakpoint_armed": self.breakpoint().0,
-                "awaiting_ack": self.breakpoint().1,
             },
             "simulation": {
                 "running": self.session.run == Run::Going,
