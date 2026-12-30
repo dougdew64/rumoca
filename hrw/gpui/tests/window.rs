@@ -5053,6 +5053,52 @@ fn reload_keeps_the_readers_place() {
     });
 }
 
+/// **A finished reload says so on every tab, and says what changed** (Doug, 2026-12-29: he
+/// watched the source and saw nothing happen): of a scenario, its model, then neither.
+#[test]
+fn a_reload_says_what_changed() {
+    let scenario = tank_scenario("reload");
+    let compiled = || {
+        let scenario = scenario.clone();
+        deep(move || hrw::worker::compile_scenario(&scenario, Vec::new())).expect("no library")
+    };
+    let mut app = app(12);
+    let (view, cx) = window(&mut app);
+    view.update(cx, |w, cx| w.open_scenario(scenario.clone(), cx));
+    view.update(cx, |w, cx| w.hear_last(compiled(), cx));
+    cx.run_until_parked();
+    let notice = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
+    };
+    assert!(!notice(cx).contains("Reloaded"), "opened, not reloaded");
+    let reload = |cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("ctrl-r");
+        cx.run_until_parked();
+        assert!(!notice(cx).contains("Reloaded"), "not before it is done");
+        view.update(cx, |w, cx| w.hear_last(compiled(), cx));
+        cx.run_until_parked();
+        notice(cx)
+    };
+    let add = |file: &Path, line: &str| {
+        let text = std::fs::read_to_string(file).unwrap();
+        std::fs::write(file, format!("{text}\n{line}\n")).unwrap();
+    };
+    let said = reload(cx);
+    assert!(
+        said.contains("Reloaded") && said.contains("compiled"),
+        "{said}"
+    );
+    assert!(said.contains("has not changed"), "{said}");
+    let model = hrw::cosim::model_file(&scenario).expect("its model");
+    add(&model, "// a comment");
+    let said = reload(cx);
+    assert!(said.contains("text has changed"), "{said}");
+    add(&scenario, "# a comment");
+    let said = reload(cx);
+    assert!(said.contains("the scenario has changed"), "{said}");
+    let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}
+
 // ---- The source ----
 
 /// The page data counts in UTF-16 units; a letter outside ASCII must not shift the

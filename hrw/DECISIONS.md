@@ -8637,3 +8637,6 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-29: the chat is the window's left column and the walk the middle one** (Doug asked for
   the two to change places). Each keeps its own width and its own key; the View menu lists them in
   the same order.
+- **2026-12-29: a finished reload says so in the status line, and says what changed** (Doug reloaded
+  while watching the source and saw nothing happen: only the Log tab showed it). It compares the
+  model's text, the scenario's, and what else the compile read.

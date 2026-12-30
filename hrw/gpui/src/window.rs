@@ -184,6 +184,8 @@ pub struct HrwWindow {
     find: Finder,
     /// Something that just happened, in the status line until something else does.
     notice: Option<String>,
+    /// The files as they were before a reload that has not finished, to say what changed.
+    reloading: Option<Files>,
     /// The reader picked the Log while the compile ran, so its end must not take them
     /// away from it.
     stay_on_log: bool,
@@ -300,6 +302,38 @@ pub struct HrwWindow {
     pretend: Option<Decorations>,
 }
 
+/// What a model is compiled from, as a reload compares it.
+struct Files {
+    model: Option<String>,
+    scenario: Option<String>,
+    /// Of every file of the project the compile read ([`hrw::walk_writer::unit_key`]).
+    all: Option<String>,
+}
+
+impl Files {
+    fn of(session: &Session) -> Self {
+        Self {
+            model: session.source_text().map(str::to_owned),
+            scenario: session.scenario_text().map(str::to_owned),
+            all: session.compiled.as_ref().and_then(|c| c.unit_key()),
+        }
+    }
+
+    /// What differs from `before`, for the status line.
+    fn changed_since(&self, before: &Self) -> &'static str {
+        match (self.model != before.model, self.scenario != before.scenario) {
+            (true, true) => "the model and its scenario have changed",
+            (true, false) => "the model\u{2019}s text has changed",
+            (false, true) => "the scenario has changed",
+            // A compile that failed early may not say what it read.
+            (false, false) => match (&self.all, &before.all) {
+                (Some(now), Some(then)) if now != then => "another file it reads has changed",
+                _ => "its text has not changed",
+            },
+        }
+    }
+}
+
 /// The two dividers: the one after the chat column, and the one after the walk column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Divider {
@@ -407,6 +441,7 @@ impl HrwWindow {
             talk: chat::Talk::new(),
             find: Finder::new(cx),
             notice: None,
+            reloading: None,
             stay_on_log: false,
             views: HashMap::new(),
             dragging: None,
@@ -567,6 +602,7 @@ impl HrwWindow {
         self.log_longest = 0;
         // The status line is cleared, unless the old run's file could not be taken away.
         self.notice = self.write_run(None);
+        self.reloading = None;
         self.end_live();
         self.drop_views();
         // A class's IR, shown or asked for, was read for the last compile.
@@ -607,6 +643,16 @@ impl HrwWindow {
                 };
             }
             hrw::diagnostics::record_action("compiled", self.status());
+            // Said in the status line, which every tab shows: only the Log tab showed that
+            // a reload had happened (Doug, 2026-12-29).
+            if let Some(before) = self.reloading.take() {
+                let changed = Files::of(&self.session).changed_since(&before);
+                let said = format!("Reloaded: {}; {changed}", self.compile_status());
+                self.notice = Some(match self.notice.take() {
+                    Some(problem) => both(problem, Some(said)),
+                    None => said,
+                });
+            }
             self.renew_point(cx);
             self.renew_found(cx);
             // A library file holds many classes, so it opens at the one asked for.
@@ -1032,11 +1078,14 @@ impl HrwWindow {
         if !self.can_reload() {
             return;
         }
+        let before = Files::of(&self.session);
         if let Some(scenario) = self.session.scenario.clone() {
             self.open_scenario(scenario, cx);
         } else if let Some(asked) = self.session.asked.clone() {
             self.open(asked, cx);
         }
+        // After the open, which forgets everything about the last compile.
+        self.reloading = Some(before);
     }
 
     /// Start the scenario's co-simulation, and show the Simulation tab, where it is drawn.
@@ -1203,7 +1252,16 @@ impl HrwWindow {
         if self.session.worker_died() {
             return "The compiler thread has stopped. Restart HRW.".to_owned();
         }
-        let doing = match (&self.session.asked, self.session.compiling) {
+        [self.compile_status(), self.session.libraries.clone()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ")
+    }
+
+    /// How the model on screen stands: compiling, simulating, compiled, or where it stopped.
+    fn compile_status(&self) -> String {
+        match (&self.session.asked, self.session.compiling) {
             (Some(asked), true) => format!("Compiling {}\u{2026}", asked.name()),
             (Some(_), false) if self.session.run == Run::Going => "Simulating\u{2026}".to_owned(),
             (Some(asked), false) => match (self.session.stopped_at(), &self.session.compiled) {
@@ -1212,12 +1270,7 @@ impl HrwWindow {
                 (None, None) => String::new(),
             },
             (None, _) => "No model is open".to_owned(),
-        };
-        [doing, self.session.libraries.clone()]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(" \u{b7} ")
+        }
     }
 
     /// What the status line says happened last, if it says so now.

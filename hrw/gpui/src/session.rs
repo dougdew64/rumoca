@@ -578,6 +578,11 @@ impl Session {
         self.source_text.as_deref()
     }
 
+    /// The scenario's text as it was when it was opened.
+    pub fn scenario_text(&self) -> Option<&str> {
+        self.scenario_text.as_deref()
+    }
+
     /// Whether *Start simulation* may start a run: compiled, lowered, and nothing going.
     pub fn can_simulate(&self) -> bool {
         // A scenario's run is a co-simulation (`can_cosimulate`); a batch run of its
