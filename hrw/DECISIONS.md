@@ -8700,3 +8700,7 @@ increase?'"* (`ideas.md` #90.)
   folded into the map's mathematics layer and gone.
 - **2026-12-30: this public repository records Doug's goals and what he knows, and nothing about
   what he does not** (Doug). Documents were reworded to match; git history is left as it is.
+- **2026-12-30: the map's green is Doug's to give** (charter v1.38). Claude had marked 48 of 74 ideas
+  as shown, often because code that uses the idea existed. Now `support` is only a proposal, drawn
+  gray, and a cell turns green when it carries the day Doug agreed (`stack_map::Idea::agreed`). The
+  destinations are in the charter; the map does not yet say which ideas each one needs.

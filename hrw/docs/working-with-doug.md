@@ -105,7 +105,7 @@ about controllers and the details of cosimulation."*
 - **Where the two meet is worth saying when it comes up**: the math is what explains a SIL/HIL
   failure the black-box view cannot (a stiff plant at a fixed HIL frame, an algebraic loop across
   the coupling, an event between communication steps). That is the role he named on 2026-08-22.
-- **Since 2026-12-30 it does set the order**: controller development leads (*Two modes of learning*,
+- **Since 2026-12-30 it does set the order**: C++ and Linux lead, practised by writing controllers (*Two modes of learning*,
   below).
 
 ### HRW BECOMES THE CENTRE OF HIS STUDY — 2026-12-27
@@ -124,7 +124,7 @@ modes are essential."*
 
 | Mode | What drives it | What it covers now |
 |---|---|---|
-| **Just in time** | controller development, **his highest priority**, for the new job | C++ and Linux, and whatever a run raises, at any level: control, Modelica, Rumoca, numerical methods |
+| **Just in time** | **C++ and Linux, which lead**: they are what his new job, embedded software development, uses | C++ and Linux, practised by writing controllers, and whatever a run raises, at any level: control, Modelica, Rumoca, numerical methods |
 | **Foundational** | the long-term need for comprehensive understanding: Purdue, VVUQ | a traditional front-to-back review of calculus and differential equations textbooks |
 
 - **Just in time, answer at the level the question reaches**, and go down a level when the answer

@@ -22,6 +22,7 @@ const CELL_CHARS: usize = 17;
 fn paint(level: Level) -> (&'static str, &'static str, &'static str) {
     match level {
         Level::Shows => ("#b7e1c1", "#1f7a3a", ""),
+        Level::Proposed => ("#e4e6ea", "#7a828c", ""),
         Level::PointsTo => ("#fde7a9", "#a87400", ""),
         Level::Nothing => ("#ffffff", "#9aa0a6", " stroke-dasharray=\"4 3\""),
     }
@@ -92,7 +93,7 @@ impl StackMap {
             }
         }
         for (idea, &(x, y)) in self.ideas.iter().zip(&cells) {
-            let level = Level::of(&idea.support);
+            let level = idea.level();
             let (fill, border, dash) = paint(level);
             let _ = writeln!(
                 out,
@@ -134,7 +135,7 @@ impl StackMap {
                 links_top + (n % link_rows) * 18 + 8,
                 n + 1,
                 escape(&link.name),
-                Level::of(&link.support).label()
+                link.level().label()
             );
         }
         out.push_str("</svg>\n");
@@ -164,7 +165,7 @@ impl StackMap {
     /// Lines behind the cells, from one step of a link's path to the next.
     fn draw_links(&self, cells: &[(usize, usize)], out: &mut String) {
         for link in &self.links {
-            let dash = match Level::of(&link.support) {
+            let dash = match link.level() {
                 Level::Shows => "",
                 _ => " stroke-dasharray=\"5 4\"",
             };

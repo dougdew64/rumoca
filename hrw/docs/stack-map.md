@@ -12,19 +12,19 @@
 
 ![The grid: layers as rows, ideas as cells, links as lines](stack-map.svg)
 
-**The colors describe HRW, never its user.** *Shows it*: a view, a walk or code in this repository presents the idea from a real run or real code. *Points to it*: a document here names a source for it. *None*: neither. The sources this map was checked against do not count, or no cell would be empty. An empty cell is not a task. Numbers in a cell are its links.
+**The colors describe HRW, never its user.** *Shows it*: Doug has agreed that HRW really teaches the idea: it can be seen happening in a real run, HRW explains it there, and changing something changes the result. *Not reviewed*: Claude has named a view, a walk or code that might, and Doug has not judged it yet. *Points to it*: a document here names a source for it. *None*: neither. The sources this map was checked against do not count, or no cell would be empty. An empty cell is not a task. Numbers in a cell are its links.
 
-| Layer | shows it | points to it | none |
-|---|---|---|---|
-| Evidence (VVUQ) | 3 | 6 | 1 |
-| Controls | 6 | 0 | 5 |
-| Modeling | 7 | 0 | 0 |
-| Mathematics | 5 | 0 | 6 |
-| Compilation and simulation | 9 | 0 | 0 |
-| Controller software | 8 | 0 | 0 |
-| Linux | 8 | 0 | 1 |
-| Hardware | 2 | 0 | 7 |
-| *Links* | 11 | 0 | 12 |
+| Layer | shows it | not reviewed | points to it | none |
+|---|---|---|---|---|
+| Evidence (VVUQ) | 0 | 3 | 6 | 1 |
+| Controls | 0 | 6 | 0 | 5 |
+| Modeling | 0 | 7 | 0 | 0 |
+| Mathematics | 0 | 5 | 0 | 6 |
+| Compilation and simulation | 0 | 9 | 0 | 0 |
+| Controller software | 0 | 8 | 0 | 0 |
+| Linux | 0 | 8 | 0 | 1 |
+| Hardware | 0 | 2 | 0 | 7 |
+| *Links* | 0 | 11 | 0 | 12 |
 
 ## Links
 
@@ -57,7 +57,7 @@ If a page the controller needs is not in memory, the program stops until it is. 
 Real hardware does not wait for a simulation. A lockstep test can show that a control law is right, but not that the controller is fast enough.
 
 - **Where it applies:** Lockstep tests the logic; realtime tests the timing.
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 6
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 6
 - **Could be shown with:** TankLevel, walk stop 6
 - **Checked against:** Rumoca's source, in this repository: scheduled_sim/executor.rs, run_one_frame; Åström and Murray, Feedback Systems, second edition: 15.2, System and Control Design
 
@@ -68,7 +68,7 @@ Real hardware does not wait for a simulation. A lockstep test can show that a co
 A held command changes in jumps. Each jump gives the plant's equation a new slope, so the solver's history no longer fits and Rumoca restarts it at low order. An unchanged command does not.
 
 - **Where it applies:** Any co-simulation. How often commands change affects the solver's work as well as the control.
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 3
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 3
 - **Could be shown with:** TankLevel: the walk on what each command does to the solver
 - **Checked against:** Rumoca's source, in this repository: rumoca-solver: fmi_me/session/inputs.rs
 
@@ -79,7 +79,7 @@ A held command changes in jumps. Each jump gives the plant's equation a new slop
 Rumoca compares a new command with the last one bit for bit. A difference too small to matter to the tank still restarts the solver.
 
 - **Where it applies:** Any co-simulation.
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 4
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 4
 - **Could be shown with:** TankLevel near its setpoint
 - **Checked against:** Rumoca's source, in this repository: rumoca-solver: fmi_me/session/inputs.rs
 
@@ -90,7 +90,7 @@ Rumoca compares a new command with the last one bit for bit. A difference too sm
 The control law contains an integral, but the program adds error times gain times the time step on each pass. A shorter step brings the sum closer to the integral.
 
 - **Where it applies:** Every sampled controller.
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
 - **Could be shown with:** TankLevel
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 11.5, Implementation, equation 11.17; HRW's examples and test models, in this repository: pi_controller.hpp, update
 
@@ -134,7 +134,7 @@ When one part of a model settles far faster than the rest, an explicit method mu
 The modeler draws a connection. Flattening writes the equations it stands for: across variables equal, through variables summing to zero.
 
 - **Where it applies:** Every model with a connect.
-- **HRW today:** shows it: the `Flatten/Connections` view
+- **HRW today:** not reviewed: the `Flatten/Connections` view
 - **Could be shown with:** RotationalInertia; ScopedConnect
 - **Checked against:** Tiller, Modelica by Example: Component Models; Rumoca's source, in this repository: rumoca-phase-flatten: connections/equation_generation.rs
 
@@ -190,7 +190,7 @@ A method's error at each step comes from the Taylor terms it leaves out. The sol
 A solver assumes smooth behavior. At an event the equations or the values jump, so the solver stops exactly there and starts again from new initial values.
 
 - **Where it applies:** Models with conditions, when or reinit.
-- **HRW today:** shows it: [walk Night](../walks/HCF/Night/Night-7984f09d5d0c970b/walk.json), stop 2
+- **HRW today:** not reviewed: [walk Night](../walks/HCF/Night/Night-7984f09d5d0c970b/walk.json), stop 2
 - **Could be shown with:** BouncingBall
 - **Checked against:** Tiller, Modelica by Example: Events; Rumoca's source, in this repository: rumoca-solver: fmi_me/kernel.rs
 
@@ -234,7 +234,7 @@ If a simulation disagrees with a measurement, the physics may be wrong or the ar
 Because the control law knows nothing of sockets, its tests need no plant and no network. A failure then points at the law itself.
 
 - **Where it applies:** Every controller.
-- **HRW today:** shows it: [test_pi_controller.cpp](../examples/cosim/tank-level/controller/test_pi_controller.cpp)
+- **HRW today:** not reviewed: [test_pi_controller.cpp](../examples/cosim/tank-level/controller/test_pi_controller.cpp)
 - **Could be shown with:** TankLevel's PiController
 - **Checked against:** HRW's examples and test models, in this repository: pi_controller.hpp, test_pi_controller.cpp
 
@@ -245,7 +245,7 @@ Because the control law knows nothing of sockets, its tests need no plant and no
 The kernel tracks a descriptor only as a number, so a program can forget to close it, or close it twice. A class that owns it closes it exactly once.
 
 - **Where it applies:** Every socket, file and timer.
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** UdpSocket
 - **Checked against:** C++ Core Guidelines: R.1, C.21; HRW's examples and test models, in this repository: udp_socket.hpp
 
@@ -256,7 +256,7 @@ The kernel tracks a descriptor only as a number, so a program can forget to clos
 UDP may lose a message. In lockstep the plant waits for a command and the controller waits for a reading, so losing either one leaves both waiting. The controller needs a timeout to notice.
 
 - **Where it applies:** Lockstep. In realtime the plant goes on with the old command.
-- **HRW today:** shows it: [main.cpp](../examples/cosim/tank-level/controller/main.cpp)
+- **HRW today:** not reviewed: [main.cpp](../examples/cosim/tank-level/controller/main.cpp)
 - **Could be shown with:** TankLevel: its first command is sent again until the plant answers
 - **Checked against:** Linux manual pages: udp(7); HRW's examples and test models, in this repository: main.cpp, the receive loop
 
@@ -267,7 +267,7 @@ UDP may lose a message. In lockstep the plant waits for a command and the contro
 When a program is paused and resumed, a waiting call may return early with EINTR. Nothing failed, so correct code waits again.
 
 - **Where it applies:** Any program that waits, above all one being debugged.
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** UdpSocket::receive
 - **Checked against:** Linux manual pages: signal(7); HRW's examples and test models, in this repository: udp_socket.hpp, receive
 
@@ -278,7 +278,7 @@ When a program is paused and resumed, a waiting call may return early with EINTR
 A port number is sent in network byte order, and a FlatBuffers number in little-endian. Rumoca accepts only a message of exactly the size it expects.
 
 - **Where it applies:** Any co-simulation over a network interface.
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 6; [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 6; [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** tank.fbs; pack_command in main.cpp
 - **Checked against:** Matthews, Newhall and Webb, Dive into Systems: 4.7, Integer Byte Order; FlatBuffers documentation: Internals; Rumoca's source, in this repository: scheduled_sim/executor.rs, drain_udp
 
@@ -294,13 +294,13 @@ Whether a simulation's result deserves to be believed, and for what purpose. The
 
 **Verification** (`evidence.verification`). Did we build it right? Check that a model or program does what its specification says, and that the numerical answer is close to the exact solution of its equations.
 
-- **HRW today:** shows it: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 6; [test_pi_controller.cpp](../examples/cosim/tank-level/controller/test_pi_controller.cpp)
+- **HRW today:** not reviewed: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 6; [test_pi_controller.cpp](../examples/cosim/tank-level/controller/test_pi_controller.cpp)
 - **Could be shown with:** HarmonicOscillator, whose exact solution is known; test_pi_controller.cpp
 - **Checked against:** NASA-STD-7009B, Standard for Models and Simulations (2024): definition of Verification; Åström and Murray, Feedback Systems, second edition: 15.2, System and Control Design
 
 **The referent** (`evidence.referent`). The data, knowledge or theory a simulation is compared against. A comparison is worth no more than its referent.
 
-- **HRW today:** shows it: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 1
+- **HRW today:** not reviewed: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 1
 - **Could be shown with:** a closed-form solution; the same model in System Modeler; measurements from a robot, later
 - **Checked against:** NASA-STD-7009B, Standard for Models and Simulations (2024): definition of Referent
 
@@ -337,7 +337,7 @@ Whether a simulation's result deserves to be believed, and for what purpose. The
 
 **Software and hardware in the loop** (`evidence.in-the-loop`). Test the real controller against a simulated plant. First the software alone, then the hardware too, as real parts replace their models.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 1
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 1
 - **Could be shown with:** TankLevel, which is software in the loop
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 15.2, System and Control Design
 
@@ -353,37 +353,37 @@ How a controller makes a physical system do what is asked of it.
 
 **Dynamics and state** (`controls.state`). The state is the smallest useful summary of a system's past: with it and the inputs to come, the future can be predicted. For a physical system it accounts for stored mass, momentum and energy.
 
-- **HRW today:** shows it: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 2
+- **HRW today:** not reviewed: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 2
 - **Could be shown with:** TankLevel: the level h; SingleInertia: two states
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 3.2, State Space Models
 
 **Feedback** (`controls.feedback`). Measure the result, and let it change the command. Plant and controller then influence each other, so neither can be understood alone.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 2
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 2
 - **Could be shown with:** TankLevel
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 1.1, What Is Feedback?
 
 **Proportional action** (`controls.proportional`). A command in proportion to the present error. Alone, it can leave a steady error, which shrinks as the gain grows.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
 - **Could be shown with:** TankLevel, walk stop 3
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 11.1, Basic Control Functions
 
 **Integral action** (`controls.integral`). A command that accumulates past error, so it can supply what is needed even when the present error is zero.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
 - **Could be shown with:** TankLevel, walk stop 3
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 7.4, Integral Action, and 11.1, Basic Control Functions
 
 **Limits and windup** (`controls.saturation`). Every actuator has limits. While a command is held at one, an integral that keeps growing is useless and has to be undone later, unless the controller prevents it.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 4; [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 5
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 4; [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 5
 - **Could be shown with:** TankLevel, walk stops 4 and 5
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 11.4, Integral Windup
 
 **Sampling and delay** (`controls.sampling`). A computer reads, computes and commands at intervals. Between commands the plant runs on the last one, and the time from reading to acting is a delay inside the loop.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 1
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 1
 - **Could be shown with:** TankLevel: one command per 0.1 s
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 11.5, Implementation, and 14.1, System Design Considerations
 
@@ -425,43 +425,43 @@ How a physical system is written down as equations, in Modelica.
 
 **Choosing what to model** (`modeling.abstraction`). A model leaves things out on purpose. What may be left out depends on the question the model has to answer.
 
-- **HRW today:** shows it: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 9
+- **HRW today:** not reviewed: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 9
 - **Could be shown with:** TankLevel leaves out the pump's limit
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 3.1, Modeling Concepts
 
 **Conservation** (`modeling.conservation`). Mass, energy, momentum and charge are neither made nor lost, so what is stored changes at the rate in minus the rate out. Many plant equations begin as this balance.
 
-- **HRW today:** shows it: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 5
+- **HRW today:** not reviewed: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 5
 - **Could be shown with:** TankLevel: A * der(h) = q_in - q_out
 - **Checked against:** Åström and Murray, Feedback Systems, second edition: 3.1, Modeling Concepts; Tiller, Modelica by Example: Components, Heat Transfer
 
 **Acausal connections** (`modeling.connections`). A connection says what two parts share, not which drives which. Across variables become equal, and through variables sum to zero.
 
-- **HRW today:** shows it: the `Flatten/Connections` view
+- **HRW today:** not reviewed: the `Flatten/Connections` view
 - **Could be shown with:** RotationalInertia; Drivetrain
 - **Checked against:** Tiller, Modelica by Example: Connectors, and Simple Domains
 
 **Components and reuse** (`modeling.components`). Write one physical effect once, as a model, and build systems by connecting instances of it.
 
-- **HRW today:** shows it: the `Instantiate/Anatomy` view; [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 3
+- **HRW today:** not reviewed: the `Instantiate/Anatomy` view; [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 3
 - **Could be shown with:** MotorWithBrake; HCF's Night, built from Rbmk.mo
 - **Checked against:** Tiller, Modelica by Example: Component Models, and Heat Transfer
 
 **Variables, parameters and units** (`modeling.parameters`). Variables change during a run; parameters are fixed before it. Units show whether an equation could be true at all.
 
-- **HRW today:** shows it: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 5
+- **HRW today:** not reviewed: [walk Night-model](../walks/HCF/Night/Night-model-283d7776b2db53dd/walk.json), stop 5
 - **Could be shown with:** TankLevel: A and k
 - **Checked against:** Tiller, Modelica by Example: Variables, and Getting Physical
 
 **Initial conditions** (`modeling.initial`). The equations say how a system changes, not where it starts. A model must also settle the starting value of each state.
 
-- **HRW today:** shows it: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 3
+- **HRW today:** not reviewed: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 3
 - **Could be shown with:** RcCircuit; OverInitRc
 - **Checked against:** Tiller, Modelica by Example: Initialization
 
 **Discrete behavior** (`modeling.events`). Some things happen at an instant: a ball lands, a brake locks, a clock ticks. Modelica writes them with conditions and when.
 
-- **HRW today:** shows it: [walk Night](../walks/HCF/Night/Night-7984f09d5d0c970b/walk.json), stop 2
+- **HRW today:** not reviewed: [walk Night](../walks/HCF/Night/Night-7984f09d5d0c970b/walk.json), stop 2
 - **Could be shown with:** BouncingBall; ThresholdCounter
 - **Checked against:** Tiller, Modelica by Example: Events, and When
 
@@ -471,31 +471,31 @@ What the equations mean, and how their solutions are approximated.
 
 **The derivative** (`math.derivative`). How fast one quantity changes as another does. Modelica writes the rate of change in time as der(x).
 
-- **HRW today:** shows it: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 2
+- **HRW today:** not reviewed: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 2
 - **Could be shown with:** TankLevel: der(h)
 - **Checked against:** Callahan and others, Calculus in Context (2008 edition): 3.3, The Derivative
 
 **Differential equations** (`math.differential-equations`). An equation that gives a quantity's rate of change. With a starting value, it determines what happens next. A continuous model is a system of them, usually with algebraic equations beside them.
 
-- **HRW today:** shows it: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 1
+- **HRW today:** not reviewed: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 1
 - **Could be shown with:** every model with a der()
 - **Checked against:** Callahan and others, Calculus in Context (2008 edition): 4.1, Modelling with Differential Equations, and 4.2, Solutions of Differential Equations
 
 **Solving by small steps** (`math.successive-approximation`). Follow the rate of change for a short step, then ask again. Smaller steps come closer to the solution. This is Euler's method, the ancestor of every solver.
 
-- **HRW today:** shows it: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 4
+- **HRW today:** not reviewed: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 4
 - **Could be shown with:** HarmonicOscillator; lecture-01-euler.md
 - **Checked against:** Callahan and others, Calculus in Context (2008 edition): 2.2, Euler's Method
 
 **The integral** (`math.integral`). The accumulated total of a changing quantity. The fundamental theorem links it to the derivative: accumulating a rate gives the change.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 3
 - **Could be shown with:** TankLevel: the controller's integral term
 - **Checked against:** Callahan and others, Calculus in Context (2008 edition): 6.3, The Integral, and 6.4, The Fundamental Theorem of Calculus
 
 **The chain rule** (`math.chain-rule`). When one quantity depends on another that depends on a third, the rates multiply.
 
-- **HRW today:** shows it: [walk TankLevel2-cosim](../walks/plain/TankLevel2/TankLevel2-cosim-d027b04863a645d2/walk.json), stop 4
+- **HRW today:** not reviewed: [walk TankLevel2-cosim](../walks/plain/TankLevel2/TankLevel2-cosim-d027b04863a645d2/walk.json), stop 4
 - **Could be shown with:** CartesianPendulum: differentiating its length constraint
 - **Checked against:** Callahan and others, Calculus in Context (2008 edition): 3.6, The Chain Rule
 
@@ -541,55 +541,55 @@ What Rumoca does with a model. The first seven ideas are the charter's seven arc
 
 **Parse, resolve, typecheck** (`rumoca.names`). Turn text into a tree, connect every name to its declaration, and check that types agree. Charter arc 1.
 
-- **HRW today:** shows it: the `Parse` view; the `Resolve` view; the `Typecheck` view
+- **HRW today:** not reviewed: the `Parse` view; the `Resolve` view; the `Typecheck` view
 - **Could be shown with:** SingleInertia; UndefinedRef
 - **Checked against:** Rumoca's source, in this repository: rumoca-phase-parse, rumoca-phase-resolve, rumoca-phase-typecheck
 
 **Instantiate and flatten** (`rumoca.flattening`). Turn a hierarchy of components into one flat list of variables and equations. Charter arc 2.
 
-- **HRW today:** shows it: the `Instantiate/Anatomy` view; the `Flatten/FlatEquations` view
+- **HRW today:** not reviewed: the `Instantiate/Anatomy` view; the `Flatten/FlatEquations` view
 - **Could be shown with:** Drivetrain; ScopedConnect
 - **Checked against:** Rumoca's source, in this repository: rumoca-phase-instantiate, rumoca-phase-flatten
 
 **Matching and ordering** (`rumoca.matching`). Decide which equation determines which unknown, then the order to solve them in, finding the groups that must be solved together. Charter arc 3.
 
-- **HRW today:** shows it: the `Structural/MatchingAnim` view; the `Structural/TarjanAnim` view
+- **HRW today:** not reviewed: the `Structural/MatchingAnim` view; the `Structural/TarjanAnim` view
 - **Could be shown with:** ProportionalLoop; TwoLoops
 - **Checked against:** Rumoca's source, in this repository: rumoca-phase-structural: matching.rs, tarjan.rs, blt.rs, tearing.rs
 
 **Index reduction** (`rumoca.index-reduction`). Handle a constraint that ties states together, which an ordinary solver cannot take as it stands. Charter arc 4.
 
-- **HRW today:** shows it: the `IndexReduction` view
+- **HRW today:** not reviewed: the `IndexReduction` view
 - **Could be shown with:** CartesianPendulum; Drivetrain
 - **Checked against:** Rumoca's source, in this repository: rumoca-phase-solve: state_selection.rs
 
 **Initialization** (`rumoca.initialization`). Find a consistent set of values for every variable at the start. Charter arc 5.
 
-- **HRW today:** shows it: the `Initialization` view
+- **HRW today:** not reviewed: the `Initialization` view
 - **Could be shown with:** MeasuredOscillator; OverInitRc
 - **Checked against:** Rumoca's source, in this repository: rumoca-solver: fmi_me/kernel.rs, enter_initialization_mode
 
 **Events** (`rumoca.events`). Find the instant a condition changes, stop there, apply what the model says, and start again. Charter arc 6.
 
-- **HRW today:** shows it: the `Events` view; [walk Night](../walks/HCF/Night/Night-7984f09d5d0c970b/walk.json), stop 4
+- **HRW today:** not reviewed: the `Events` view; [walk Night](../walks/HCF/Night/Night-7984f09d5d0c970b/walk.json), stop 4
 - **Could be shown with:** BouncingBall; GearWithBrake
 - **Checked against:** Rumoca's source, in this repository: rumoca-solver: fmi_me/kernel.rs, event indicators and event mode
 
 **Integration** (`rumoca.integration`). Advance the states through time, choosing step size and order to keep the error small. BDF uses several past points and solves an equation at each step, which suits stiff models. Charter arc 7.
 
-- **HRW today:** shows it: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 5
+- **HRW today:** not reviewed: [walk FirstOrder](../walks/plain/FirstOrder/FirstOrder-d939b76899649909/walk.json), stop 5
 - **Could be shown with:** StiffDecay; BenchActuator; TankLevel
 - **Checked against:** Rumoca's source, in this repository: rumoca-solver-diffsol: me_integrator.rs; VanderZee and Heath, Interactive Educational Modules in Scientific Computing: BDF Methods, and Stiff ODEs
 
 **Co-simulation** (`rumoca.cosimulation`). Rumoca runs the plant and another program runs the controller. They exchange values only at the boundaries between passes; a command is held until the next pass.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 2
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 2
 - **Could be shown with:** TankLevel; TankLevel2
 - **Checked against:** Rumoca's source, in this repository: rumoca-sim: scheduled_sim/executor.rs, run_one_frame
 
 **Pacing** (`rumoca.pacing`). What makes the plant take its next pass. In lockstep it waits for a command. In realtime it follows the clock, and uses the newest command that has arrived when the pass starts.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 2; [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 6
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 2; [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-7db7470acb1eeb39/walk.json), stop 6
 - **Could be shown with:** TankLevel in each pacing
 - **Checked against:** Rumoca's source, in this repository: rumoca-sim: scheduled_sim/executor.rs, run_one_frame and drain_udp
 
@@ -599,49 +599,49 @@ How a controller is built in C++ so that it can be trusted, tested and changed.
 
 **Ownership** (`software.ownership`). Every resource has one clear owner, and is released when that owner is destroyed. C++ calls the technique RAII; Rust's Drop does the same.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** udp_socket.hpp; operator_console.hpp
 - **Checked against:** C++ Core Guidelines: R.1, C.31, P.8
 
 **Interfaces** (`software.interfaces`). A function's signature should say what it needs and what it gives, in types that make wrong calls hard to write.
 
-- **HRW today:** shows it: [pi_controller.hpp](../examples/cosim/tank-level/controller/pi_controller.hpp)
+- **HRW today:** not reviewed: [pi_controller.hpp](../examples/cosim/tank-level/controller/pi_controller.hpp)
 - **Could be shown with:** PiController::update; PeriodicTimer's std::chrono period
 - **Checked against:** C++ Core Guidelines: I.1, I.4, I.5
 
 **Classes and invariants** (`software.invariants`). A class protects a fact about its data that must always hold. The constructor establishes it, and nothing outside can break it.
 
-- **HRW today:** shows it: [pi_controller.hpp](../examples/cosim/tank-level/controller/pi_controller.hpp)
+- **HRW today:** not reviewed: [pi_controller.hpp](../examples/cosim/tank-level/controller/pi_controller.hpp)
 - **Could be shown with:** PiController: its integral is private
 - **Checked against:** C++ Core Guidelines: C.2, C.40, C.9
 
 **Error handling** (`software.errors`). Decide early how failure is reported, and keep an expected outcome, such as a timeout, apart from a real failure.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** UdpSocket::receive returns nothing on a timeout and throws on an error
 - **Checked against:** C++ Core Guidelines: E.1, E.2, E.3
 
 **Logic apart from input and output** (`software.pure-logic`). Keep the control law free of sockets and clocks. It can then be tested alone, and moved to another machine unchanged.
 
-- **HRW today:** shows it: [pi_controller.hpp](../examples/cosim/tank-level/controller/pi_controller.hpp)
+- **HRW today:** not reviewed: [pi_controller.hpp](../examples/cosim/tank-level/controller/pi_controller.hpp)
 - **Could be shown with:** pi_controller.hpp
 - **Checked against:** C++ Core Guidelines: F.8, Prefer pure functions, which is the nearest rule; HRW's examples and test models, in this repository: pi_controller.hpp
 
 **Testing** (`software.testing`). State a property the code must have and check it automatically, so that a change that breaks it is caught at once.
 
-- **HRW today:** shows it: [test_pi_controller.cpp](../examples/cosim/tank-level/controller/test_pi_controller.cpp)
+- **HRW today:** not reviewed: [test_pi_controller.cpp](../examples/cosim/tank-level/controller/test_pi_controller.cpp)
 - **Could be shown with:** test_pi_controller.cpp
 - **Unchecked:** The Core Guidelines have no rule on how to test. A source has to be chosen.
 
 **Buffers and bounds** (`software.bounds`). Pass a block of memory together with its length, so that code cannot run past its end.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** std::span in udp_socket.hpp
 - **Checked against:** C++ Core Guidelines: I.13, R.14, F.24
 
 **Message formats** (`software.messages`). Two programs agree on the exact bytes they exchange. A schema that generates both sides keeps them in agreement.
 
-- **HRW today:** shows it: [tank.fbs](../examples/cosim/tank-level/tank.fbs)
+- **HRW today:** not reviewed: [tank.fbs](../examples/cosim/tank-level/tank.fbs)
 - **Could be shown with:** tank.fbs
 - **Checked against:** FlatBuffers documentation: Internals; HRW's examples and test models, in this repository: tank.fbs
 
@@ -651,49 +651,49 @@ What the operating system gives a controller, and when.
 
 **File descriptors** (`linux.descriptors`). A small number that stands for something the process has open: a file, a socket, a terminal, a timer.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** udp_socket.hpp: fd_
 - **Checked against:** Linux manual pages: open(2), timerfd_create(2)
 
 **Sockets and UDP** (`linux.sockets`). How two processes exchange messages. UDP keeps each message whole, but does not promise that it arrives, or in what order.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** udp_socket.hpp
 - **Checked against:** Linux manual pages: udp(7), socket(7)
 
 **Waiting for input** (`linux.waiting`). A read may block until data arrives, give up after a time, or be asked first whether anything is ready.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** UdpSocket::receive; OperatorConsole::key
 - **Checked against:** Linux manual pages: poll(2), socket(7) on SO_RCVTIMEO
 
 **Clocks** (`linux.clocks`). The time of day can be set and can jump. The monotonic clock only goes forward, so intervals are measured with it.
 
-- **HRW today:** shows it: [periodic_timer.hpp](../examples/cosim/tank-level/controller/periodic_timer.hpp)
+- **HRW today:** not reviewed: [periodic_timer.hpp](../examples/cosim/tank-level/controller/periodic_timer.hpp)
 - **Could be shown with:** periodic_timer.hpp
 - **Checked against:** Linux manual pages: clock_gettime(2)
 
 **Timers** (`linux.timers`). Ask the kernel to wake a thread at a time. Sleeping until an absolute deadline keeps a period from drifting, as repeated relative sleeps do.
 
-- **HRW today:** shows it: [periodic_timer.hpp](../examples/cosim/tank-level/controller/periodic_timer.hpp)
+- **HRW today:** not reviewed: [periodic_timer.hpp](../examples/cosim/tank-level/controller/periodic_timer.hpp)
 - **Could be shown with:** PeriodicTimer::wait
 - **Checked against:** Linux manual pages: clock_nanosleep(2), nanosleep(2)
 
 **Scheduling** (`linux.scheduling`). The kernel decides which ready thread runs next. A thread whose timer has expired may still wait for a processor; a real-time priority lets it go ahead of ordinary threads.
 
-- **HRW today:** shows it: [periodic_timer.hpp](../examples/cosim/tank-level/controller/periodic_timer.hpp)
+- **HRW today:** not reviewed: [periodic_timer.hpp](../examples/cosim/tank-level/controller/periodic_timer.hpp)
 - **Could be shown with:** the late_us column of controller.csv
 - **Checked against:** Linux manual pages: sched(7), clock_nanosleep(2)
 
 **Signals** (`linux.signals`). A message from the kernel or another process that can interrupt a program almost anywhere. A waiting call may return early because of one.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** EINTR in udp_socket.hpp and periodic_timer.hpp
 - **Checked against:** Linux manual pages: signal(7), signal-safety(7)
 
 **System call errors** (`linux.errno`). A failing call returns a special value and leaves the reason in errno, which the next call may overwrite. So it is read at once.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** udp_socket.hpp: bind_errno
 - **Checked against:** Linux manual pages: errno(3)
 
@@ -747,13 +747,13 @@ What the machine underneath does, and what it costs in time.
 
 **Floating point** (`hardware.floating-point`). Real numbers stored in a fixed number of bits, so most are rounded. Fewer bits mean coarser rounding.
 
-- **HRW today:** shows it: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 3; [main.cpp](../examples/cosim/tank-level/controller/main.cpp)
+- **HRW today:** not reviewed: [walk TankLevel-cosim](../walks/plain/TankLevel/TankLevel-cosim-648209e301eb88b4/walk.json), stop 3; [main.cpp](../examples/cosim/tank-level/controller/main.cpp)
 - **Could be shown with:** TankLevel: double in the controller, float in the message
 - **Checked against:** Matthews, Newhall and Webb, Dive into Systems: 4.8, Real Numbers in Binary
 
 **Byte order** (`hardware.byte-order`). Which end of a multi-byte number is stored first. Two machines must agree on it before they exchange numbers.
 
-- **HRW today:** shows it: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
+- **HRW today:** not reviewed: [udp_socket.hpp](../examples/cosim/tank-level/controller/udp_socket.hpp)
 - **Could be shown with:** htons in udp_socket.hpp
 - **Checked against:** Matthews, Newhall and Webb, Dive into Systems: 4.7, Integer Byte Order
 

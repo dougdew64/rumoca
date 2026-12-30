@@ -38,30 +38,40 @@ pub enum Support {
 /// What HRW does for an idea or a link: the colour of its cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
-    /// From a real run or real code.
+    /// Doug agreed that HRW really teaches it, from a real run or real code.
     Shows,
+    /// Claude named something that might, and Doug has not agreed yet.
+    Proposed,
     /// Names a source to read.
     PointsTo,
     Nothing,
 }
 
 impl Level {
-    pub const ALL: [Level; 3] = [Level::Shows, Level::PointsTo, Level::Nothing];
+    pub const ALL: [Level; 4] = [
+        Level::Shows,
+        Level::Proposed,
+        Level::PointsTo,
+        Level::Nothing,
+    ];
 
-    pub fn of(support: &[Support]) -> Level {
+    pub fn of(support: &[Support], agreed: Option<&String>) -> Level {
         let points = |s: &Support| matches!(s, Support::Document(..));
         if support.is_empty() {
             Level::Nothing
         } else if support.iter().all(points) {
             Level::PointsTo
-        } else {
+        } else if agreed.is_some() {
             Level::Shows
+        } else {
+            Level::Proposed
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Level::Shows => "shows it",
+            Level::Proposed => "not reviewed",
             Level::PointsTo => "points to it",
             Level::Nothing => "none",
         }
@@ -115,6 +125,8 @@ pub struct Idea {
     pub examples: Vec<String>,
     /// What HRW has for it today; empty when it has nothing.
     pub support: Vec<Support>,
+    /// The day Doug agreed that the support really shows it. Nothing is green without it.
+    pub agreed: Option<String>,
 }
 
 /// How ideas in different layers depend on one another, as a path through them.
@@ -132,6 +144,8 @@ pub struct Link {
     pub examples: Vec<String>,
     /// What HRW has for it today; empty when it has nothing.
     pub support: Vec<Support>,
+    /// The day Doug agreed that the support really shows it. Nothing is green without it.
+    pub agreed: Option<String>,
 }
 
 pub fn json_path() -> PathBuf {
@@ -238,6 +252,18 @@ fn well_formed(id: &str) -> bool {
     }
 }
 
+impl Idea {
+    pub fn level(&self) -> Level {
+        Level::of(&self.support, self.agreed.as_ref())
+    }
+}
+
+impl Link {
+    pub fn level(&self) -> Level {
+        Level::of(&self.support, self.agreed.as_ref())
+    }
+}
+
 impl StackMap {
     /// Everything wrong with the map, in words. Empty when it is sound.
     pub fn problems(&self) -> Vec<String> {
@@ -254,6 +280,13 @@ impl StackMap {
             }
             if !seen.insert(id) {
                 out.push(format!("{id}: used twice"));
+            }
+        }
+        let agreed = self.ideas.iter().map(|i| (&i.id, &i.agreed, i.level()));
+        let agreed = agreed.chain(self.links.iter().map(|l| (&l.id, &l.agreed, l.level())));
+        for (id, day, level) in agreed {
+            if day.is_some() && level != Level::Shows {
+                out.push(format!("{id}: agreed, but names nothing that shows it"));
             }
         }
         for idea in &self.ideas {
@@ -296,9 +329,9 @@ impl StackMap {
                 out.push(format!("{}: {problem}", link.id));
             }
             // HRW cannot show how ideas depend on one another while one of them is not shown.
-            if Level::of(&link.support) == Level::Shows {
+            if link.level() == Level::Shows {
                 for idea in self.ideas.iter().filter(|i| link.path.contains(&i.id)) {
-                    if Level::of(&idea.support) != Level::Shows {
+                    if idea.level() != Level::Shows {
                         out.push(format!("{}: shown, but {} is not", link.id, idea.id));
                     }
                 }
@@ -356,8 +389,10 @@ impl StackMap {
         out.push_str(
             "## The grid\n\n\
              ![The grid: layers as rows, ideas as cells, links as lines](stack-map.svg)\n\n\
-             **The colors describe HRW, never its user.** *Shows it*: a view, a walk or code in this \
-             repository presents the idea from a real run or real code. *Points to it*: a document here \
+             **The colors describe HRW, never its user.** *Shows it*: Doug has agreed that HRW \
+             really teaches the idea: it can be seen happening in a real run, HRW explains it there, and changing \
+             something changes the result. *Not reviewed*: Claude has named a view, a \
+             walk or code that might, and Doug has not judged it yet. *Points to it*: a document here \
              names a source for it. *None*: neither. The sources this map was checked against do not \
              count, or no cell would be empty. An empty cell is not a task. Numbers in a cell are its links.\n\n",
         );
@@ -383,6 +418,7 @@ impl StackMap {
                 link.unchecked.as_ref(),
                 &link.examples,
                 &link.support,
+                link.level(),
             );
             out.push('\n');
         }
@@ -396,6 +432,7 @@ impl StackMap {
                     idea.unchecked.as_ref(),
                     &idea.examples,
                     &idea.support,
+                    idea.level(),
                 );
                 if let Some(why) = &idea.deferred {
                     let _ = writeln!(out, "- **Deferred:** {why}");
@@ -412,16 +449,12 @@ impl StackMap {
 
     /// How many ideas in each layer HRW shows, points to, or has nothing for.
     fn write_counts(&self, out: &mut String) {
-        out.push_str("| Layer | shows it | points to it | none |\n|---|---|---|---|\n");
-        let count = |supports: &[&Vec<Support>]| {
+        out.push_str(
+            "| Layer | shows it | not reviewed | points to it | none |\n|---|---|---|---|---|\n",
+        );
+        let count = |levels: &[Level]| {
             Level::ALL
-                .map(|l| {
-                    supports
-                        .iter()
-                        .filter(|s| Level::of(s) == l)
-                        .count()
-                        .to_string()
-                })
+                .map(|l| levels.iter().filter(|x| **x == l).count().to_string())
                 .join(" | ")
         };
         for layer in &self.layers {
@@ -429,11 +462,11 @@ impl StackMap {
                 .ideas
                 .iter()
                 .filter(|i| layer_of(&i.id) == layer.id)
-                .map(|i| &i.support)
+                .map(Idea::level)
                 .collect();
             let _ = writeln!(out, "| {} | {} |", layer.title, count(&ideas));
         }
-        let links: Vec<_> = self.links.iter().map(|l| &l.support).collect();
+        let links: Vec<_> = self.links.iter().map(Link::level).collect();
         let _ = writeln!(out, "| *Links* | {} |\n", count(&links));
     }
 
@@ -444,8 +477,9 @@ impl StackMap {
         unchecked: Option<&String>,
         examples: &[String],
         support: &[Support],
+        level: Level,
     ) {
-        let level = Level::of(support).label();
+        let level = level.label();
         if support.is_empty() {
             let _ = writeln!(out, "- **HRW today:** {level}");
         } else {
@@ -553,6 +587,7 @@ mod tests {
         map.ideas[2].id = "nowhere.idea".into();
         map.ideas[3].from = vec![("no-such-book".into(), "1".into())];
         map.links[0].path = vec!["linux.timers".into(), "linux.no-such-idea".into()];
+        map.ideas[0].agreed = Some("2026-12-30".into());
         map.ideas[4].support = vec![
             Support::View("Structural/NoSuchView".into()),
             Support::Walk("no-such-walk".into(), 1, "x".into()),
@@ -564,8 +599,9 @@ mod tests {
         let shown = map
             .links
             .iter()
-            .position(|l| Level::of(&l.support) == Level::Shows)
+            .position(|l| l.level() == Level::Proposed)
             .unwrap();
+        map.links[shown].agreed = Some("2026-12-30".into());
         let step = map.links[shown].path[0].clone();
         map.ideas.iter_mut().find(|i| i.id == step).unwrap().support = vec![];
         let said = map.problems().join("\n");
@@ -579,6 +615,7 @@ mod tests {
             "no committed walk no-such-walk",
             "src/lib.rs does not say",
             "shown, but",
+            "agreed, but names nothing that shows it",
         ] {
             assert!(said.contains(wanted), "missing {wanted:?} in:\n{said}");
         }

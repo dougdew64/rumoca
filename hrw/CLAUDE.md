@@ -357,8 +357,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > not treat a gate as a blocker to route around, and do not read a plan's existence as a schedule. The plans are written down precisely
 > so neither of us has to carry them.
 >
-> **What IS live: controller development first** *(Doug, 2026-12-30: it "will drive my highest
-> priority learning")*, and steps 1 and 3 as its questions reach them. A question about a
+> **What IS live: C++ and Linux first, practised by writing controllers** *(Doug, 2026-12-30)*: his
+> new job is embedded software development. Controller development is the destination after it, which
+> Purdue supports, then VVUQ. Steps 1 and 3 come as a controller's questions reach them. A question about a
 > controller's run may go down the whole stack: control, Modelica, Rumoca, numerical methods, the
 > textbook. Beside it runs his front-to-back foundational study, calculus and differential
 > equations now. **Neither mode is enough alone**: [`docs/working-with-doug.md`](docs/working-with-doug.md),

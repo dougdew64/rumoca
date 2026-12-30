@@ -238,7 +238,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**91 modules, 95,973 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**91 modules, 96,011 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -283,10 +283,10 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `reduction_anim.rs` | 671 |
 | `asking.rs` | 668 |
 | `arch_doc.rs` | 628 |
+| `stack_map.rs` | 623 |
 | `compiled.rs` | 622 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
-| `stack_map.rs` | 586 |
 | `curve_point.rs` | 580 |
 | `project.rs` | 568 |
 | `promote.rs` | 558 |
@@ -321,7 +321,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `source_summary.rs` | 259 |
 | `test_support.rs` | 233 |
 | `worker/test_msl.rs` | 221 |
-| `stack_map_grid.rs` | 210 |
+| `stack_map_grid.rs` | 211 |
 | `timing.rs` | 200 |
 | `report_source.rs` | 192 |
 | `matching_ledger.rs` | 159 |
@@ -333,5 +333,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **95,973** |
+| **total** | **96,011** |
 <!-- END GENERATED module-sizes -->
