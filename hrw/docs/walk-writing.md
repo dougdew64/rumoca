@@ -204,7 +204,11 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
    (`event(1) - 0.02`), and show only the curves that stop talks about: one y-axis for variables
    of different sizes shows none of them.
 5. **End a stop with a question** where it helps (*Before the next stop: …*), answered by the
-   next stop.
+   next stop. **A question marked *Predict, then try it* is the other kind** (Doug, 2026-12-30): it
+   asks about a run the walk does not show, the reader's own run answers it, and **the walk never
+   does**. Neither the writer nor the review pass adds the answer or hints at it; say in the stop
+   that the answer is not given, and how to make the run. Why: `working-with-doug.md`, *How to
+   tell whether he has learned*.
 6. **Check it**, with the command you were given, until it passes.
 7. **Reread every sentence against the data**, as the review pass below does, before you finish.
 

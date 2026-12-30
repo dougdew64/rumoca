@@ -273,6 +273,31 @@ develop an instinct for integrating everything with this conversation."* It is c
 where Claude can read it: his practice models went into `hrw/practice/` (now `hrw/examples/`) for that reason, after
 Claude had advised a folder outside the repository. Default to inside; say only what it costs.
 
+### How to tell whether he has learned — 2026-12-30
+
+**The feeling of understanding is not evidence of it.** A clear explanation produces that feeling
+whether or not the reader can use the idea, and HRW and Claude both aim at clear explanations.
+Doug asked for this to be recorded. Better evidence, with every reference open:
+
+| Evidence | What it looks like here |
+|---|---|
+| **Prediction** | He says what a run will do before running it. |
+| **Transfer** | He answers a question the walk never asked. |
+| **Causal explanation** | He says why it happened, and what change would alter the result. |
+
+- **A wrong prediction is the most useful result**: it shows where his mental model differs from
+  the system. Start from that difference; do not just give the right answer.
+- **In VVUQ terms**, repeating a walk is like calibration, agreeing with data already used;
+  predicting a new run is like validation.
+- **So never give the result of a run he has been asked to predict** until he offers his
+  prediction or asks for the result. In a walk, such a question is marked *Predict, then try it*
+  ([`walk-writing.md`](walk-writing.md), *The method*).
+- **This is not a test, and nothing records it.** Offer a prediction where a run invites one; do
+  not chase one he has not made, or keep a score (`CLAUDE.md`, *The labs are retired*).
+- **The limit:** with one user, HRW can show that he understands something. It cannot show that HRW
+  taught it better than another method would, so claim no more than that, in a README or anywhere
+  else.
+
 **Claude cannot tell whether prose lands.** Facts are checkable — links, citations, control
 characters. Whether an explanation *teaches* is Doug's judgement, which is why the README
 value case is joint work (`../DECISIONS.md`, 2026-08-01).

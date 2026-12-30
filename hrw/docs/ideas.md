@@ -2361,6 +2361,9 @@ Two mitigations, both cheap: prefer questions whose mechanical answer *requires*
 by understanding rank deficiency), and ask for the **reason** alongside the click, which is a
 question Claude can grade even though HRW cannot.
 
+*(2026-12-30: the same idea is now a working agreement, without a quiz feature:
+`working-with-doug.md`, *How to tell whether he has learned*.)*
+
 ### Not before the labs are run
 
 Same constraint as #60, and Doug set it: the experience of using `dae-construction.md` and
