@@ -11,11 +11,10 @@
 //! [`sim_data`] turns the passes into a run's trajectories, so the Simulation view draws
 //! a co-simulation as it draws a batch run, growing as passes arrive.
 
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 pub use rumoca_sim::SimPacingMode;
@@ -57,11 +56,44 @@ pub fn pacing_note(mode: SimPacingMode) -> &'static str {
     }
 }
 
-/// How many passes, or how long, the observer gathers before handing a batch over: a
-/// lockstep run as fast as it can go makes thousands of passes a second, far more
-/// often than a window needs to redraw.
-const BATCH_PASSES: usize = 200;
+/// How often the passes made since the last time are handed over: a lockstep run as fast
+/// as it can go makes thousands of passes a second, far more often than a window needs to
+/// redraw.
 const BATCH_INTERVAL: Duration = Duration::from_millis(50);
+
+/// The passes made and not yet handed over. The run's own thread adds them, and the
+/// thread that hands them over ([`hand_over`]) takes them.
+type Batch = Mutex<Vec<Pass>>;
+
+/// The batch, also after a thread panicked while holding it: a list of passes has no
+/// half-made state to protect a reader from.
+fn lock(batch: &Batch) -> MutexGuard<'_, Vec<Pass>> {
+    batch.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Hand over the passes made so far, every [`BATCH_INTERVAL`], until `running` closes, and
+/// then the rest.
+///
+/// **On a thread of its own, because the run cannot be relied on to do it.** In lockstep
+/// Rumoca waits inside a pass for the controller's next packet. When the run itself handed
+/// the passes over, those before such a wait stayed behind: a controller that had finished
+/// 600 passes left the window saying about 400 until *Stop* was pressed (Doug, 2026-12-29).
+///
+/// The batch stays locked while it is delivered, so the run cannot send a later step
+/// ([`Stepping::tell`]) ahead of these passes.
+fn hand_over(batch: &Batch, running: &mpsc::Receiver<()>, mut deliver: impl FnMut(Vec<Pass>)) {
+    loop {
+        let ended = running.recv_timeout(BATCH_INTERVAL) != Err(RecvTimeoutError::Timeout);
+        let mut made = lock(batch);
+        if !made.is_empty() {
+            deliver(std::mem::take(&mut *made));
+        }
+        drop(made);
+        if ended {
+            return;
+        }
+    }
+}
 
 /// A scenario resolved as HRW opens it, or why HRW does not.
 ///
@@ -252,7 +284,7 @@ impl Stepping {
     /// VS Code is noticed at the next step, by how soon `hold` returns, and from then on
     /// the steps are not told one by one, only with their passes. `hold` is still called,
     /// so a breakpoint switched on again stops the run, and is noticed the same way.
-    fn watcher(self, batch: Rc<RefCell<Vec<Pass>>>, stop: Arc<AtomicBool>) -> StepWatcher {
+    fn watcher(self, batch: Arc<Batch>, stop: Arc<AtomicBool>) -> StepWatcher {
         let Self {
             steps,
             mut tell,
@@ -266,7 +298,8 @@ impl Stepping {
                 return;
             }
             if stopping {
-                tell(batch.take(), LiveStep::from(accepted));
+                let before = std::mem::take(&mut *lock(&batch));
+                tell(before, LiveStep::from(accepted));
                 std::thread::sleep(crate::live_frame_delay(true));
                 // The reader may have pressed Stop meanwhile.
                 if stopped() {
@@ -282,7 +315,8 @@ impl Stepping {
 }
 
 /// Run the scenario's co-simulation until `stop` is set, handing the passes to
-/// `deliver` in batches as they happen. Returns how many passes the run made.
+/// `deliver` in batches as they happen, on another thread ([`hand_over`]). Returns how many
+/// passes the run made.
 ///
 /// `stepping` makes it stop in the debugger at each solver step.
 ///
@@ -294,21 +328,16 @@ pub fn run(
     pacing: Option<SimPacingMode>,
     stop: Arc<AtomicBool>,
     stepping: Option<Stepping>,
-    mut deliver: impl FnMut(Vec<Pass>),
+    deliver: impl FnMut(Vec<Pass>) + Send,
 ) -> Result<u64, String> {
     let args = scheduled_args(scenario)?;
     // Shared with the step watcher, which hands over the passes before its step.
-    let batch: Rc<RefCell<Vec<Pass>>> = Rc::default();
-    let step_watcher = stepping.map(|s| s.watcher(Rc::clone(&batch), Arc::clone(&stop)));
-    let mut last_batch = Instant::now();
+    let batch: Arc<Batch> = Arc::default();
+    let step_watcher = stepping.map(|s| s.watcher(Arc::clone(&batch), Arc::clone(&stop)));
     let mut passes = 0_u64;
     let mut observe = |pass: &PassRecord| {
         passes = pass.pass;
-        batch.borrow_mut().push(Pass::from(pass));
-        if batch.borrow().len() >= BATCH_PASSES || last_batch.elapsed() >= BATCH_INTERVAL {
-            deliver(batch.take());
-            last_batch = Instant::now();
-        }
+        lock(&batch).push(Pass::from(pass));
     };
     let host = LoopHost {
         stop,
@@ -318,11 +347,14 @@ pub fn run(
         observer: Some(&mut observe),
         step_watcher,
     };
-    let ended = rumoca_sim::scheduled_sim::run_hosted(args, host).map_err(|e| e.to_string());
-    let rest = batch.take();
-    if !rest.is_empty() {
-        deliver(rest);
-    }
+    // The scope returns when both threads have finished, so every pass is delivered by then.
+    let ended = std::thread::scope(|scope| {
+        let (_going, running) = mpsc::channel();
+        let batch = &batch;
+        scope.spawn(move || hand_over(batch, &running, deliver));
+        rumoca_sim::scheduled_sim::run_hosted(args, host).map_err(|e| e.to_string())
+        // `_going` is dropped here, also by a panic, which closes `running`.
+    });
     ended.map(|()| passes)
 }
 
@@ -905,6 +937,8 @@ mode = "keyboard"
 
         let stop = Arc::new(AtomicBool::new(false));
         let controller_stop = Arc::clone(&stop);
+        let passes: Arc<Batch> = Arc::default();
+        let delivered = Arc::clone(&passes);
         let controller = std::thread::spawn(move || {
             let socket = UdpSocket::bind("127.0.0.1:47242").expect("the controller's port");
             socket
@@ -925,19 +959,29 @@ mode = "keyboard"
                     levels.push(*values.get("level").expect("a level"));
                 }
             }
+            // The controller has finished, and Rumoca waits for a packet that will not come.
+            std::thread::sleep(Duration::from_millis(500));
+            let before_stop = lock(&delivered).len();
             controller_stop.store(true, Ordering::Relaxed);
-            levels
+            (levels, before_stop)
         });
 
-        let mut passes: Vec<Pass> = Vec::new();
-        let ran = run(&scenario, None, stop, None, |batch| passes.extend(batch));
-        let levels = controller.join().expect("the controller");
+        let ran = run(&scenario, None, stop, None, |batch| {
+            lock(&passes).extend(batch);
+        });
+        let (levels, before_stop) = controller.join().expect("the controller");
+        let passes = std::mem::take(&mut *lock(&passes));
         let _ = std::fs::remove_dir_all(&dir);
 
         let made = ran.expect("the run ends when the controller stops it");
         assert_eq!(levels.len(), 30, "the controller heard 30 sensor packets");
         assert_eq!(made as usize, passes.len(), "every pass was delivered");
         assert!(passes.len() >= 30, "{} passes", passes.len());
+        assert_eq!(
+            before_stop,
+            passes.len(),
+            "every pass was delivered while the run waited, before it was stopped"
+        );
         let pass = &passes[5];
         let inflow = pass
             .received
@@ -1005,17 +1049,18 @@ mode = "keyboard"
         const HOLDS: usize = 4;
         let stop = Arc::new(AtomicBool::new(false));
         // In the order they were told or handed over.
-        let passes: Rc<RefCell<Vec<Pass>>> = Rc::default();
-        let told: Rc<RefCell<Vec<(LiveStep, usize)>>> = Rc::default();
-        let (all, steps) = (Rc::clone(&passes), Rc::clone(&told));
+        let passes: Arc<Batch> = Arc::default();
+        let told: Arc<Mutex<Vec<(LiveStep, usize)>>> = Arc::default();
+        let (all, steps) = (Arc::clone(&passes), Arc::clone(&told));
         let stepping = Stepping {
             steps: DebugSteps {
                 from: 0.25,
                 armed: true,
             },
             tell: Box::new(move |before, step| {
-                all.borrow_mut().extend(before);
-                steps.borrow_mut().push((step, all.borrow().len()));
+                let mut all = lock(&all);
+                all.extend(before);
+                steps.lock().expect("the steps").push((step, all.len()));
             }),
             hold: Box::new(|index| {
                 if index < HOLDS {
@@ -1023,22 +1068,23 @@ mode = "keyboard"
                 }
             }),
         };
-        let (all, stopper) = (Rc::clone(&passes), Arc::clone(&stop));
+        let (all, stopper) = (Arc::clone(&passes), Arc::clone(&stop));
         let ran = run(
             &scenario,
             Some(SimPacingMode::AsFastAsPossible),
             stop,
             Some(stepping),
             |batch| {
-                all.borrow_mut().extend(batch);
-                if all.borrow().len() > 40 {
+                let mut all = lock(&all);
+                all.extend(batch);
+                if all.len() > 40 {
                     stopper.store(true, Ordering::Relaxed);
                 }
             },
         );
         let _ = std::fs::remove_dir_all(&dir);
         let made = ran.expect("the run ends when stopped");
-        let (passes, told) = (passes.borrow(), told.borrow());
+        let (passes, told) = (lock(&passes), told.lock().expect("the steps"));
         let numbers: Vec<u64> = passes.iter().map(|pass| pass.pass).collect();
         assert_eq!(numbers, (1..=made).collect::<Vec<_>>(), "no pass is lost");
 

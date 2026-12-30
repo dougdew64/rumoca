@@ -406,6 +406,20 @@ impl Session {
         self.cosim.as_ref().is_some_and(|c| c.ended.is_none())
     }
 
+    /// Whether the co-simulation is one that can wait for its controller for ever: a
+    /// lockstep run that has made a pass, is not held inside one by the debugger, and has
+    /// not been asked to stop. Rumoca cannot tell a controller that has finished from one
+    /// that is paused, because UDP has no connection to close.
+    pub fn cosim_can_wait(&self) -> bool {
+        self.cosim.as_ref().is_some_and(|cosim| {
+            cosim.ended.is_none()
+                && cosim.pacing == hrw::cosim::SimPacingMode::Lockstep
+                && !cosim.passes.is_empty()
+                && cosim.steps.is_empty()
+                && !cosim.stop.load(std::sync::atomic::Ordering::Relaxed)
+        })
+    }
+
     /// Start the scenario's co-simulation with the pacing chosen. It runs on a thread of
     /// the worker's own until [`Self::stop_cosimulation`], and its passes arrive as
     /// answers numbered as this request.

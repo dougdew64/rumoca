@@ -1,8 +1,56 @@
 //! The Simulation tab: the run's settings, its summary and its plots.
 
+use std::time::Duration;
+
+use gpui::Task;
+
 use super::*;
 
+/// How many seconds without a pass before the window says so. A controller that paces
+/// itself (10 times a second, for the tank) never leaves a gap this long.
+const QUIET_AFTER: u64 = 2;
+
+/// How long the co-simulation on screen has made no pass.
+#[derive(Default)]
+pub(super) struct Quiet {
+    /// Whole seconds since the last pass arrived.
+    seconds: u64,
+    /// The counting. Putting another in its place ends it.
+    task: Option<Task<()>>,
+}
+
 impl HrwWindow {
+    /// Count the seconds from now, when a pass has just arrived, for as long as the run is
+    /// one that can wait for its controller for ever ([`Session::cosim_can_wait`]).
+    pub(super) fn watch_for_quiet(&mut self, cx: &mut Context<Self>) {
+        self.quiet = Quiet::default();
+        if !self.session.cosim_can_wait() {
+            return;
+        }
+        self.quiet.task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let waiting = this.update(cx, |this, cx| {
+                    this.quiet.seconds += 1;
+                    cx.notify();
+                    this.session.cosim_can_wait()
+                });
+                if !waiting.unwrap_or(false) {
+                    return;
+                }
+            }
+        }));
+    }
+
+    /// What to say of a co-simulation that has made no pass for a while: Rumoca goes on
+    /// waiting for a controller that has finished, so only the reader can end the run.
+    fn quiet_note(&self) -> Option<String> {
+        let seconds = self.quiet.seconds;
+        (seconds >= QUIET_AFTER && self.session.cosim_can_wait()).then(|| {
+            format!("none in the last {seconds} s. If the controller has finished, press Stop.")
+        })
+    }
+
     pub(super) fn simulation_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let area = Area::new("page:Simulation");
         // With this on screen, nothing below it may say to start the controller.
@@ -195,6 +243,10 @@ impl HrwWindow {
                 weak(format!("{} passes", self.session.cosim_passes()))
                     .debug_selector(|| "cosim-passes".into())
             }))
+            .children(
+                self.quiet_note()
+                    .map(|note| weak(note).debug_selector(|| "cosim-quiet".into())),
+            )
             // Where the solver is, inside the pass that has not ended.
             .children(self.session.cosim_step().map(|live| {
                 weak(format!(

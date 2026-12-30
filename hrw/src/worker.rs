@@ -1978,16 +1978,16 @@ fn spawn_cosimulation(
     let spawned = thread::Builder::new()
         .name("rumoca-cosimulation".to_owned())
         .spawn(move || {
-            // An `Rc`, which is one value with several owners: the solver's step watcher
-            // keeps one of them for as long as the run lasts.
-            let send = std::rc::Rc::new(move |message: FromWorker| {
+            // An `Arc`, which is one value with several owners, on any thread: the solver's
+            // step watcher keeps one, and the thread that hands the passes over uses it too.
+            let send = Arc::new(move |message: FromWorker| {
                 let _ = tx.send(Answer { request, message });
                 if let Ok(wake) = wake.lock() {
                     wake();
                 }
             });
             let stepping = debug.map(|steps| {
-                let (send, scenario) = (std::rc::Rc::clone(&send), scenario.clone());
+                let (send, scenario) = (Arc::clone(&send), scenario.clone());
                 crate::cosim::Stepping {
                     steps,
                     tell: Box::new(move |passes, step| {
@@ -2690,12 +2690,18 @@ impl WorkerState {
                 stop,
                 debug: _,
             } => {
-                let result = crate::cosim::run(&scenario, pacing, stop, None, |passes| {
+                // `emit` belongs to this thread, and the passes arrive on another, so they
+                // are emitted together at the end.
+                let mut passes = Vec::new();
+                let result = crate::cosim::run(&scenario, pacing, stop, None, |batch| {
+                    passes.extend(batch);
+                });
+                if !passes.is_empty() {
                     emit(FromWorker::CoSimPasses {
                         scenario: scenario.clone(),
                         passes,
                     });
-                });
+                }
                 Some(FromWorker::CoSimEnded { scenario, result })
             }
             ToWorker::LiveDebugConnections {

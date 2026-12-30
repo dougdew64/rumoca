@@ -273,6 +273,8 @@ pub struct HrwWindow {
     /// otherwise Claude, found when asked, and the bridge folder.
     walk_writer: Option<(hrw::walk_writer::Writer, PathBuf)>,
     live: Live,
+    /// How long a co-simulation has made no pass (`run.rs`).
+    quiet: run::Quiet,
     classes: Classes,
     dialogs: Dialogs,
     settings: Settings,
@@ -486,6 +488,7 @@ impl HrwWindow {
             write_walk_after_run: false,
             walk_writer: None,
             live: Live::new(cx),
+            quiet: run::Quiet::default(),
             classes: Classes::default(),
             dialogs: Dialogs::new(cx),
             settings: Settings::default(),
@@ -667,7 +670,11 @@ impl HrwWindow {
         }
         let ended = was_running && self.session.run != Run::Going;
         let batch_news = std::mem::take(&mut self.session.so_far_updated) || ended;
-        if std::mem::take(&mut self.session.cosim_updated) || batch_news {
+        let cosim_news = std::mem::take(&mut self.session.cosim_updated);
+        if cosim_news {
+            self.watch_for_quiet(cx);
+        }
+        if cosim_news || batch_news {
             self.show_run(cx);
         }
         if was_running && self.session.run != Run::Going {

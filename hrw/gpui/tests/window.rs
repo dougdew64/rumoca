@@ -6114,6 +6114,13 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
     );
     inside(cx, "right", "cosim-passes", "how far the run has got");
 
+    // A lockstep run whose controller has finished waits for ever, and says what to do. This
+    // run is `as_fast_as_possible`, which waits for nobody, so it says nothing.
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(5));
+    cx.run_until_parked();
+    assert!(find(cx, "cosim-quiet").is_none());
+
     click(cx, "button:cosim-stop");
     view.update(cx, |w, cx| {
         w.hear_last(
@@ -6130,6 +6137,98 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         assert!(w.session.can_cosimulate(), "it can be run again");
         assert_eq!(w.session.cosim_passes(), 20, "the passes stay on screen");
     });
+    let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}
+
+/// **A lockstep run whose controller has finished says that it is waiting, and what to do**
+/// (Doug, 2026-12-29: his controller had finished, and *Stop* stayed enabled with nothing to
+/// say why). Not before two seconds without a pass; a new pass takes the note away, and so
+/// does *Stop*, or the solver being held inside a pass by the debugger.
+#[test]
+fn a_co_simulation_that_makes_no_more_passes_says_so() {
+    use hrw::cosim::{LiveStep, Pass, StepRow};
+    let scenario = tank_scenario("cosim-quiet");
+    let answer = {
+        let scenario = scenario.clone();
+        deep(move || hrw::worker::compile_scenario(&scenario, Vec::new())).expect("no library")
+    };
+    let mut app = app(182);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 900.0);
+    view.update(cx, |w, cx| {
+        w.open_scenario(scenario.clone(), cx);
+        w.hear_last(answer, cx);
+    });
+    cx.run_until_parked();
+    click(cx, "tab:Simulation");
+    click(cx, "button:cosimulate");
+
+    let pass = |n: u64| Pass {
+        pass: n,
+        time: 0.1 * n as f64,
+        values: vec![("h".to_owned(), 0.5)],
+        ..Pass::default()
+    };
+    let hear = |cx: &mut VisualTestContext, message: FromWorker| {
+        view.update(cx, |w, cx| w.hear_last(message, cx));
+        cx.run_until_parked();
+    };
+    let passes = |passes: Vec<Pass>| FromWorker::CoSimPasses {
+        scenario: scenario.clone(),
+        passes,
+    };
+    // One second at a time, because the window counts them.
+    let wait = |cx: &mut VisualTestContext, seconds: u64| {
+        for _ in 0..seconds {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_secs(1));
+            cx.run_until_parked();
+        }
+    };
+    let says = |cx: &mut VisualTestContext| find(cx, "cosim-quiet").is_some();
+
+    wait(cx, 5);
+    assert!(
+        !says(cx),
+        "before the first pass the tab says something else"
+    );
+    hear(cx, passes(vec![pass(1)]));
+    wait(cx, 1);
+    assert!(!says(cx), "one second is not long");
+    wait(cx, 1);
+    assert!(says(cx), "two seconds without a pass");
+    inside(cx, "right", "cosim-quiet", "why the run has not ended");
+
+    hear(cx, passes(vec![pass(2)]));
+    assert!(!says(cx), "a pass came");
+    wait(cx, 3);
+    assert!(says(cx), "and none after it");
+
+    let step = LiveStep {
+        step: StepRow {
+            start: 0.2,
+            t: 0.25,
+            h: 0.05,
+            order: 1,
+        },
+        states: vec![("h".to_owned(), 0.5)],
+    };
+    hear(
+        cx,
+        FromWorker::CoSimStep {
+            scenario: scenario.clone(),
+            passes: Vec::new(),
+            step,
+        },
+    );
+    wait(cx, 5);
+    assert!(!says(cx), "the solver is held inside a pass, not waiting");
+
+    hear(cx, passes(vec![pass(3)]));
+    wait(cx, 5);
+    assert!(says(cx));
+    click(cx, "button:cosim-stop");
+    assert!(!says(cx), "it has been asked to stop");
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
 }
 

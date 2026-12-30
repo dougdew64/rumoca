@@ -8650,3 +8650,8 @@ increase?'"* (`ideas.md` #90.)
   states there (`LoopHost::step_watcher`). Only the states are drawn at a step: the other variables
   have no value until the pass ends, and HRW does not compute one. With the breakpoint off the run
   goes at full speed, which is noticed by how soon the breakpoint's function returns.
+- **2026-12-29: a co-simulation's last passes arrive while it waits, and the window says it is
+  waiting** (Doug: his controller had finished, the count stood at about 400 of 600, and *Stop*
+  stayed enabled). Passes were handed over only when another arrived; now a thread of their own
+  does it (`cosim::hand_over`). The run is not ended for the reader: over UDP a finished controller
+  and one paused at a breakpoint look the same.
