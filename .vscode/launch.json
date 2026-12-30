@@ -119,6 +119,29 @@
       "preLaunchTask": "build co-simulation controller (debug)"
     },
     {
+      // **A co-simulation's plant, run by Rumoca itself, without HRW** (Doug, 2026-12-29):
+      // for reading Rumoca's code during a run, with nothing drawn while it goes. Start it
+      // with a file of the co-simulation focused, as for the controller; when the terminal
+      // says Rumoca is ready, start "Debug co-simulation controller". When the controller has
+      // finished, press q in this one's terminal: Rumoca writes rumoca_trace.csv and exits.
+      // A stop for each solver step: `take_one_numerical_step`
+      // (crates/rumoca-solver/src/fmi_me/session.rs). The condition
+      // `/nat request.current.time > 5.0` on it starts the stops at 5 s of plant time.
+      // Root-only: hrw/.vscode/launch.json does not carry it. Tested on Linux only.
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug Rumoca co-simulation",
+      "program": "${workspaceFolder}/target/debug-cosim/debug/rumoca",
+      "args": ["sim", "-c", "rumoca-scenario.toml"],
+      // The co-simulation's folder, a link that the controller's build leaves.
+      "cwd": "${workspaceFolder}/hrw/.hrw-bridge/controller",
+      "sourceLanguages": ["rust"],
+      // The q key needs a real terminal.
+      "terminal": "integrated",
+      "env": { "RUST_BACKTRACE": "1" },
+      "preLaunchTask": "build rumoca (co-simulation stepping)"
+    },
+    {
       // Rumoca's own interactive rover demo (not HRW), under the debugger.
       // Open http://127.0.0.1:8080 in a VS Code tab (Simple Browser: Show)
       // once the terminal prints `rumoca-viewer-ready`, then drive with the

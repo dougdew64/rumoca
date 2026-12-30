@@ -52,6 +52,36 @@
         }
       },
       "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      // Builds the `rumoca` program for "Debug Rumoca co-simulation", after the focused
+      // file's controller (whose build also makes the message schema Rumoca reads). Its own
+      // target directory (target/debug-cosim) and settings, so your normal builds are
+      // untouched. The settings are those of "build instantiate_walk (stepping)", for the
+      // same reasons, except that only the crates that run the simulation are unoptimised:
+      // the compile before it stays as fast as in any debug build.
+      "label": "build rumoca (co-simulation stepping)",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "build", "-p", "rumoca", "--bin", "rumoca",
+        "--config", "profile.dev.debug=2",
+        "--config", "profile.dev.split-debuginfo=\"off\"",
+        "--config", "profile.dev.package.rumoca-sim.opt-level=0",
+        "--config", "profile.dev.package.rumoca-solver.opt-level=0",
+        "--config", "profile.dev.package.rumoca-solver-diffsol.opt-level=0"
+      ],
+      "options": {
+        "env": {
+          "CARGO_TARGET_DIR": "${workspaceFolder}/target/debug-cosim",
+          "RUSTFLAGS": "-C force-frame-pointers=yes"
+        }
+      },
+      "dependsOn": ["build co-simulation controller (debug)"],
+      "dependsOrder": "sequence",
+      "group": "build",
+      "problemMatcher": ["$rustc"],
+      "presentation": { "reveal": "always", "panel": "shared" }
     }
   ]
 }

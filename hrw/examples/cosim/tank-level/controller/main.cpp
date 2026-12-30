@@ -50,6 +50,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 #include "flatbuffers/flatbuffers.h"
 #include "operator_console.hpp"
@@ -206,20 +207,26 @@ int main() try {
     std::int64_t worst_late_us = 0;
 
     while (true) {
-        // Until the plant answers, wake every second to send the first command again.
+        // Until the plant answers, wait for ever: Rumoca may be compiling, or held at a
+        // breakpoint. When nothing is listening yet, receive() returns at once.
         const auto received =
-            socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(1000));
+            socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(0));
         if (!received) {
-            // Before the first Sensor, a timeout usually means Rumoca was not listening yet
-            // when the first Command went out, and UDP does not queue for a socket that does
-            // not exist. Both sides would then wait forever, so send the command again. Once
-            // the plant has answered, a resend could make it take an extra step, so a timeout
-            // then is an error.
+            // Before the first Sensor, nothing received means Rumoca was not listening when the
+            // first Command went out, and UDP does not queue for a socket that does not exist.
+            // Both sides would then wait forever, so send the command again, once a second.
+            // Only then: a command sent twice to a Rumoca that is listening makes the plant take
+            // an extra step, and the controller stays a step behind for the rest of the run.
             if (!heard_from_plant) {
                 std::cout << "Waiting for Rumoca (start it with rumoca sim -c rumoca-scenario.toml, "
                              "or Start co-simulation in HRW)...\n";
+                std::this_thread::sleep_for(std::chrono::seconds(1));
                 socket.send({command.data(), command.size()});
                 continue;
+            }
+            if (socket.refused()) {
+                std::cerr << "Rumoca stopped listening after step " << previous_step << "\n";
+                return 1;
             }
             std::cerr << "No sensor packet for " << patience.count() << " ms after step "
                       << previous_step << "; did Rumoca stop? (TANK_TIMEOUT_MS=0 waits for ever)\n";

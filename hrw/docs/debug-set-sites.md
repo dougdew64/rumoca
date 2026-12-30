@@ -245,6 +245,12 @@ stop is the first solver step that ends after the time typed in *from t =*.
 A state's curve can reach past the end of its pass and come back when the pass ends: the last
 step usually goes beyond it, and Rumoca answers the pass from inside that step.
 
+**The same run without HRW** *(2026-12-29)*: *Debug Rumoca co-simulation* runs the `rumoca` program
+itself on the co-simulation whose file is focused. Nothing is drawn, and every Rumoca crate that
+runs the simulation is unoptimised, so all variables can be read. Close HRW first (both use the
+same ports), set a breakpoint in `take_one_numerical_step`, start it, and when its terminal says
+`Ready.` start *Debug co-simulation controller*. At the end, press `q` in Rumoca's terminal.
+
 ### Thread model
 
 ```

@@ -8655,3 +8655,11 @@ increase?'"* (`ideas.md` #90.)
   stayed enabled). Passes were handed over only when another arrived; now a thread of their own
   does it (`cosim::hand_over`). The run is not ended for the reader: over UDP a finished controller
   and one paused at a breakpoint look the same.
+- **2026-12-30: Rumoca and a controller can be debugged together without HRW** (Doug, after live
+  debugging proved unstable; the cause is not known): the launch entry *Debug Rumoca co-simulation*,
+  with its own build in `target/debug-cosim`. His first run of it had no problems, which points at
+  HRW's window or live debugging rather than VS Code, and does not prove it.
+- **2026-12-30: the tank controllers send their first command again only when Rumoca was not
+  listening** (a refused datagram, seen because the socket is now connected). They used to send it
+  every second until answered; with the plant held at a breakpoint in its first pass the copies
+  queued, and the controller stayed about 21 passes behind for the whole run.

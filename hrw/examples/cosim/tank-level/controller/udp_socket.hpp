@@ -20,7 +20,10 @@
 
 class UdpSocket {
 public:
-    // Bind to listen_ip:listen_port and remember send_ip:send_port as the destination.
+    // Bind to listen_ip:listen_port, and connect to send_ip:send_port. Connecting a UDP socket
+    // sends nothing. It fixes the destination, so only that address is heard from (Rumoca
+    // answers from the socket it listens on), and it makes the kernel report a datagram that
+    // reached no socket there, which an unconnected socket is not told: see refused().
     UdpSocket(const std::string& listen_ip, std::uint16_t listen_port,
               const std::string& send_ip, std::uint16_t send_port) {
         fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
@@ -34,7 +37,13 @@ public:
             throw std::runtime_error("bind " + listen_ip + ":" + std::to_string(listen_port) +
                                      ": " + std::strerror(bind_errno));
         }
-        destination_ = address(send_ip, send_port);
+        const sockaddr_in destination = address(send_ip, send_port);
+        if (::connect(fd_, reinterpret_cast<const sockaddr*>(&destination), sizeof destination) < 0) {
+            const int connect_errno = errno;
+            ::close(fd_);
+            throw std::runtime_error("connect " + send_ip + ":" + std::to_string(send_port) +
+                                     ": " + std::strerror(connect_errno));
+        }
     }
 
     ~UdpSocket() {
@@ -47,21 +56,30 @@ public:
     UdpSocket(const UdpSocket&) = delete;
     UdpSocket& operator=(const UdpSocket&) = delete;
 
-    void send(std::span<const std::uint8_t> bytes) const {
-        const ssize_t sent = ::sendto(fd_, bytes.data(), bytes.size(), 0,
-                                      reinterpret_cast<const sockaddr*>(&destination_),
-                                      sizeof destination_);
-        if (sent < 0) {
-            fail("sendto");
+    void send(std::span<const std::uint8_t> bytes) {
+        refused_ = false;
+        if (::send(fd_, bytes.data(), bytes.size(), 0) < 0) {
+            if (errno != ECONNREFUSED) {
+                fail("send");
+            }
+            refused_ = true;
         }
     }
 
-    // Wait up to `timeout` for one datagram. Returns its size, or nothing on timeout. A
-    // timeout of 0 waits for ever (SO_RCVTIMEO's own meaning of 0).
+    // Whether the last datagram sent reached no one, because no socket was open at the
+    // destination. The kernel says so after the send, so receive() is what finds it out.
+    bool refused() const { return refused_; }
+
+    // Wait up to `timeout` for one datagram. Returns its size, or nothing: on timeout, or at
+    // once when the last datagram sent was refused(). A timeout of 0 waits for ever
+    // (SO_RCVTIMEO's own meaning of 0).
     // A datagram larger than `buffer` is truncated by the kernel; the caller's size check
     // will then reject it.
     std::optional<std::size_t> receive(std::span<std::uint8_t> buffer,
-                                       std::chrono::milliseconds timeout) const {
+                                       std::chrono::milliseconds timeout) {
+        if (refused_) {
+            return std::nullopt;
+        }
         timeval tv{};
         tv.tv_sec = static_cast<time_t>(timeout.count() / 1000);
         tv.tv_usec = static_cast<suseconds_t>((timeout.count() % 1000) * 1000);
@@ -76,6 +94,10 @@ public:
         } while (n < 0 && errno == EINTR);
         if (n < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                return std::nullopt;
+            }
+            if (errno == ECONNREFUSED) {
+                refused_ = true;
                 return std::nullopt;
             }
             fail("recv");
@@ -99,5 +121,5 @@ private:
     }
 
     int fd_ = -1;
-    sockaddr_in destination_{};
+    bool refused_ = false;
 };
