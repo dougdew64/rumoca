@@ -548,6 +548,30 @@ u = "local:command"
         assert!(seen.iter().all(|pass| pass.events.is_empty()), "no events here");
     }
 
+    /// **Only an integrator's own steps are reported**: none when there is nothing to
+    /// integrate, and none from the RK-like integrator, whose order would be taken for a
+    /// BDF order. The plant above, on BDF, reports them.
+    #[test]
+    fn a_live_session_reports_steps_only_as_a_batch_run_does() {
+        use crate::SimulationSessionApi;
+        let steps_of = |args: ScheduledSimArgs, mode: crate::SimSolverMode| {
+            let ScheduledPreparation { compiled, mut options } = prepare(&args).expect("prepares");
+            options.solver_mode = mode;
+            let mut session = SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), options)
+                .expect("a session");
+            let log = session.record_steps(None).expect("the session records steps");
+            session.advance_to(0.5).expect("advances");
+            log.take().0.len()
+        };
+        let mut stateless = args();
+        stateless.model_source =
+            "model Gain\n  input Real u;\n  Real y;\nequation\n  y = 2 * u;\nend Gain;".to_string();
+        stateless.model_name = "Gain".to_string();
+        assert!(steps_of(args(), crate::SimSolverMode::Auto) > 0);
+        assert_eq!(steps_of(args(), crate::SimSolverMode::RkLike), 0);
+        assert_eq!(steps_of(stateless, crate::SimSolverMode::Auto), 0);
+    }
+
     /// **An input write that needs an input event is reported to the step observer**,
     /// with the cause `InputEvent` and no crossings; one the session admits in
     /// Continuous-Time Mode reports nothing. Here the input drives a `when` clause, so a

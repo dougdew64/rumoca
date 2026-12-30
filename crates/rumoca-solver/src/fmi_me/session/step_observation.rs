@@ -68,7 +68,13 @@ impl MeSimulationSession<'_, '_> {
     /// session's accepted-step path has no rollback proof from `advance`
     /// onward, so this must not be able to fail — and it cannot:
     /// `MeStepObserver::observe` returns `()`.
+    ///
+    /// Nothing for a model with no continuous states: its time-only plugin moves
+    /// the time and integrates nothing, and the order it declares is vacuous.
     pub(super) fn report_accepted_step(&mut self, proposal: &MeStepProposal) {
+        if self.host.state_count == 0 {
+            return;
+        }
         let Some(observer) = self.step_observer.as_mut() else {
             return;
         };

@@ -47,7 +47,8 @@ pub enum MeStepEvent {
     /// Emitted once the step exists as a proved proposal, not when the plugin
     /// returns a candidate: a candidate that fails its obligations never
     /// happened as far as the trajectory is concerned, and reporting one would
-    /// put a step on a plot that the solver did not take.
+    /// put a step on a plot that the solver did not take. A model with no
+    /// continuous states has nothing to integrate, so none is emitted for it.
     ///
     /// Both endpoints are reported rather than a step size, because the
     /// endpoints are what the session holds. A `size` field would be a second

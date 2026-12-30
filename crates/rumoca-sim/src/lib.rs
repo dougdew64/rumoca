@@ -509,12 +509,12 @@ pub fn simulate_prepared_runtime_watched(
     ))
 }
 
-/// An observer told everything but the accepted steps: the RK-like run's are not
-/// part of what this entry reports, so its watcher is not shown them either.
-#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+/// An observer told everything but the accepted steps: an RK-like run's are not part
+/// of what a run reports, batch or live, so its watcher is not shown them either.
+#[cfg(feature = "solver-rk45")]
 struct WithoutSteps<T>(T);
 
-#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+#[cfg(feature = "solver-rk45")]
 impl<T: rumoca_solver::fmi_me::step_observation::MeStepObserver>
     rumoca_solver::fmi_me::step_observation::MeStepObserver for WithoutSteps<T>
 {

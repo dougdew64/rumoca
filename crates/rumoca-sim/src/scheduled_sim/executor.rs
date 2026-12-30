@@ -521,7 +521,8 @@ pub struct PassRecord {
     pub values: Vec<(String, f64)>,
     /// The integrator's accepted steps during the pass, in the order it took them
     /// (`rumoca_solver::fmi_me::step_observation`). Rejected attempts are not
-    /// reported; empty for a model with no continuous states.
+    /// reported; empty for a model with no continuous states, and for a run on the
+    /// RK-like integrator, whose steps a batch run does not report either.
     pub steps: Vec<MeStepRecord>,
     /// The events the session entered Event Mode for during the pass, among them
     /// an input event when setting the pass's inputs needed one (`InputEvent`).

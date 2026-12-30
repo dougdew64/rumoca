@@ -350,6 +350,24 @@ impl SimulationSession {
             SimulationSessionInner::RkLike(session) => session.observe_steps(observer),
         }
     }
+
+    /// [`Self::observe_steps`], reporting what a batch run reports: an RK-like
+    /// session's accepted steps are left out, so that a consumer never takes their
+    /// order for a BDF order.
+    #[cfg(feature = "scheduled-sim")]
+    fn observe_as_a_batch_run(
+        &mut self,
+        observer: impl rumoca_solver::fmi_me::step_observation::MeStepObserver + 'static,
+    ) -> Option<Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>> {
+        match &self.inner {
+            #[cfg(feature = "solver-diffsol")]
+            SimulationSessionInner::Diffsol(_) => self.observe_steps(Box::new(observer)),
+            #[cfg(feature = "solver-rk45")]
+            SimulationSessionInner::RkLike(_) => {
+                self.observe_steps(Box::new(crate::WithoutSteps(observer)))
+            }
+        }
+    }
 }
 
 scheduled_executor_items! {
@@ -399,9 +417,9 @@ scheduled_executor_items! {
                         watcher,
                         names: Self::state_names(self),
                     };
-                    self.observe_steps(Box::new((log.clone(), watch)))
+                    self.observe_as_a_batch_run((log.clone(), watch))
                 }
-                None => self.observe_steps(Box::new(log.clone())),
+                None => self.observe_as_a_batch_run(log.clone()),
             };
             Some(log)
         }
