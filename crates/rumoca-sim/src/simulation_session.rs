@@ -320,6 +320,17 @@ impl SimulationSession {
         }
     }
 
+    /// The name of each continuous state, in the solver's order; `None` for one
+    /// the model left private.
+    pub fn state_names(&self) -> Vec<Option<String>> {
+        match &self.inner {
+            #[cfg(feature = "solver-diffsol")]
+            SimulationSessionInner::Diffsol(session) => session.state_names(),
+            #[cfg(feature = "solver-rk45")]
+            SimulationSessionInner::RkLike(session) => session.state_names(),
+        }
+    }
+
     /// **Lend the session an observer of the integrator's accepted steps and the
     /// events it enters Event Mode for** (`rumoca_solver::fmi_me::step_observation`),
     /// returning the observer it replaces.
@@ -373,11 +384,25 @@ scheduled_executor_items! {
             Self::variable_names(self).to_vec()
         }
 
-        fn record_steps(&mut self) -> Option<crate::simulation_session_api::StepLog> {
+        fn record_steps(
+            &mut self,
+            watcher: Option<crate::simulation_session_api::StepWatcher>,
+        ) -> Option<crate::simulation_session_api::StepLog> {
             let log = crate::simulation_session_api::StepLog::default();
             // Replacing an observer would silence whoever installed it; nothing
             // installs one on a scheduled run's session before the loop does.
-            let _ = self.observe_steps(Box::new(log.clone()));
+            let _ = match watcher {
+                // The log first, so a watcher that takes its time is told of a step
+                // the pass's record already holds.
+                Some(watcher) => {
+                    let watch = crate::simulation_session_api::StepWatch {
+                        watcher,
+                        names: Self::state_names(self),
+                    };
+                    self.observe_steps(Box::new((log.clone(), watch)))
+                }
+                None => self.observe_steps(Box::new(log.clone())),
+            };
             Some(log)
         }
 

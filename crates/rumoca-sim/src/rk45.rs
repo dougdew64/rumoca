@@ -378,6 +378,12 @@ impl SimulationSession {
         self.inner.variable_names()
     }
 
+    /// The name of each continuous state, in the solver's order; `None` for one
+    /// the model left private.
+    pub fn state_names(&self) -> Vec<Option<String>> {
+        self.inner.state_names()
+    }
+
     /// Lend the session an observer of its accepted steps, returning the one it
     /// replaces.
     pub fn observe_steps(

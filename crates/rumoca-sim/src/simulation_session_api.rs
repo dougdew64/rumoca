@@ -31,8 +31,48 @@ pub(crate) trait SimulationSessionApi {
     /// Start recording the integrator's accepted steps and events into a log the
     /// loop drains once per pass, for a host observing each pass. `None` when the
     /// session cannot report them.
-    fn record_steps(&mut self) -> Option<StepLog> {
+    ///
+    /// `watcher` is also called at each accepted step, as the session takes it.
+    fn record_steps(&mut self, watcher: Option<StepWatcher>) -> Option<StepLog> {
+        let _ = watcher;
         None
+    }
+}
+
+/// **One accepted step, as a host is told of it while the solver takes it.**
+#[derive(Debug, Clone, Copy)]
+pub struct AcceptedStep<'a> {
+    /// Where the step started and ended, and its order: the record the pass will
+    /// carry.
+    pub step: MeStepRecord,
+    /// The name of each continuous state; `None` for one the model left private.
+    pub state_names: &'a [Option<String>],
+    /// The integrator's value of each state at the step's end, in the order of
+    /// `state_names`. A pass may end before that: the session then yields inside
+    /// the step, and an input that changes there truncates it.
+    pub states: &'a [f64],
+}
+
+/// A host's watcher of each accepted step (`LoopHost::step_watcher`). Owned, because
+/// the session keeps it. It cannot change the solve; it can only be slow, and the
+/// whole run waits for it, so a host may hold the run at a step.
+pub type StepWatcher = Box<dyn FnMut(&AcceptedStep<'_>)>;
+
+/// A [`StepWatcher`] as an observer of the session.
+pub(crate) struct StepWatch {
+    pub(crate) watcher: StepWatcher,
+    pub(crate) names: Vec<Option<String>>,
+}
+
+impl MeStepObserver for StepWatch {
+    fn observe(&mut self, _event: MeStepEvent) {}
+
+    fn observe_accepted_states(&mut self, step: &MeStepRecord, states: &[f64]) {
+        (self.watcher)(&AcceptedStep {
+            step: *step,
+            state_names: &self.names,
+            states,
+        });
     }
 }
 

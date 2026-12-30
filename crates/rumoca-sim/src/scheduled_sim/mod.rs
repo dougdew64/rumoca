@@ -389,6 +389,7 @@ u = "local:command"
             terminal: false,
             viewer: false,
             observer,
+            step_watcher: None,
         }
     }
 
@@ -435,6 +436,60 @@ u = "local:command"
             x < 1.0 && x > 0.25,
             "x falls from 1 toward the input 0.25: {x}"
         );
+    }
+
+    /// **A step watcher is told each step as the solver takes it, with the states it
+    /// reached**: the same steps the passes carry, in order, every one before its pass
+    /// ends, and values on the trajectory (`x` falls from 1 to the input 0.25 as
+    /// `0.25 + 0.75 exp(-t)`, which owes nothing to this code).
+    #[test]
+    fn a_step_watcher_is_told_each_step_before_its_pass_ends() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        // Each step told, with its value of `x` and how many passes had ended.
+        let told = Rc::new(RefCell::new(Vec::new()));
+        let passes = Rc::new(RefCell::new(Vec::<executor::PassRecord>::new()));
+        let (telling, ended) = (Rc::clone(&told), Rc::clone(&passes));
+        let stop_after = std::sync::Arc::clone(&stop);
+        let mut observe = |pass: &executor::PassRecord| {
+            passes.borrow_mut().push(pass.clone());
+            if passes.borrow().len() == 20 {
+                stop_after.store(true, Ordering::Relaxed);
+            }
+        };
+        let mut host = embedded(
+            &stop,
+            Some(crate::SimPacingMode::AsFastAsPossible),
+            Some(&mut observe),
+        );
+        host.step_watcher = Some(Box::new(move |step: &executor::AcceptedStep<'_>| {
+            assert_eq!(step.state_names, [Some("x".to_string())]);
+            telling
+                .borrow_mut()
+                .push((step.step, step.states[0], ended.borrow().len()));
+        }));
+        run_hosted(args(), host).expect("the run ends when stopped");
+
+        let passes = passes.borrow();
+        let carried: Vec<_> = passes
+            .iter()
+            .enumerate()
+            .flat_map(|(before, pass)| pass.steps.iter().map(move |step| (*step, before)))
+            .collect();
+        let told = told.borrow();
+        assert!(!told.is_empty(), "no step was told");
+        let told_steps: Vec<_> = told.iter().map(|(step, _, before)| (*step, *before)).collect();
+        assert_eq!(told_steps, carried, "the watcher and the passes disagree");
+        for (step, x, _) in told.iter() {
+            let exact = 0.25 + 0.75 * (-step.accepted_time).exp();
+            assert!(
+                (x - exact).abs() < 1e-3,
+                "x at t = {}: {x}, not {exact}",
+                step.accepted_time
+            );
+        }
     }
 
     /// **Each pass carries the integrator's accepted steps during it**, so a host sees
@@ -518,7 +573,7 @@ end Switched;";
             let ScheduledPreparation { compiled, options } = prepare(&args).expect("prepares");
             let mut session = SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), options)
                 .expect("a session");
-            let log = session.record_steps().expect("the session records steps");
+            let log = session.record_steps(None).expect("the session records steps");
             session.advance_to(0.1).expect("advances");
             let _ = log.take();
             session.set_inputs(&[("u", 1.0)]).expect("the input is set");

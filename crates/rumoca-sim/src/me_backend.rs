@@ -171,6 +171,12 @@ impl BackendSimulationSession {
         &self.variable_names
     }
 
+    /// The name of each continuous state, in the solver's order; `None` for one
+    /// the model left private.
+    pub(crate) fn state_names(&self) -> Vec<Option<String>> {
+        self.session.state_names()
+    }
+
     /// Lend the session an observer of its accepted steps, as the batch runs do
     /// (`simulate_artifact_step_observed`), returning the one it replaces.
     pub(crate) fn observe_steps(

@@ -1,7 +1,9 @@
 //! Report accepted steps to an optional observer without changing the solve.
 
 use super::*;
-use crate::fmi_me::step_observation::{MeEventRecord, MeStepEvent, MeStepObserver, MeTraceSoFar};
+use crate::fmi_me::step_observation::{
+    MeEventRecord, MeStepEvent, MeStepObserver, MeStepRecord, MeTraceSoFar,
+};
 use crate::runtime::timeout::host_stop_requested;
 
 impl<'plugin> MeSimulationSession<'_, 'plugin> {
@@ -70,11 +72,17 @@ impl MeSimulationSession<'_, '_> {
         let Some(observer) = self.step_observer.as_mut() else {
             return;
         };
-        observer.observe(MeStepEvent::Accepted {
+        let step = MeStepRecord {
             start_time: proposal.previous().time(),
             accepted_time: proposal.accepted().time(),
             order: proposal.order(),
+        };
+        observer.observe(MeStepEvent::Accepted {
+            start_time: step.start_time,
+            accepted_time: step.accepted_time,
+            order: step.order,
         });
+        observer.observe_accepted_states(&step, proposal.accepted().states());
     }
 
     /// Hand an installed step observer the published rows' roles (see

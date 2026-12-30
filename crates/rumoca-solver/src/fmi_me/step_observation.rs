@@ -132,6 +132,19 @@ pub trait MeStepObserver {
     /// Receive one fact. Must not panic, and cannot fail.
     fn observe(&mut self, event: MeStepEvent);
 
+    /// Receive the step just reported to [`Self::observe`] again, with the
+    /// continuous states at its accepted endpoint, in the solver's own order
+    /// ([`MeSimulationSession::state_names`](crate::fmi_me::session::MeSimulationSession::state_names)).
+    ///
+    /// These are the integrator's values, lent before the host scans the step
+    /// for events: a located event may still end the step earlier, and a live
+    /// session may yield before the endpoint and truncate the step there. The
+    /// default ignores them, so an observer written before this method existed
+    /// is unchanged.
+    fn observe_accepted_states(&mut self, step: &MeStepRecord, states: &[f64]) {
+        let _ = (step, states);
+    }
+
     /// Receive one event, as the session is about to enter Event Mode for it.
     /// The default ignores it, so an observer written before this method existed
     /// is unchanged.
@@ -185,6 +198,10 @@ impl<T: MeStepObserver + ?Sized> MeStepObserver for &mut T {
         (**self).observe(event);
     }
 
+    fn observe_accepted_states(&mut self, step: &MeStepRecord, states: &[f64]) {
+        (**self).observe_accepted_states(step, states);
+    }
+
     fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
         (**self).observe_trace_roles(roles);
     }
@@ -207,6 +224,11 @@ impl<A: MeStepObserver, B: MeStepObserver> MeStepObserver for (A, B) {
     fn observe(&mut self, event: MeStepEvent) {
         self.0.observe(event);
         self.1.observe(event);
+    }
+
+    fn observe_accepted_states(&mut self, step: &MeStepRecord, states: &[f64]) {
+        self.0.observe_accepted_states(step, states);
+        self.1.observe_accepted_states(step, states);
     }
 
     fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {

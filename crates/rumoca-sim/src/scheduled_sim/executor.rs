@@ -20,6 +20,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::simulation_session_api::StepLog;
+pub use crate::simulation_session_api::{AcceptedStep, StepWatcher};
 use crate::{SimPacingMode, SimulationSessionApi};
 use rumoca_solver::fmi_me::step_observation::{MeEventRecord, MeStepRecord};
 use anyhow::{Context, Result};
@@ -548,6 +549,10 @@ pub struct LoopHost<'a> {
     pub viewer: bool,
     /// Called after every pass.
     pub observer: Option<&'a mut PassObserver<'a>>,
+    /// Called at every accepted step of the integrator, as it takes it, during the
+    /// pass: for a host that shows or holds the run step by step. Told only when there
+    /// is an `observer`, whose passes carry the same steps.
+    pub step_watcher: Option<StepWatcher>,
 }
 
 impl LoopHost<'_> {
@@ -560,6 +565,7 @@ impl LoopHost<'_> {
             terminal: true,
             viewer: true,
             observer: None,
+            step_watcher: None,
         }
     }
 }
@@ -632,6 +638,15 @@ fn log_pacing_status(
     }
 }
 
+/// Record the steps, and tell `watcher` of each, only for a host that observes each pass.
+fn record_steps_for(
+    observed: bool,
+    session: &mut impl SimulationSessionApi,
+    watcher: Option<StepWatcher>,
+) -> Option<StepLog> {
+    observed.then(|| session.record_steps(watcher)).flatten()
+}
+
 pub(crate) fn run_sim_loop<S>(session: &mut S, args: SimLoopArgs<'_, '_>) -> Result<()>
 where
     S: SimulationSessionApi,
@@ -649,6 +664,7 @@ where
         terminal,
         viewer,
         observer,
+        step_watcher,
     } = host;
 
     // ── Signal handler FIRST, before any other thread or child spawns. ───
@@ -711,8 +727,6 @@ where
         .as_ref()
         .map(|lockstep| LockstepSchedule::from_config(lockstep, cfg.sim.dt));
     log_pacing_status(mode, lockstep_schedule, steps_per_packet, cfg.sim.dt);
-    // The steps are recorded only for a host that observes each pass.
-    let steps = observer.is_some().then(|| session.record_steps()).flatten();
     announce_ready(viewer.then_some(http_port));
 
     // ── Loop ──────────────────────────────────────────────────────────────
@@ -731,8 +745,8 @@ where
         steps_per_packet,
         lockstep_schedule,
         status: terminal,
+        steps: record_steps_for(observer.is_some(), session, step_watcher),
         observer: std::cell::RefCell::new(observer),
-        steps,
     };
     let trace = open_trace_logger(cfg)?;
     let mut state = FrameState {

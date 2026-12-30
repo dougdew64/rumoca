@@ -512,6 +512,19 @@ impl MeSimulationSession<'_, '_> {
         self.host.output_names()
     }
 
+    /// The name of each continuous state, in the solver's order; `None` for one
+    /// the model left private.
+    pub fn state_names(&self) -> Vec<Option<String>> {
+        self.host
+            .kernel
+            .with_model(|model| {
+                (0..self.host.state_count)
+                    .map(|index| model.problem.solver_name(index))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub fn input_names(&self) -> Vec<String> {
         self.host
             .kernel

@@ -418,6 +418,12 @@ impl SimulationSession {
         self.inner.variable_names()
     }
 
+    /// The name of each continuous state, in the solver's order; `None` for one
+    /// the model left private.
+    pub(crate) fn state_names(&self) -> Vec<Option<String>> {
+        self.inner.state_names()
+    }
+
     pub(crate) fn observe_steps(
         &mut self,
         observer: Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>,
