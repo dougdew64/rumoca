@@ -222,6 +222,10 @@ name = "gen_field_help"
 path = "tools/gen_field_help.rs"
 
 [[example]]
+name = "gen_stack_map"
+path = "tools/gen_stack_map.rs"
+
+[[example]]
 name = "gen_trace"
 path = "tools/gen_trace.rs"
 

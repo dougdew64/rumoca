@@ -23,9 +23,8 @@ and curves it says matter, and give a stop a **story**: what the modelled system
 from the project, beside `text`'s account of what Rumoca did. The pairing is the point: the reader
 can ask whether a feature of the run is the system's physics or the solver's doing.
 
-The reader is Doug: decades of C/C++, now learning Rust (compare with Rust, never C++), built a DAE export and a generated C solver for HIL rigs, so
-DAEs, integration and code generation are reminders; matching, BLT, tearing and index reduction
-are newer to him. Name the textbook algorithm and the Modelica Specification section where one
+The reader is Doug: decades of C/C++ (compare with Rust, never C++), built a DAE export and a generated C solver for HIL rigs, so
+DAEs, integration and code generation are reminders. Name the textbook algorithm and the Modelica Specification section where one
 applies. Plain sentences, one idea each.
 
 **Accuracy outranks everything.** A walk that says something false teaches it, and the reader
@@ -170,8 +169,8 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 ## The method
 
 0. **Decide the prerequisites first** (Doug, 2026-12-24): the concepts the walk will build on
-   and not teach, each with its reading from `src/prerequisites.json`. **Assume Doug knows
-   nothing**: *"If you add something to a walk's 'Before you start' section which I already
+   and not teach, each with its reading from `src/prerequisites.json`. **Assume no prior
+   knowledge**: *"If you add something to a walk's 'Before you start' section which I already
    know, then I will just skip that item."* So list everything the walk assumes, the
    mathematics, the compiler concepts, Modelica and Rust alike, with no guess at what he
    already knows. This fixes the walk's floor: what is below it is linked, not explained,
@@ -343,9 +342,8 @@ Rules particular to a stage walk:
 ### What the first stage walk taught
 
 Night's Parse walk (`walks/HCF/Night/Night-parse-0f00a08ac0bdd24b/`, 2026-12-24) was the first
-stage walk, and Doug's verdict on finishing it is the measure for the ones after it: *"I still
-don't know how parsing works in Rumoca, but I know more than I used to. And, I feel like I could
-begin asking you questions … The main thing is that your walk explained just enough for me to
+stage walk, and Doug's verdict on finishing it is the measure for the ones after it: *"I
+feel like I could begin asking you questions … The main thing is that your walk explained just enough for me to
 begin asking questions. You did a good job by not explaining too much."* And: *"Your walk is not
 ideal, but it's a great first attempt upon which we can build."*
 
@@ -354,7 +352,7 @@ did that, and is worth keeping:
 
 - **Restraint.** Each stop explained one thing and stopped. A walk that tried to teach parsing
   whole would have left nothing to ask.
-- **It showed Doug which fundamentals he lacks.** By naming each textbook concept once where it
+- **It named the fundamentals it rests on.** By naming each textbook concept once where it
   appeared (token, grammar, derivation, LL(k), abstract syntax tree), it told him what to go and
   read before asking about Rumoca's specifics. That is a result, not a shortfall: the reading is
   his, the questions come after.

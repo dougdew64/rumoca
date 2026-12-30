@@ -1,12 +1,11 @@
 //! **What a walk builds on, and where to read it first** (Doug, 2026-12-24).
 //!
-//! After the first stage walk Doug found he needed parsing's fundamentals before he could
-//! ask about Rumoca's, and proposed that the writer decide them first: *"It might be a
+//! After the first stage walk Doug proposed that the writer decide a walk's fundamentals first: *"It might be a
 //! useful first step during walk generation to consider the prerequisite knowledge that
 //! you want to build upon and to identify a resource for that prerequisite knowledge which
 //! you can link in the walk."* Deciding them also fixes the walk's floor: what is below it
 //! is assumed and linked, what is above it the walk explains or leaves to his questions.
-//! And: *"There is no harm in assuming that I know nothing … If you add something to a
+//! And: *"If you add something to a
 //! walk's 'Before you start' section which I already know, then I will just skip that
 //! item."*
 //!

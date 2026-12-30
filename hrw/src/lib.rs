@@ -155,6 +155,8 @@ pub mod source_summary;
 pub mod source_tokens;
 pub mod source_view;
 pub mod spyplot;
+pub mod stack_map;
+mod stack_map_grid;
 pub mod stage_hovers;
 pub mod stage_summaries;
 pub mod stage_view;

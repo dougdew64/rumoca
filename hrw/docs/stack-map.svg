@@ -1,0 +1,343 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1474 1100" font-family="sans-serif" font-size="11">
+<rect width="1474" height="1100" fill="#ffffff"/>
+<rect x="150" y="12" width="22" height="16" rx="3" fill="#b7e1c1" stroke="#1f7a3a"/><text x="178" y="24" font-size="12">HRW: shows it</text>
+<rect x="300" y="12" width="22" height="16" rx="3" fill="#fde7a9" stroke="#a87400"/><text x="328" y="24" font-size="12">HRW: points to it</text>
+<rect x="450" y="12" width="22" height="16" rx="3" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/><text x="478" y="24" font-size="12">HRW: none</text>
+<text x="600" y="24" font-size="12" fill="#3b4a9f">Lines and numbers: links (dashed when HRW does not show the link)</text>
+<path d="M686 720C686 742 326 742 326 764" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A late wake-up costs stability margin</title></path>
+<path d="M686 720C686 756 806 756 806 720" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A late wake-up costs stability margin</title></path>
+<path d="M1166 516C1166 538 806 640 806 662" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A late wake-up costs stability margin</title></path>
+<path d="M1166 210C1166 232 1166 436 1166 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A late wake-up costs stability margin</title></path>
+<path d="M1166 720C1166 742 686 742 686 764" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A page fault can make a controller late</title></path>
+<path d="M806 210C806 232 1166 640 1166 662" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A page fault can make a controller late</title></path>
+<path d="M1166 108C1166 130 1166 436 1166 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Hardware in the loop needs real time</title></path>
+<path d="M1166 516C1166 538 806 640 806 662" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Hardware in the loop needs real time</title></path>
+<path d="M806 210C806 232 1046 436 1046 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Each new command restarts the solver</title></path>
+<path d="M1046 516C1046 552 926 552 926 516" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Each new command restarts the solver</title></path>
+<path d="M1046 618C1046 640 926 742 926 764" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Unchanged means the same bits</title></path>
+<path d="M926 516C926 538 1046 538 1046 560" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Unchanged means the same bits</title></path>
+<path d="M566 210C566 232 566 334 566 356" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>The controller's integral is a sum</title></path>
+<path d="M806 210C806 232 566 334 566 356" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>The controller's integral is a sum</title></path>
+<path d="M326 312C326 334 926 334 926 356" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Gains are chosen from a linearized plant</title></path>
+<path d="M1046 210C1046 232 926 334 926 356" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Gains are chosen from a linearized plant</title></path>
+<path d="M1046 210C1046 232 1406 334 1406 356" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Eigenvalues decide stability</title></path>
+<path d="M206 312C206 334 1406 334 1406 356" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Far-apart rates make a model stiff</title></path>
+<path d="M206 312C206 334 926 436 926 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Far-apart rates make a model stiff</title></path>
+<path d="M446 312C446 348 326 348 326 312" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>A connection becomes conservation equations</title></path>
+<path d="M326 312C326 334 326 436 326 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>A connection becomes conservation equations</title></path>
+<path d="M206 312C206 334 686 334 686 356" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A rigid coupling raises the index</title></path>
+<path d="M686 414C686 436 566 436 566 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A rigid coupling raises the index</title></path>
+<path d="M806 414C806 450 1046 450 1046 414" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Each implicit step is solved by Newton's method</title></path>
+<path d="M1046 414C1046 450 1286 450 1286 414" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Each implicit step is solved by Newton's method</title></path>
+<path d="M1286 414C1286 436 926 436 926 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Each implicit step is solved by Newton's method</title></path>
+<path d="M686 414C686 450 806 450 806 414" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>The chain rule computes the Jacobian</title></path>
+<path d="M806 414C806 436 926 436 926 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>The chain rule computes the Jacobian</title></path>
+<path d="M1166 414C1166 436 926 436 926 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Dropped Taylor terms set the step size</title></path>
+<path d="M326 108C326 130 926 436 926 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Dropped Taylor terms set the step size</title></path>
+<path d="M926 312C926 334 806 436 806 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>An event ends one smooth problem and starts another</title></path>
+<path d="M326 414C326 436 806 436 806 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>An event ends one smooth problem and starts another</title></path>
+<path d="M686 210C686 232 206 232 206 254" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A limit must live somewhere</title></path>
+<path d="M686 108C686 130 686 130 686 152" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>A limit must live somewhere</title></path>
+<path d="M806 108C806 130 686 232 686 254" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Uncertain parameters test robustness</title></path>
+<path d="M806 108C806 130 1286 130 1286 152" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Uncertain parameters test robustness</title></path>
+<path d="M326 108C326 130 926 436 926 458" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Verify before validating</title></path>
+<path d="M326 108C326 144 686 144 686 108" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"><title>Verify before validating</title></path>
+<path d="M686 618C686 654 806 654 806 618" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Separate logic is testable logic</title></path>
+<path d="M326 108C326 130 806 538 806 560" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Separate logic is testable logic</title></path>
+<path d="M206 618C206 640 206 640 206 662" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>An object owns the descriptor</title></path>
+<path d="M1046 516C1046 538 326 640 326 662" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>A lost message can stop a lockstep run</title></path>
+<path d="M1046 516C1046 538 566 538 566 560" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>A lost message can stop a lockstep run</title></path>
+<path d="M926 720C926 756 446 756 446 720" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Pausing in a debugger can look like an error</title></path>
+<path d="M566 618C566 640 446 640 446 662" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Pausing in a debugger can look like an error</title></path>
+<path d="M1046 618C1046 640 1046 742 1046 764" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Types become bytes both sides must agree on</title></path>
+<path d="M1046 516C1046 538 1046 538 1046 560" fill="none" stroke="#3b4a9f" stroke-opacity="0.55" stroke-width="1.5"><title>Types become bytes both sides must agree on</title></path>
+<text x="8" y="79" font-size="13" font-weight="bold">Evidence (VVUQ)</text>
+<text x="8" y="181" font-size="13" font-weight="bold">Controls</text>
+<text x="8" y="283" font-size="13" font-weight="bold">Modeling</text>
+<text x="8" y="385" font-size="13" font-weight="bold">Mathematics</text>
+<text x="8" y="487" font-size="13" font-weight="bold">Compilation and</text>
+<text x="8" y="503" font-size="13" font-weight="bold">simulation</text>
+<text x="8" y="589" font-size="13" font-weight="bold">Controller</text>
+<text x="8" y="605" font-size="13" font-weight="bold">software</text>
+<text x="8" y="691" font-size="13" font-weight="bold">Linux</text>
+<text x="8" y="793" font-size="13" font-weight="bold">Hardware</text>
+<g><title>evidence.requirements: none</title><rect x="150" y="50" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="156" y="64">Requirements and</text>
+<text x="156" y="76">acceptance</text>
+<text x="156" y="88">criteria</text>
+<text x="257" y="103" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>evidence.verification: shows it</title><rect x="270" y="50" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="276" y="64">Verification</text>
+<text x="377" y="103" font-size="9" fill="#3b4a9f" text-anchor="end">14 18 19</text></g>
+<g><title>evidence.referent: shows it</title><rect x="390" y="50" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="396" y="64">The referent</text>
+<text x="497" y="103" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>evidence.calibration: points to it</title><rect x="510" y="50" width="112" height="58" rx="5" fill="#fde7a9" stroke="#a87400"/>
+<text x="516" y="64">Calibration</text>
+<text x="617" y="103" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>evidence.validation: points to it</title><rect x="630" y="50" width="112" height="58" rx="5" fill="#fde7a9" stroke="#a87400"/>
+<text x="636" y="64">Validation</text>
+<text x="737" y="103" font-size="9" fill="#3b4a9f" text-anchor="end">16 18</text></g>
+<g><title>evidence.uncertainty: points to it</title><rect x="750" y="50" width="112" height="58" rx="5" fill="#fde7a9" stroke="#a87400"/>
+<text x="756" y="64">Uncertainty</text>
+<text x="857" y="103" font-size="9" fill="#3b4a9f" text-anchor="end">17</text></g>
+<g><title>evidence.sensitivity: points to it</title><rect x="870" y="50" width="112" height="58" rx="5" fill="#fde7a9" stroke="#a87400"/>
+<text x="876" y="64">Sensitivity</text>
+<text x="876" y="76">analysis</text>
+<text x="977" y="103" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>evidence.domain: points to it</title><rect x="990" y="50" width="112" height="58" rx="5" fill="#fde7a9" stroke="#a87400"/>
+<text x="996" y="64">Domain of</text>
+<text x="996" y="76">validation and</text>
+<text x="996" y="88">coverage</text>
+<text x="1097" y="103" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>evidence.in-the-loop: shows it</title><rect x="1110" y="50" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="1116" y="64">Software and</text>
+<text x="1116" y="76">hardware in the</text>
+<text x="1116" y="88">loop</text>
+<text x="1217" y="103" font-size="9" fill="#3b4a9f" text-anchor="end">3</text></g>
+<g><title>evidence.safety-case: points to it</title><rect x="1230" y="50" width="112" height="58" rx="5" fill="#fde7a9" stroke="#a87400"/>
+<text x="1236" y="64">The safety case</text>
+<text x="1337" y="103" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>controls.state: shows it</title><rect x="150" y="152" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="156" y="166">Dynamics and</text>
+<text x="156" y="178">state</text>
+<text x="257" y="205" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>controls.feedback: shows it</title><rect x="270" y="152" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="276" y="166">Feedback</text>
+<text x="377" y="205" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>controls.proportional: shows it</title><rect x="390" y="152" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="396" y="166">Proportional</text>
+<text x="396" y="178">action</text>
+<text x="497" y="205" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>controls.integral: shows it</title><rect x="510" y="152" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="516" y="166">Integral action</text>
+<text x="617" y="205" font-size="9" fill="#3b4a9f" text-anchor="end">6</text></g>
+<g><title>controls.saturation: shows it</title><rect x="630" y="152" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="636" y="166">Limits and windup</text>
+<text x="737" y="205" font-size="9" fill="#3b4a9f" text-anchor="end">16</text></g>
+<g><title>controls.sampling: shows it</title><rect x="750" y="152" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="756" y="166">Sampling and</text>
+<text x="756" y="178">delay</text>
+<text x="857" y="205" font-size="9" fill="#3b4a9f" text-anchor="end">2 4 6</text></g>
+<g><title>controls.disturbances: none</title><rect x="870" y="152" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="876" y="166">Disturbances and</text>
+<text x="876" y="178">noise</text>
+<text x="977" y="205" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>controls.stability: none</title><rect x="990" y="152" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="996" y="166">Equilibrium and</text>
+<text x="996" y="178">stability</text>
+<text x="1097" y="205" font-size="9" fill="#3b4a9f" text-anchor="end">7 8</text></g>
+<g><title>controls.margins: none</title><rect x="1110" y="152" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1116" y="166">Frequency</text>
+<text x="1116" y="178">response and</text>
+<text x="1116" y="190">margins</text>
+<text x="1217" y="205" font-size="9" fill="#3b4a9f" text-anchor="end">1</text></g>
+<g><title>controls.robustness: none</title><rect x="1230" y="152" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1236" y="166">Robustness</text>
+<text x="1337" y="205" font-size="9" fill="#3b4a9f" text-anchor="end">17</text></g>
+<g><title>controls.estimation: none</title><rect x="1350" y="152" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1356" y="166">Estimation</text>
+<text x="1457" y="205" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>modeling.abstraction: shows it</title><rect x="150" y="254" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="156" y="268">Choosing what to</text>
+<text x="156" y="280">model</text>
+<text x="257" y="307" font-size="9" fill="#3b4a9f" text-anchor="end">9 11 16</text></g>
+<g><title>modeling.conservation: shows it</title><rect x="270" y="254" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="276" y="268">Conservation</text>
+<text x="377" y="307" font-size="9" fill="#3b4a9f" text-anchor="end">7 10</text></g>
+<g><title>modeling.connections: shows it</title><rect x="390" y="254" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="396" y="268">Acausal</text>
+<text x="396" y="280">connections</text>
+<text x="497" y="307" font-size="9" fill="#3b4a9f" text-anchor="end">10</text></g>
+<g><title>modeling.components: shows it</title><rect x="510" y="254" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="516" y="268">Components and</text>
+<text x="516" y="280">reuse</text>
+<text x="617" y="307" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>modeling.parameters: shows it</title><rect x="630" y="254" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="636" y="268">Variables,</text>
+<text x="636" y="280">parameters and</text>
+<text x="636" y="292">units</text>
+<text x="737" y="307" font-size="9" fill="#3b4a9f" text-anchor="end">17</text></g>
+<g><title>modeling.initial: shows it</title><rect x="750" y="254" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="756" y="268">Initial</text>
+<text x="756" y="280">conditions</text>
+<text x="857" y="307" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>modeling.events: shows it</title><rect x="870" y="254" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="876" y="268">Discrete behavior</text>
+<text x="977" y="307" font-size="9" fill="#3b4a9f" text-anchor="end">15</text></g>
+<g><title>math.derivative: shows it</title><rect x="150" y="356" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="156" y="370">The derivative</text>
+<text x="257" y="409" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>math.differential-equations: shows it</title><rect x="270" y="356" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="276" y="370">Differential</text>
+<text x="276" y="382">equations</text>
+<text x="377" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">15</text></g>
+<g><title>math.successive-approximation: shows it</title><rect x="390" y="356" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="396" y="370">Solving by small</text>
+<text x="396" y="382">steps</text>
+<text x="497" y="409" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>math.integral: shows it</title><rect x="510" y="356" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="516" y="370">The integral</text>
+<text x="617" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">6</text></g>
+<g><title>math.chain-rule: shows it</title><rect x="630" y="356" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="636" y="370">The chain rule</text>
+<text x="737" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">11 13</text></g>
+<g><title>math.partial-derivatives: none</title><rect x="750" y="356" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="756" y="370">Partial</text>
+<text x="756" y="382">derivatives and</text>
+<text x="756" y="394">the Jacobian</text>
+<text x="857" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">12 13</text></g>
+<g><title>math.linearization: none</title><rect x="870" y="356" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="876" y="370">Local linearity</text>
+<text x="977" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">7</text></g>
+<g><title>math.newton: none</title><rect x="990" y="356" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="996" y="370">Newton's method</text>
+<text x="1097" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">12</text></g>
+<g><title>math.taylor: none</title><rect x="1110" y="356" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1116" y="370">Taylor</text>
+<text x="1116" y="382">polynomials</text>
+<text x="1217" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">14</text></g>
+<g><title>math.linear-systems: none</title><rect x="1230" y="356" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1236" y="370">Systems of linear</text>
+<text x="1236" y="382">equations</text>
+<text x="1337" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">12</text></g>
+<g><title>math.eigenvalues: none</title><rect x="1350" y="356" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1356" y="370">Eigenvalues</text>
+<text x="1457" y="409" font-size="9" fill="#3b4a9f" text-anchor="end">8 9</text></g>
+<g><title>rumoca.names: shows it</title><rect x="150" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="156" y="472">Parse, resolve,</text>
+<text x="156" y="484">typecheck</text>
+<text x="257" y="511" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>rumoca.flattening: shows it</title><rect x="270" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="276" y="472">Instantiate and</text>
+<text x="276" y="484">flatten</text>
+<text x="377" y="511" font-size="9" fill="#3b4a9f" text-anchor="end">10</text></g>
+<g><title>rumoca.matching: shows it</title><rect x="390" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="396" y="472">Matching and</text>
+<text x="396" y="484">ordering</text>
+<text x="497" y="511" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>rumoca.index-reduction: shows it</title><rect x="510" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="516" y="472">Index reduction</text>
+<text x="617" y="511" font-size="9" fill="#3b4a9f" text-anchor="end">11</text></g>
+<g><title>rumoca.initialization: shows it</title><rect x="630" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="636" y="472">Initialization</text>
+<text x="737" y="511" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>rumoca.events: shows it</title><rect x="750" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="756" y="472">Events</text>
+<text x="857" y="511" font-size="9" fill="#3b4a9f" text-anchor="end">15</text></g>
+<g><title>rumoca.integration: shows it</title><rect x="870" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="876" y="472">Integration</text>
+<text x="977" y="511" font-size="9" fill="#3b4a9f" text-anchor="end">4 5 9 12 13 14 18</text></g>
+<g><title>rumoca.cosimulation: shows it</title><rect x="990" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="996" y="472">Co-simulation</text>
+<text x="1097" y="511" font-size="9" fill="#3b4a9f" text-anchor="end">4 21 23</text></g>
+<g><title>rumoca.pacing: shows it</title><rect x="1110" y="458" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="1116" y="472">Pacing</text>
+<text x="1217" y="511" font-size="9" fill="#3b4a9f" text-anchor="end">1 3</text></g>
+<g><title>software.ownership: shows it</title><rect x="150" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="156" y="574">Ownership</text>
+<text x="257" y="613" font-size="9" fill="#3b4a9f" text-anchor="end">20</text></g>
+<g><title>software.interfaces: shows it</title><rect x="270" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="276" y="574">Interfaces</text>
+<text x="377" y="613" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>software.invariants: shows it</title><rect x="390" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="396" y="574">Classes and</text>
+<text x="396" y="586">invariants</text>
+<text x="497" y="613" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>software.errors: shows it</title><rect x="510" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="516" y="574">Error handling</text>
+<text x="617" y="613" font-size="9" fill="#3b4a9f" text-anchor="end">21 22</text></g>
+<g><title>software.pure-logic: shows it</title><rect x="630" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="636" y="574">Logic apart from</text>
+<text x="636" y="586">input and output</text>
+<text x="737" y="613" font-size="9" fill="#3b4a9f" text-anchor="end">19</text></g>
+<g><title>software.testing: shows it</title><rect x="750" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="756" y="574">Testing</text>
+<text x="857" y="613" font-size="9" fill="#3b4a9f" text-anchor="end">19</text></g>
+<g><title>software.bounds: shows it</title><rect x="870" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="876" y="574">Buffers and</text>
+<text x="876" y="586">bounds</text>
+<text x="977" y="613" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>software.messages: shows it</title><rect x="990" y="560" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="996" y="574">Message formats</text>
+<text x="1097" y="613" font-size="9" fill="#3b4a9f" text-anchor="end">5 23</text></g>
+<g><title>linux.descriptors: shows it</title><rect x="150" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="156" y="676">File descriptors</text>
+<text x="257" y="715" font-size="9" fill="#3b4a9f" text-anchor="end">20</text></g>
+<g><title>linux.sockets: shows it</title><rect x="270" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="276" y="676">Sockets and UDP</text>
+<text x="377" y="715" font-size="9" fill="#3b4a9f" text-anchor="end">21</text></g>
+<g><title>linux.waiting: shows it</title><rect x="390" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="396" y="676">Waiting for input</text>
+<text x="497" y="715" font-size="9" fill="#3b4a9f" text-anchor="end">22</text></g>
+<g><title>linux.clocks: shows it</title><rect x="510" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="516" y="676">Clocks</text>
+<text x="617" y="715" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>linux.timers: shows it</title><rect x="630" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="636" y="676">Timers</text>
+<text x="737" y="715" font-size="9" fill="#3b4a9f" text-anchor="end">1</text></g>
+<g><title>linux.scheduling: shows it</title><rect x="750" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="756" y="676">Scheduling</text>
+<text x="857" y="715" font-size="9" fill="#3b4a9f" text-anchor="end">1 3</text></g>
+<g><title>linux.signals: shows it</title><rect x="870" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="876" y="676">Signals</text>
+<text x="977" y="715" font-size="9" fill="#3b4a9f" text-anchor="end">22</text></g>
+<g><title>linux.errno: shows it</title><rect x="990" y="662" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="996" y="676">System call</text>
+<text x="996" y="688">errors</text>
+<text x="1097" y="715" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>linux.memory-locking: none</title><rect x="1110" y="662" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1116" y="676">Locking memory</text>
+<text x="1217" y="715" font-size="9" fill="#3b4a9f" text-anchor="end">2</text></g>
+<g><title>hardware.clock: none</title><rect x="150" y="764" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="156" y="778">The processor's</text>
+<text x="156" y="790">clock</text>
+<text x="257" y="817" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>hardware.interrupts: none</title><rect x="270" y="764" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="276" y="778">Interrupts</text>
+<text x="377" y="817" font-size="9" fill="#3b4a9f" text-anchor="end">1</text></g>
+<g><title>hardware.context-switch: none</title><rect x="390" y="764" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="396" y="778">Context switches</text>
+<text x="497" y="817" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>hardware.caches: none</title><rect x="510" y="764" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="516" y="778">Caches</text>
+<text x="617" y="817" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>hardware.virtual-memory: none</title><rect x="630" y="764" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="636" y="778">Virtual memory</text>
+<text x="737" y="817" font-size="9" fill="#3b4a9f" text-anchor="end">2</text></g>
+<g><title>hardware.buses: none</title><rect x="750" y="764" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="756" y="778">Buses</text>
+<text x="857" y="817" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<g><title>hardware.floating-point: shows it</title><rect x="870" y="764" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="876" y="778">Floating point</text>
+<text x="977" y="817" font-size="9" fill="#3b4a9f" text-anchor="end">5</text></g>
+<g><title>hardware.byte-order: shows it</title><rect x="990" y="764" width="112" height="58" rx="5" fill="#b7e1c1" stroke="#1f7a3a"/>
+<text x="996" y="778">Byte order</text>
+<text x="1097" y="817" font-size="9" fill="#3b4a9f" text-anchor="end">23</text></g>
+<g><title>hardware.converters: none</title><rect x="1110" y="764" width="112" height="58" rx="5" fill="#ffffff" stroke="#9aa0a6" stroke-dasharray="4 3"/>
+<text x="1116" y="778">Converters</text>
+<text x="1217" y="817" font-size="9" fill="#3b4a9f" text-anchor="end"></text></g>
+<text x="8" y="884"><tspan font-weight="bold" fill="#3b4a9f">1</tspan> A late wake-up costs stability margin <tspan fill="#5f6368">(none)</tspan></text>
+<text x="8" y="902"><tspan font-weight="bold" fill="#3b4a9f">2</tspan> A page fault can make a controller late <tspan fill="#5f6368">(none)</tspan></text>
+<text x="8" y="920"><tspan font-weight="bold" fill="#3b4a9f">3</tspan> Hardware in the loop needs real time <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="8" y="938"><tspan font-weight="bold" fill="#3b4a9f">4</tspan> Each new command restarts the solver <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="8" y="956"><tspan font-weight="bold" fill="#3b4a9f">5</tspan> Unchanged means the same bits <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="8" y="974"><tspan font-weight="bold" fill="#3b4a9f">6</tspan> The controller's integral is a sum <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="8" y="992"><tspan font-weight="bold" fill="#3b4a9f">7</tspan> Gains are chosen from a linearized plant <tspan fill="#5f6368">(none)</tspan></text>
+<text x="8" y="1010"><tspan font-weight="bold" fill="#3b4a9f">8</tspan> Eigenvalues decide stability <tspan fill="#5f6368">(none)</tspan></text>
+<text x="8" y="1028"><tspan font-weight="bold" fill="#3b4a9f">9</tspan> Far-apart rates make a model stiff <tspan fill="#5f6368">(none)</tspan></text>
+<text x="8" y="1046"><tspan font-weight="bold" fill="#3b4a9f">10</tspan> A connection becomes conservation equations <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="8" y="1064"><tspan font-weight="bold" fill="#3b4a9f">11</tspan> A rigid coupling raises the index <tspan fill="#5f6368">(none)</tspan></text>
+<text x="8" y="1082"><tspan font-weight="bold" fill="#3b4a9f">12</tspan> Each implicit step is solved by Newton's method <tspan fill="#5f6368">(none)</tspan></text>
+<text x="745" y="884"><tspan font-weight="bold" fill="#3b4a9f">13</tspan> The chain rule computes the Jacobian <tspan fill="#5f6368">(none)</tspan></text>
+<text x="745" y="902"><tspan font-weight="bold" fill="#3b4a9f">14</tspan> Dropped Taylor terms set the step size <tspan fill="#5f6368">(none)</tspan></text>
+<text x="745" y="920"><tspan font-weight="bold" fill="#3b4a9f">15</tspan> An event ends one smooth problem and starts another <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="745" y="938"><tspan font-weight="bold" fill="#3b4a9f">16</tspan> A limit must live somewhere <tspan fill="#5f6368">(none)</tspan></text>
+<text x="745" y="956"><tspan font-weight="bold" fill="#3b4a9f">17</tspan> Uncertain parameters test robustness <tspan fill="#5f6368">(none)</tspan></text>
+<text x="745" y="974"><tspan font-weight="bold" fill="#3b4a9f">18</tspan> Verify before validating <tspan fill="#5f6368">(none)</tspan></text>
+<text x="745" y="992"><tspan font-weight="bold" fill="#3b4a9f">19</tspan> Separate logic is testable logic <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="745" y="1010"><tspan font-weight="bold" fill="#3b4a9f">20</tspan> An object owns the descriptor <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="745" y="1028"><tspan font-weight="bold" fill="#3b4a9f">21</tspan> A lost message can stop a lockstep run <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="745" y="1046"><tspan font-weight="bold" fill="#3b4a9f">22</tspan> Pausing in a debugger can look like an error <tspan fill="#5f6368">(shows it)</tspan></text>
+<text x="745" y="1064"><tspan font-weight="bold" fill="#3b4a9f">23</tspan> Types become bytes both sides must agree on <tspan fill="#5f6368">(shows it)</tspan></text>
+</svg>

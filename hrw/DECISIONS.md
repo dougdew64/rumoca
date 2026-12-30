@@ -7920,8 +7920,8 @@ was egui's five painter files until the egui window went on 2026-12-11). Four ru
 **AND SCENARIO 2 IS THE ONE COUNTERWEIGHT TO CHARTER DECISION 12(b), which is worth stating so a
 later session does not apply the wrong one here.** Everywhere else, code is refactored for
 **Claude's** comprehension and never for a human's. **In the window a human reader binds** —
-Doug specifically, new to Rust and GPUI. Applying 12(b) here produces terser idiomatic Rust that
-serves nobody, because the person who has to read it is the one who cannot.
+Doug specifically. Applying 12(b) here produces terser idiomatic Rust that
+serves nobody, because it is written for a different reader.
 
 **The `crates/rumoca-*` instrumentation is not covered by any of this** and stays under
 `[workspace.lints]`, complexity lints included, because it is offered to human maintainers
@@ -8247,10 +8247,9 @@ file in `.hrw-bridge/`, and the prompt hook prints it.
 
 ## 2026-12-24 — A walk opens with "Before you start"
 
-Doug, after finishing the Parse walk and finding he needed parsing's fundamentals first: decide a
-walk's prerequisites before its stops, and link a reading for each. And: *"There is no harm in
-assuming that I know nothing … If you add something to a walk's 'Before you start' section which
-I already know, then I will just skip that item."* Then: the same for model and run walks.
+Doug, after finishing the Parse walk: decide a walk's prerequisites before its stops, and link a
+reading for each. *"If you add something to a walk's 'Before you start' section which I already
+know, then I will just skip that item."* Then: the same for model and run walks.
 
 - **Every walk lists `prerequisites`**, each `{concept, why, read}`; `read` must be an id on HRW's
   list of verified readings (`src/prerequisites.json`), or absent, which draws *no reading on HRW's
@@ -8691,3 +8690,13 @@ increase?'"* (`ideas.md` #90.)
   the RK-like integrator's as a batch run does; a long co-simulation's drawings are spaced by what
   the last one cost, never dropped; edits to `hrw/tests/` and `hrw/test-models/` take the full
   gate, which alone runs them.
+- **2026-12-30: a map of the stack, and a record kept by its IDs** (Doug; charter v1.37). One data
+  file, `docs/stack-map.json`, from which `gen_stack_map` writes the document and the grid. What HRW
+  does for a cell is derived from the targets it names (`stack_map::Support`), never typed as a
+  color, and a test checks that each target exists and still says the words it was chosen for. A
+  value merely present in a stage's tree does not count as showing an idea, the map's own sources do
+  not count as pointing to one, and a link counts as shown only if every idea on it is.
+  `docs/learned.md` lists what Doug has demonstrated and starts empty. `docs/calculus-in-hrw.md` is
+  folded into the map's mathematics layer and gone.
+- **2026-12-30: this public repository records Doug's goals and what he knows, and nothing about
+  what he does not** (Doug). Documents were reworded to match; git history is left as it is.

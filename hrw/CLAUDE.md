@@ -33,6 +33,8 @@ HRW and should be ambitious. A stage view relates the stage's output to its inpu
 never forward. Read the two decisions before designing a view; they narrowed Decisions 19 and 8.
 **SINCE v1.32 (2026-12-27), DECISION 25: THE QUESTIONS COME FROM OUTSIDE HRW; HRW SHOWS WHAT RUMOCA
 DOES WITH THEM.** Judge a proposed feature by which way it moves HRW; read the decision first.
+**Since v1.37 a feature meant to teach names the idea or link it teaches**, by its ID on the map of
+the stack ([`docs/stack-map.md`](docs/stack-map.md), generated from `docs/stack-map.json`).
 
 **[`docs/working-with-doug.md`](docs/working-with-doug.md) — read it too.** Who Doug is and
 how he learns, which nothing else in this repository carries. The short form:
@@ -46,26 +48,26 @@ how he learns, which nothing else in this repository carries. The short form:
   calling it that. The roster, the four failure classes and the three axes are in
   [`docs/diagnosing-models.md`](docs/diagnosing-models.md). **Ratified into the charter as
   v1.13** (§1 destination, §2 scope, Decision 17), and **the plan that serves it is
-  [`docs/vvuq-programme.md`](docs/vvuq-programme.md)** — three gaps, five stages, the standards
+  [`docs/vvuq-programme.md`](docs/vvuq-programme.md)** — three study areas, five stages, the standards
   roster. **Read it before choosing what to work on next**, and note Decision 17 is a
   tie-breaker among options already equal on learning value, never a licence on its own.
   **Scenario validation is a chain, not run analysis** — operating domain (ISO 34503),
   scenario selection and coverage (ISO 34502), acceptance criteria, the safety case (UL 4600) —
   and the programme carries it, with the standards for **robots** (ISO 10218, ISO/TS 15066,
   ANSI/A3 R15.08) beside the automotive ones. Cite standards from that roster, not from here.
-- **Decades of C/C++/Java, new to Rust and GPUI — and COMPARE WITH RUST, NOT C++** *(Doug,
+- **Decades of C/C++/Java — and COMPARE WITH RUST, NOT C++** *(Doug,
   2026-12-24: "be forward looking and compare to Rust if possible")*. An analogy for a concept is
   a Rust one (a rule's alternatives as an `enum`, a parse that may fail as a `Result`); C++
   mappings (`rust-for-cpp-readers.md`) are a last resort, not the default. The rule and its
   history: `docs/working-with-doug.md`, *The background he brings*.
-- **BUT NOT NEW TO COMPILERS' BACK HALF — he built one** *(2026-09-19)*. At Caterpillar he
-  shipped **DAE export + a generated C solver + a Simulation S-Function for dSPACE HIL rigs**,
-  still in production after fifteen years. **So "frame compiler concepts as introductions" is
-  half wrong**: DAE, integration, codegen, real-time and co-simulation are **reminders**;
-  parse/flatten/connection semantics, matching/BLT/Tarjan are **introductions**; and index
-  reduction is **motivation familiar, mechanism new** — he consumed Pantelides output and did
-  not implement it. **He did not author plant models**, so domain physics is still a real gap.
+- **HE HAS BUILT A MODELICA COMPILER'S BACK HALF** *(2026-09-19)*. At Caterpillar he
+  shipped **DAE export + a generated C solver + a Simulink S-Function for dSPACE HIL rigs**,
+  still in production after fifteen years. So DAEs, integration, codegen, real-time and
+  co-simulation are **reminders**, and index reduction needs no motivating.
   The table is in [`docs/working-with-doug.md`](docs/working-with-doug.md).
+- **THIS REPOSITORY IS PUBLIC: record Doug's goals and what he knows, NEVER what he does not
+  know** *(Doug, 2026-12-30)*, in any document, comment, walk or commit message. How to pitch a
+  subject to him is Claude's private memory. This outranks *name where it belongs in the repo*.
 - **Top-down, and problem before solution.** State the problem a step solves before the
   mechanism; he learns by understanding *why*.
 - **The conversation is the instrument.** Sessions are teaching dialogues; **code changes are
@@ -293,7 +295,7 @@ answer.** So **the *why* must live in the repository** (a comment, `DECISIONS.md
 conversation that scrolls away.
 
 **Scenario 2 — he edits the visualizations himself: the GPUI window, `gpui/`.** Those files are
-held to **human** comprehension, Doug's specifically (decades of C/C++/Java, new to Rust and GPUI):
+held to **human** comprehension, Doug's specifically (decades of C/C++/Java):
 
 - **The barrier is idiom, not length.** A linear sequence of paint calls is easy for a C++
   programmer; closures capturing state, iterator chains, `impl Trait` and borrow-checker dances
@@ -351,9 +353,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > | 5 | learning the MicroDuck; modelling a servo in Modelica | **hardware arrives — several months out** |
 > | 6 | building the HRW comparison feature (`ideas.md` #88) | a servo model exists to compare |
 >
-> **So the standing instruction is restraint.** *"Effectively, I am by far the limiting factor"*
-> (2026-09-19). **Do not propose gated work early**, do not treat a gate as a blocker to route
-> around, and do not read a plan's existence as a schedule. The plans are written down precisely
+> **So the standing instruction is restraint** (2026-09-19). **Do not propose gated work early**, do
+> not treat a gate as a blocker to route around, and do not read a plan's existence as a schedule. The plans are written down precisely
 > so neither of us has to carry them.
 >
 > **What IS live: controller development first** *(Doug, 2026-12-30: it "will drive my highest
@@ -589,7 +590,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > - **NOTHING TRACKS OR REPORTS WHAT DOUG HAS RUN OR READ, IN A MARKER OR IN PROSE** *(Doug,
 >   2026-09-01)*: *"that discipline was turning education into a chore, including frequent
 >   pesters from you."* It held for labs and holds for walks: do not keep a backlog of what he
->   has not yet seen, and do not surface one. Judge from the conversation.
+>   has not yet seen, and do not surface one. Judge from the conversation. **One exception, his**
+>   *(2026-12-30)*: [`docs/learned.md`](docs/learned.md) lists what he has demonstrated, by the map's
+>   IDs, and only that. Add an entry only when he agrees it is earned; never list what is missing.
 > - **REFACTORING IS QUEUED, NOT IN FLIGHT: `worker.rs`, with bug discovery as the stated goal**
 >   — Doug's standing order, 2026-08-21. The seam heuristic and the column-read audit are in
 >   [`docs/tech-debt.md`](docs/tech-debt.md), *Queued: refactoring `worker.rs`*.

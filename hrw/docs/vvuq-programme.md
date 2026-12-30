@@ -1,4 +1,4 @@
-# The VVUQ programme — three gaps, five stages, and the standards they answer to
+# The VVUQ programme — three study areas, five stages, and the standards they answer to
 
 **Purpose:** the plan that takes Doug from where this project stands to competence in the
 activities a senior VVUQ role requires — what to study, what to build, and in what order.
@@ -8,13 +8,11 @@ destination.
 
 ## Why this document exists
 
-**Doug, 2026-09-19:** *"I aspire to a senior role in VVUQ and so intend to address the gaps
-which you identified."* The destination is a career in **VVUQ**, specialising in **scenario
+**Doug, 2026-09-19:** *"I aspire to a senior role in VVUQ …"* The destination is a career in **VVUQ**, specialising in **scenario
 validation**, reached through a Purdue robotics MS and likely further study in autonomy. HRW and
 the physically owned robot are **educational means to that professional end**.
 
-**The one correction that produced this document.** Doug's initial framing was that scenario
-validation is *"largely about analyzing large simulation campaigns."* That describes the
+**Analyzing large simulation campaigns is one part of scenario validation**, its
 **downstream station**. Run-analysis is one link; the links before it decide whether the campaign
 meant anything at all — operating-domain definition, scenario generation and selection,
 acceptance criteria, coverage assessment, and the safety argument. **A million valid runs of the
@@ -70,7 +68,7 @@ published survey naming them as one assurance landscape. **`ISO 34503` was unver
 checked against ISO's and ANSI's own pages that day; clause-level content was not read.
 <!-- unbuilt: doc_citations::vvuq_standards_roster_is_verified -->
 
-## Background — what Doug has already built, and why it re-ranks the gaps
+## Background — what Doug has already built, and what it changes
 
 **Learned 2026-09-19, and it corrects assessments written earlier the same day.** Claude had been
 planning for a CS graduate entering simulation work. That is wrong.
@@ -108,34 +106,12 @@ in FMI 3 co-simulation."*
   least forgiving form.
 - **Fifteen years in production is *use history***, one of NASA-STD-7009's named credibility
   factors — not a compliment but a credibility argument.
-- **The genuinely new material is the FRONT END and the structural middle**: parsing, flattening,
-  connection-set semantics, instantiation, then matching, BLT ordering, Tarjan and index
-  reduction. **Which is exactly where his own sequence starts**, and probably not a coincidence.
+- **Index reduction needs no motivating.** The MSA app performed it using Pantelides, so the DAE he
+  exported was already index-reduced, and he built on its output professionally. That gives
+  [`ideas.md`](ideas.md) **#83** *(implement general Pantelides for Rumoca)* a second
+  justification: he knows what a production implementation must produce.
 
-### What it does NOT change
-
-**He did not author or own the plant models** — product engineering teams supplied the physics.
-**So the domain-physics gap named above is real and must not be softened.** He built the
-infrastructure the physics ran on, which is a different competence from judging what physics a
-model needs.
-
-**Answered 2026-09-19: the MSA app performed index reduction using Pantelides.** So the DAE he
-exported was already index-reduced, and **Pantelides was part of the system he worked on rather
-than a concept he is meeting for the first time.**
-
-**But note precisely what that establishes and what it does not.** He built the export, the
-generated C solver and the real-time host — **downstream** of index reduction. **Confirmed
-2026-09-19: he did not implement the Pantelides algorithm.** He consumed its output
-professionally, which is a different thing, and this document should not blur them.
-
-**So the position is settled: index reduction is familiar as CONTEXT and new as MECHANISM**,
-which is an unusually good position to learn from — the motivation needs no arguing, only the
-algorithm. It also gives [`ideas.md`](ideas.md) **#83** *(implement general Pantelides for Rumoca
-— Doug writes the algorithm he is studying)* a second justification it did not have: he has
-consumed a working implementation's output professionally, so he has a reference intuition for
-what a production one must produce.
-
-**And it bore on a live finding, which v0.10.4 closed on 2026-11-04.** Rumoca did not reduce
+**It bore on a live finding, which v0.10.4 closed on 2026-11-04.** Rumoca did not reduce
 `CartesianPendulum`, the canonical index-3 DAE, where System Modeler reduced it to two states by
 dynamic state selection. It reduces it now — on the same two coordinates, `{y, der(y)}` — through
 `rumoca-phase-solve`'s state selection rather than through differentiation in place.
@@ -164,8 +140,7 @@ what is worth planning for. **Searched rather than assumed.**
 - **Where PE does matter**, and the test to apply against any future role: consulting practice,
   public-sector projects, founding an engineering firm, and in some states the right to use the
   title *engineer*.
-- **The premise may also be wrong on its own terms.** NCEES model rules and many states permit
-  licensure on a non-ABET degree with additional documented experience — harder, not impossible.
+- **Licensure has more than one educational route** under NCEES model rules and in many states.
   **Not verified for Indiana**, and not worth effort unless a target role sits in the column above.
 
 ### What the field gates on instead is functional-safety certification
@@ -183,30 +158,25 @@ and a case study and does not lead with a degree at all.
 **And where a degree is named, the Purdue robotics MS is plausibly it** — TÜV Rheinland's *"an
 engineering degree from a University"*, and a robotics MS sits in a College of Engineering.
 **This is Claude's reading, not a ruling from the certifying body**, and it is cheap to settle by
-asking them directly. Worth doing before assuming a second bachelor's is required.
+asking them directly.
 <!-- unbuilt: doc_citations::tuv_degree_eligibility_confirmed_in_writing -->
 
-### What the degree question actually turns on
+### What the field values
 
-**The credential is not the barrier; the knowledge is** — and the knowledge is acquirable, which
-is what a graduate programme is for.
+Engineering judgement about *what physics matters* comes partly from study and partly from years of
+building and breaking physical things.
 
-**But the gap is not imaginary, and this document should not pretend otherwise.** Engineering
-judgement about *what physics matters* comes partly from years of building and breaking physical
-things. A masters compresses that without replacing it, and some employers do filter on degree.
-
-**What offsets it is a combination uncommon in this niche.** Nearly everyone doing simulation V&V
+**Doug brings a combination uncommon in this niche.** Nearly everyone doing simulation V&V
 arrives from the domain side and treats the solver as an oracle. Arriving having read the code
 that lowers a derivative, found a defect in it, and adjudicated that defect against a reference
 implementation is rare — and it is exactly the competence that *verification* of simulation tools
-requires. **The physics is the half to keep deliberately building**, which is why it is named
-under the gap list above rather than omitted.
+requires. Physics is the other half of the job, and the Purdue MS and the robot serve it.
 
-**And prior work can move the experience clock, which a career-change framing tends to obscure.**
+**And prior work can move the experience clock, which is easy to overlook.**
 Building DAE export, a generated solver, and a real-time co-simulation host is substantial
 practice; **whether a certifying body accepts it as *functional-safety* experience depends on
 whether it sat inside a safety lifecycle.** That is a question for the body, not for Claude, and
-the answer decides whether the relevant clocks start at zero or well past it.
+the answer decides how much of it counts.
 
 **The time-sensitive action, and the only thing in this document that decays:** write that
 history down while it is recoverable — scope, role, standards or safety processes touched, what
@@ -248,31 +218,28 @@ role easily occupied for a decade. **Crossing over is a deliberate act** — vol
 model-adequacy questions, owning a correlation study, being the one who asks what `u_val`
 actually is. Worth knowing at the start rather than noticing the pattern at year five.
 
-## The three gaps
+## The three study areas
 
 Established 2026-09-19 by walking the full chain and asking what covers each step. **Verification
-and validation are well served by this project. These three are not served at all**, and they are
-the most senior parts of the job.
+and validation are well served by this project. The project does not yet serve these three**, and
+they are the most senior parts of the job.
 
 > **DOMAIN PHYSICS IS ABSENT FROM THIS LIST BECAUSE IT IS ALREADY PROVIDED FOR, NOT BECAUSE IT IS
-> UNIMPORTANT** *(added 2026-09-19, after Doug read the emphasis of this project's writing and
-> concluded that math and CS are more fundamental than physics or engineering)*.
->
-> **That conclusion is right about verification and wrong about validation**, and ASME's own
-> definitions are the reason: verification asks whether the equations are solved right —
-> mathematics and CS; **validation asks whether the right equations are being solved, which the
-> standard states as *"representation of the physics."*** The senior judgement this programme aims
-> at is a physics judgement: when `|E| >> u_val`, *"what physics did I leave out?"* has no
-> mathematical answer. Backlash or not; Coulomb friction or viscous; whether gearbox compliance
-> matters at this bandwidth — mechanical and electrical engineering questions, every one.
+> UNIMPORTANT.** ASME's own definitions say why it matters: verification asks whether the
+> equations are solved right, which is mathematics and CS; **validation asks whether the right
+> equations are being solved, which the standard states as *"representation of the physics."***
+> The senior judgement this programme aims at is a physics judgement: when `|E| >> u_val`, *"what
+> physics did I leave out?"* has no mathematical answer. Backlash or not; Coulomb friction or
+> viscous; whether gearbox compliance matters at this bandwidth: mechanical and electrical
+> engineering questions, every one.
 >
 > **Math and CS are fundamental as a PREREQUISITE — they gate entry. Physics and engineering are
 > fundamental to the JUDGEMENT — they gate seniority.** Both readings of *fundamental* are true
 > and they are not the same claim.
 >
-> **The gap list omits physics because Doug's Purdue robotics MS supplies it**, on its own
+> **The list omits physics because Doug's Purdue robotics MS supplies it**, on its own
 > schedule and outside this repository. That is the right reason, and it was unwritten until now —
-> **a reader of three gaps could otherwise conclude physics had been judged peripheral**, which
+> **a reader of the list could otherwise conclude physics had been judged peripheral**, which
 > would be the opposite of this programme's position.
 >
 > **The distortion had a cause worth naming**: three months of this project sat entirely on the
@@ -280,9 +247,9 @@ the most senior parts of the job.
 > nearly everything written here is about the half that is math and CS. The half that is physics
 > begins at Stage C.
 
-### Gap 1 — Uncertainty quantification
+### Area 1 — Uncertainty quantification
 
-**The only gap that is a mathematical discipline rather than a practice**, so it is the one that
+**The only one of the three that is a mathematical discipline rather than a practice**, so it is the one that
 needs deliberate study; it cannot be picked up by doing. It is also what distinguishes a VVUQ
 engineer from a test engineer.
 
@@ -303,7 +270,7 @@ by least squares.
 statistics courses typically live in ME or AAE rather than STAT. Claude has not checked Purdue's
 offerings and should not guess at them.
 
-### Gap 2 — Coverage assessment
+### Area 2 — Coverage assessment
 
 Less textbook, more standards and practice: the **functional → logical → concrete** scenario
 hierarchy; **operating-domain specification**; **combinatorial coverage** (NIST's t-way
@@ -311,11 +278,11 @@ covering-array material by Kuhn and Kacker is free and excellent); and **critica
 identification** by falsification and adaptive sampling.
 
 **The question that makes it hard — *how many runs is enough, and of what?* — is a rare-event
-estimation problem**, which loops back to Gap 1. Coverage cannot be closed before UQ is started.
+estimation problem**, which loops back to Area 1. Coverage cannot be settled before UQ is started.
 
-### Gap 3 — Safety-case argumentation
+### Area 3 — Safety-case argumentation
 
-**Cheapest to close, and therefore scheduled early**: mostly reading and writing, weeks rather
+**Quickest to learn, and therefore scheduled early**: mostly reading and writing, weeks rather
 than months. **It reframes everything else** — once you know what a safety argument must look
 like, you know what the evidence is *for*, which changes how campaigns get designed.
 
@@ -384,9 +351,9 @@ over this operating domain"*, supported by the evidence from A–D and including
 
 ## Three cases, and what each teaches
 
-**Added 2026-12-18, as Doug began fleshing out his study plan.** He remarked that he *"could
-probably focus my entire VVUQ education on Chernobyl."* That is nearly true of the concepts, and
-false of two skills the destination needs. So the plan uses three cases, each the only source for
+**Added 2026-12-18, as Doug began fleshing out his study plan.** Chernobyl could carry nearly all of
+the concepts. Two skills the destination needs require other cases. So the plan uses three, each the
+only source for
 something:
 
 | case | what it teaches | what it cannot teach |
@@ -424,7 +391,6 @@ friction, servo dynamics, timing and sensor noise simultaneously, and three refe
 separate error sources that all move together. **A complete chain at trivial scale teaches the
 thing; a fragment of a large chain does not.**
 
-**Doug is the limiting factor, and he said so** *(2026-09-19: "I have a LOT of other stuff to
-learn. Effectively, I am by far the limiting factor")*. This document exists so the plan can be
-held on paper rather than in his attention. **Do not queue work against it faster than he can
-absorb**, and do not treat a stage as blocked merely because a later one is.
+**Doug sets the pace.** This document exists so the plan can be held on paper rather than in his
+attention. **Do not queue work against it ahead of him**, and do not treat a stage as blocked merely
+because a later one is.

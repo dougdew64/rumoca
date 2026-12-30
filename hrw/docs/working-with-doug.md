@@ -50,24 +50,19 @@ makes the rest cohere, and it is not derivable from the code or the git history.
 
 ### HE HAS BUILT THE BACK HALF OF A MODELICA COMPILER — learned 2026-09-19
 
-**This corrects "frame Modelica-compiler concepts as introductions, not reminders", which is
-right for half the pipeline and wrong for the other half.** At Caterpillar, on the team that built
+At Caterpillar, on the team that built
 the internal modelling/simulation/analysis app, he created (~2011) a co-simulation system for HIL
 testing of electronic control modules: **DAE export, a generated solver/simulator in C, wrapped in
 a Simulink S-Function for dSPACE rigs.** Still in production fifteen years later. The full account
 is in [`vvuq-programme.md`](vvuq-programme.md) under *Background*.
 
-| material | how to pitch it |
+| what he knows from that work | how to use it |
 |---|---|
-| DAE representation, numerical integration, code generation, real-time constraints | **reminders** — he shipped this |
-| co-simulation coupling, FMI, FMU-for-co-simulation | **reminders with new names** — he built one before FMI existed |
-| parse, resolve, instantiate, flatten, connection-set semantics | **introductions** — genuinely new |
-| matching, BLT ordering, Tarjan | **introductions** |
-| index reduction / Pantelides | **motivation familiar, MECHANISM NEW.** The MSA app ran Pantelides and he consumed its output; **he did not implement it.** Spend the effort on how it works, none on why anyone wants it |
+| DAE representation, numerical integration, code generation, real-time constraints | **reminders**: he shipped this |
+| co-simulation coupling, FMI, FMU-for-co-simulation | **reminders with new names**: he built one before FMI existed |
+| why index reduction matters | **no motivation needed**: his system relied on Pantelides |
 
-**And he did NOT author the plant models** — product engineering supplied the physics. So the
-domain-physics gap is real, and an impressive infrastructure background must not be read as
-covering it.
+For any other subject, start from the idea and let his questions set the depth.
 
 **IT NARROWS "SIMULATION FAILURE" TO A SPECIFIC CLASS, and that is the part that changes how to
 work with him.** Robotics models fail on **constraints and stiffness** far more than on anything
@@ -142,9 +137,8 @@ modes are essential."*
 
 ### The background he brings
 
-**Decades of C, C++ and Java. New to Rust and to GPUI** (and had never written egui code, HRW's first UI). He understands
-systems programming deeply — threads, memory, build systems — so the gap is never concepts,
-it is **idiom**.
+**Decades of C, C++ and Java.** He understands systems programming deeply: threads, memory, build
+systems. So explain a Rust or GPUI idiom when it appears, never the systems concept behind it.
 
 **COMPARE WITH RUST, NOT C++** *(Doug, 2026-12-24)*: *"I get that because I am a former C++
 developer that you are attempting to help me by providing comparisons with C++. But, I would
@@ -167,16 +161,8 @@ Found by a fresh read after a model change, which is a reading no session in bet
 
 **Liberal code comments are welcome and are not noise.** They are ongoing knowledge transfer.
 
-**How to pitch Rumoca's concepts depends on WHICH HALF of the pipeline they come from** — the
-table under *"He has built the back half of a Modelica compiler"*, above, is the rule. **DAE
-representation, integration, codegen and real-time constraints are REMINDERS**: he shipped them.
-**Parse, resolve, instantiate, flatten, connection sets, matching and BLT are INTRODUCTIONS.**
-Index reduction is **motivation familiar, mechanism new**.
-
-*(This paragraph said, flatly, "Frame Rumoca concepts as introductions, not reminders — he is new
-to Modelica compilers, not to software." The section above corrected that on 2026-09-19 as "right
-for half the pipeline and wrong for the other half" — and the sentence it corrected was left
-standing below its own correction, so a reader arriving here got the wrong default unqualified.)*
+**What he has already built is the guide to pitching Rumoca's concepts**: the table under *"He has
+built the back half of a Modelica compiler"*, above.
 
 **He intends to own and maintain this code**, including for an upstream PR. Understanding
 beats speed.
@@ -190,23 +176,19 @@ high-level explanation should *reference* the deeper ones rather than duplicate 
 He learns by understanding *why*, and a mechanism explained before its motivation does not
 land.
 
-**HE IS A BEGINNER AT THIS, AND THE DEPTH ORDER IS CONCEPTS NOW, DETAILS LATER** *(Doug,
-2026-08-12, running the labs)*: *"let's agree now that I am beginner and so benefit from
-easy-to-understand conceptual explanations now. Later, I will dig deeper and benefit from
-details such as the distinction which you just shared."*
+**CONCEPTS NOW, DETAILS LATER** *(Doug, 2026-08-12)*: he wants *"easy-to-understand conceptual
+explanations now. Later, I will dig deeper and benefit from details such as the distinction which
+you just shared."*
 
-**This is a correction of Claude's default, not a restatement of the bullet above.** The
-answers that prompted it were *accurate and too deep*: one reply to "which graph?" carried a
-three-graph comparison table, two same-named `ConnectionSet` types in different crates, an
-unpopulated-IR finding, span provenance and MLS §9.4's overconstrained graph. Every item was
-true and checked. **Completeness is the wrong objective function** — the objective is that the
-idea lands, and a beginner reading six threads keeps none.
+**This corrects Claude's default.** The answers that prompted it were *accurate and too deep*: one
+reply to "which graph?" carried a three-graph comparison table, two same-named `ConnectionSet` types
+in different crates, an unpopulated-IR finding, span provenance and MLS §9.4's overconstrained
+graph. Every item was true and checked. **Completeness is the wrong objective function**: the
+objective is that the idea lands, and nobody keeps six threads at once.
 
-**Note the asymmetry that makes this cheap to get wrong:** detail costs Claude nothing to add
-and costs Doug attention to filter, so the pressure is always toward more. Being new to
-Modelica compilers is *not* the same as the Rust/GPUI gap above — there the gap is idiom and
-he can be given the terse idiomatic answer. **Here he lacks the concepts, so terseness has to
-buy simplicity rather than density.**
+**Note the asymmetry that makes this cheap to get wrong:** detail costs Claude nothing to add and
+costs Doug attention to filter, so the pressure is always toward more. **Terseness has to buy
+simplicity, not density.**
 
 The operational rule:
 
@@ -219,21 +201,13 @@ The operational rule:
   the capture removed the need for one.)*
 - **Mention the deeper thing only when it changes whether the simple answer is correct.**
   Otherwise record it silently; an offer per answer is itself noise.
-**WHAT HE CO-DEVELOPED IS A MEASUREMENT OF WHAT HE KNOWS — stop guessing at "beginner"**
-*(Doug, 2026-08-15, of a lab they finished together)*: *"you can assume that I understand the
-material of that connections lab. And you can assume that I don't know anything more about
-connections than what is in that lab."* A finished artifact can be *read*, where "beginner" is a
-guess remade every time. It binds both ways: **do not re-explain what he questioned into shape,
-and do not assume anything past it.** What he merely read or saw run is ambiguous — **silence is
-never success** — and what was written but never walked assumes nothing. Nothing records which
-is which (2026-08-31: *"that bookkeeping doesn't yield enough value"*); judge from the
-conversation, defaulting to *"ask before building on it."* *(This section was about labs until
-they were deleted on 2026-12-23; walks and the chat now carry what labs did.)*
 
-**One exception to the ceiling: what he brings from outside.** Decades of C/C++/Java, the
-robotics and VVUQ goals (charter §1), and any reading he does on his own — he mentioned
-intending to read about union-find in a textbook. The ceiling is *"nothing more from this
-project"*, and he will say when that changes.
+**WHAT HE CO-DEVELOPED SHOWS WHAT HE KNOWS** *(Doug, 2026-08-15)*. Something he questioned into
+shape can be assumed, and need not be explained again. What he merely read or saw run shows
+nothing either way. Judge from the conversation, and ask before building on an idea.
+
+**He also brings knowledge from outside this project.** Decades of C/C++/Java, the robotics and VVUQ
+goals (charter §1), and any reading he does on his own.
 
 **A TEXTBOOK FOLLOWED ALONG WITH HRW BEATS A TEXTBOOK ALONE** *(Doug, 2026-12-25)*. Much of
 HRW was motivated by his hostility to textbooks. Then a walk's *Before you start* sent him to
@@ -292,8 +266,10 @@ Doug asked for this to be recorded. Better evidence, with every reference open:
 - **So never give the result of a run he has been asked to predict** until he offers his
   prediction or asks for the result. In a walk, such a question is marked *Predict, then try it*
   ([`walk-writing.md`](walk-writing.md), *The method*).
-- **This is not a test, and nothing records it.** Offer a prediction where a run invites one; do
-  not chase one he has not made, or keep a score (`CLAUDE.md`, *The labs are retired*).
+- **This is not a test, and nobody keeps score.** What he has demonstrated is recorded in
+  [`learned.md`](learned.md), one entry per idea or link, only when he agrees it is earned. What he
+  has not is never written down in this public repository. Offer a prediction where a run invites
+  one; do not chase one he has not made.
 - **The limit:** with one user, HRW can show that he understands something. It cannot show that HRW
   taught it better than another method would, so claim no more than that, in a README or anywhere
   else.

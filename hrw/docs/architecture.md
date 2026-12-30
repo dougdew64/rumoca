@@ -238,7 +238,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**89 modules, 95,176 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**91 modules, 95,973 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -264,7 +264,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,036 |
 | `worker/preparation.rs` | 1,030 |
-| `lib.rs` | 1,024 |
+| `lib.rs` | 1,026 |
 | `cosim.rs` | 1,015 |
 | `links.rs` | 1,003 |
 | `instance_view.rs` | 998 |
@@ -286,6 +286,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `compiled.rs` | 622 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
+| `stack_map.rs` | 586 |
 | `curve_point.rs` | 580 |
 | `project.rs` | 568 |
 | `promote.rs` | 558 |
@@ -310,7 +311,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 365 |
 | `error_blocks.rs` | 343 |
-| `prerequisites.rs` | 336 |
+| `prerequisites.rs` | 335 |
 | `equation_sheet_view.rs` | 332 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 301 |
@@ -320,6 +321,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `source_summary.rs` | 259 |
 | `test_support.rs` | 233 |
 | `worker/test_msl.rs` | 221 |
+| `stack_map_grid.rs` | 210 |
 | `timing.rs` | 200 |
 | `report_source.rs` | 192 |
 | `matching_ledger.rs` | 159 |
@@ -331,5 +333,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **95,176** |
+| **total** | **95,973** |
 <!-- END GENERATED module-sizes -->

@@ -1177,7 +1177,7 @@ is how it was found.
 > not change between the tags.
 
 **Found 2026-08-31**, while auditing which claims in `connect-expansion.md` had no stop to
-test them. **Not adjudicated** — Doug: *"I don't know enough yet to make a call on that."*
+test them. **Not adjudicated.**
 Recorded now so the investigation does not have to be redone; **do not file before an
 independent implementation has ruled**, per the note at the foot of this file.
 
