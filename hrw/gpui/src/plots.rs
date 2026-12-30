@@ -129,12 +129,14 @@ struct Drawn {
     width: Pixels,
 }
 
-/// Which of the three plots. Its position here is its index in `Plots`' arrays.
+/// Which of the plots. Its position here is its index in `Plots`' arrays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Panel {
     Trajectories,
     StepSize,
     Order,
+    /// How far a realtime plant is behind the clock (`hrw::plant_clock`).
+    Clock,
 }
 
 impl Panel {
@@ -143,6 +145,7 @@ impl Panel {
             Self::Trajectories => "plot:trajectories",
             Self::StepSize => "plot:step-size",
             Self::Order => "plot:order",
+            Self::Clock => "plot:clock",
         }
     }
 }
@@ -194,7 +197,7 @@ impl EventEmitter<PointAtCurve> for Plots {}
 pub struct Plots {
     times: Arc<Vec<f64>>,
     /// The curves of each [`Panel`].
-    curves: [Vec<Curve>; 3],
+    curves: [Vec<Curve>; 4],
     shown: Vec<bool>,
     steps: Vec<SolverStep>,
     /// Whether the trajectories' axis is logarithmic. The solver plots never change.
@@ -224,7 +227,10 @@ pub struct Plots {
     /// The browser's filter field, once the plots are on screen (`attach_filter`).
     filter: Option<Entity<TextField>>,
     words: BrowserWords,
-    axis_names: [String; 3],
+    axis_names: [String; 4],
+    /// What the pointer says on the clock plot, one for each pass; empty when the run has no
+    /// clock, and then there is no such plot.
+    clock_labels: Vec<String>,
     legend: String,
     warning: Option<String>,
     /// Why the curves stop before the stop time, when the model called `terminate()`.
@@ -232,10 +238,10 @@ pub struct Plots {
     diagnostics_heading: String,
     no_diagnostics: Option<String>,
     full_x: Span,
-    /// The time span on screen, shared by all three.
+    /// The time span on screen, shared by all of them.
     x: Span,
     /// Each panel's vertical span, when the reader chose one.
-    y: [Option<Span>; 3],
+    y: [Option<Span>; 4],
     /// The time window a walk's stop set (`show_stop`): adding or hiding a curve fits the
     /// height to the curves inside it, as the page does (`fitTo`). `None`: the whole run.
     /// A double click, back to the view chosen, forgets it.
@@ -253,7 +259,7 @@ pub struct Plots {
     menu: Option<(Point<Pixels>, CurvePlace)>,
     /// A stretch being marked by a drag with Shift held.
     stretching: Option<CurvePlace>,
-    areas: [Rc<Cell<Bounds<Pixels>>>; 3],
+    areas: [Rc<Cell<Bounds<Pixels>>>; 4],
 }
 
 fn numbers(v: &Value) -> Vec<f64> {
@@ -372,6 +378,35 @@ impl Plots {
                 log_values: Vec::new(),
             }]
         };
+        let clock = &simulation["clock"];
+        // The line, and each pass without a command as a line of one point, drawn as a dot.
+        let clock_curves = if clock.is_null() {
+            Vec::new()
+        } else {
+            let curve = |name: &str, colour: &str, lines: Vec<Vec<[f64; 2]>>| Curve {
+                name: name.to_owned().into(),
+                colour: theme::from_hex(&text(&clock[colour])),
+                lines: lines
+                    .into_iter()
+                    .map(|points| Line {
+                        points,
+                        dashed: false,
+                    })
+                    .collect(),
+                values: Vec::new(),
+                log_lines: Vec::new(),
+                log_values: Vec::new(),
+            };
+            let missed = points(&clock["missed"]);
+            vec![
+                curve("behind", "color", vec![points(&clock["line"])]),
+                curve(
+                    "missed",
+                    "missed_color",
+                    missed.into_iter().map(|p| vec![p]).collect(),
+                ),
+            ]
+        };
         let full_x = match numbers(&simulation["x_span"])[..] {
             [lo, hi] => (lo, hi),
             _ => (0.0, 1.0),
@@ -423,7 +458,14 @@ impl Plots {
                 trajectories,
                 solver("step_size", "step_axis", "step_color"),
                 solver("order", "order_axis", "order_color"),
+                clock_curves,
             ],
+            clock_labels: clock["labels"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(text)
+                .collect(),
             steps: d["steps"]
                 .as_array()
                 .into_iter()
@@ -440,6 +482,7 @@ impl Plots {
                 hrw::simulation_view::trajectory_axis(false).to_owned(),
                 text(&d["step_axis"]),
                 text(&d["order_axis"]),
+                text(&clock["heading"]),
             ],
             legend,
             warning: simulation["non_finite"].as_str().map(str::to_owned),
@@ -449,7 +492,7 @@ impl Plots {
             times: Arc::new(times),
             full_x,
             x: full_x,
-            y: [None; 3],
+            y: [None; 4],
             fit_to: None,
             showing: Default::default(),
             showing_field: None,
@@ -486,6 +529,7 @@ impl Plots {
         // The solver's steps and the run's events grow with it too: the step-size and
         // order plots, their hover labels, and the note shown while there are none.
         self.steps = newer.steps;
+        self.clock_labels = newer.clock_labels;
         self.axis_names = newer.axis_names;
         self.name_trajectory_axis();
         self.no_diagnostics = newer.no_diagnostics;
@@ -537,7 +581,7 @@ impl Plots {
             .map(|curve| self.values_of(curve))
             .collect();
         let fitted = hrw::simulation_view::fitted_span(&self.times, shown, from, to);
-        self.y = [Some(fitted), None, None];
+        self.y = [Some(fitted), None, None, None];
         self.fit_to = Some((from, to));
         cx.notify();
     }
@@ -875,6 +919,12 @@ impl Plots {
         self.steps.len()
     }
 
+    /// How many passes the clock plot draws, and how many of them got no command, for tests.
+    pub fn clock_counts(&self) -> (usize, usize) {
+        let missed = self.curves[Panel::Clock as usize].get(1);
+        (self.clock_labels.len(), missed.map_or(0, |c| c.lines.len()))
+    }
+
     /// What is on screen, for tests: the shown curves' names, the time span, and the
     /// trajectories' vertical span.
     pub fn on_screen(&self) -> (Vec<String>, Span, Span) {
@@ -1046,6 +1096,19 @@ impl Plots {
                 trajectory_label(name, &self.times, nearest.map(|(_, i, _)| i), (t, value))
             }
             Panel::StepSize | Panel::Order => solver_label(&self.steps, panel, t, y),
+            // The pass whose end is nearest the pointer in time.
+            Panel::Clock => {
+                let after = self.times.partition_point(|at| *at < t);
+                let nearest = [after.saturating_sub(1), after]
+                    .into_iter()
+                    .filter(|i| *i < self.clock_labels.len())
+                    .min_by(|a, b| {
+                        (self.times[*a] - t)
+                            .abs()
+                            .total_cmp(&(self.times[*b] - t).abs())
+                    });
+                nearest.map_or_else(String::new, |i| self.clock_labels[i].clone())
+            }
         };
         // A marker under the pointer says what it is, above the usual reading.
         let label = match self.marker_near(panel, at.x) {
@@ -1728,6 +1791,14 @@ impl Render for Plots {
                             .child(self.panel(Panel::Trajectories, cx)),
                     ),
             )
+            .when(!self.clock_labels.is_empty(), |page| {
+                page.child(heading(&self.axis_names[3])).child(
+                    div()
+                        .h(theme::size(110.0))
+                        .flex_none()
+                        .child(self.panel(Panel::Clock, cx)),
+                )
+            })
             .children(self.no_diagnostics.clone().map(|note| {
                 div()
                     .flex_none()

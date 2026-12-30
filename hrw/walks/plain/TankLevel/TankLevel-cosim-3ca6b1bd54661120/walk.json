@@ -1,0 +1,98 @@
+{
+  "title": "The plant does not wait: the tank in realtime",
+  "question": "In realtime pacing the plant and the controller each keep time with a timer of their own, and the plant never waits for a command. How well does each keep time, and what does a late command cost?",
+  "prerequisites": [
+    {
+      "concept": "Relative and absolute sleeps",
+      "why": "Stops 2 and 3 compare a program that sleeps for a length of time with one that sleeps until a moment. The manual page defines both, in its description of TIMER_ABSTIME.",
+      "read": "linux-clock-nanosleep"
+    },
+    {
+      "concept": "The Linux scheduler",
+      "why": "Stop 5 overloads the machine, so that a program whose sleep has ended may have to wait for a processor.",
+      "read": "linux-sched"
+    },
+    {
+      "concept": "UDP",
+      "why": "The two programs exchange UDP messages. Stops 4 and 6 depend on when a message arrives.",
+      "read": "linux-udp"
+    }
+  ],
+  "stops": [
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "h",
+          "q_in"
+        ],
+        "from": "0",
+        "to": "end"
+      },
+      "text": "**The same tank, without the waiting.** This is the plant and the controller of the lockstep walk, with the same setpoints: 0.5 m, then 1 m from t = 5 s, then 0.7 m from t = 35 s. Two things are different:\n\n- **The pacing is `realtime`.** Rumoca aims to make one pass every 0.1 s by the clock, whether or not a command has arrived. A pass without a new command keeps the old one.\n- **The controller has a timer.** It was started with `TANK_PERIOD_MS=100`, so it aims to send one command every 100 ms.\n\nSo two programs each try to keep a period of 100 ms, and the plant never waits for a command. The controller does wait for the plant's next reading, before it waits for its own timer.\n\nUnder the curves is a plot that a lockstep run does not have: **how many milliseconds the plant is behind the clock**. HRW measures this by reading a clock as each pass ends. Rumoca neither measures lateness nor reports it.\n\n**Before the next stop:** each program sleeps between its turns, and no sleep ends at exactly the right moment. If every sleep ends a little late, what shape should the lower plot have?",
+      "why": "In lockstep, Rumoca calls [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#wait_for_command | wait_for_command]] at the start of a pass. In realtime Rumoca calls [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#drain_udp | drain_udp]] instead, which takes whatever has already arrived and does not wait. Both calls are in [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#run_one_frame | run_one_frame]].\n\nLockstep can show whether a control law works when no command is late. Realtime can also show what happens when commands do not come soon enough, which matters on real hardware."
+    },
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "h"
+        ],
+        "from": "0",
+        "to": "end"
+      },
+      "text": "**The plant's timer drifts.** In the lower plot the plant falls steadily behind the clock: {{at(clock.behind, 10.05):.0}} ms at t = 10 s, {{at(clock.behind, 30.05):.0}} ms at t = 30 s and {{at(clock.behind, 60.05):.0}} ms at t = 60 s. That is about {{at(clock.behind, 60.05) / 599:.2}} ms for each pass on average. The line dips in places, but the plant never gets back to the clock.\n\nThe reason is how Rumoca sleeps. At the end of a pass, Rumoca works out how much of the 100 ms is left, **counting from when that pass began**, and sleeps for that long. If the sleep ends late, the next pass begins late, and the next pass counts from its own late beginning. The lost time is never made up.\n\nThis is a **relative sleep**: *sleep for this long*. Its errors add up.\n\n**Before the next stop:** the controller also sleeps once per cycle, on the same machine. How could its sleep be written so that the errors do not add up?",
+      "why": "Rumoca reads the time at the start of [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#run_one_frame | run_one_frame]], and ends the pass with [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#line:thread::sleep(target-elapsed) | the sleep]]. `target` is one `dt`, and nothing in the function remembers when earlier passes should have begun.\n\nThe plot shows that the plant drifts. That the relative sleep is the cause is read from the code, and the steady slope fits it. In my judgement this is a reasonable choice for a simulation: nothing in the model's equations reads the clock, and the model's own time still advances by 0.1 s in each pass. The drift can still reach the model through its input, as stop 4 shows."
+    },
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "q_in"
+        ],
+        "from": "0",
+        "to": "end"
+      },
+      "text": "**The controller's timer does not drift.** The controller keeps a **deadline**. Each cycle it adds 100 ms to the last deadline and sleeps until that moment:\n\n- If one sleep ends late, the next deadline is still where it was going to be.\n- So the errors do not add up.\n\nThis is an **absolute sleep**: *sleep until this moment*. The code is [[hrw://src/hrw/examples/cosim/tank-level/controller/periodic_timer.hpp#wait | PeriodicTimer::wait]].\n\nThe controller also measures how late each sleep ended, and writes it to `controller.csv` as `late_us`. In this run a typical value was 81 µs, and the worst was 2,552 µs, or 2.6 ms. HRW does not plot `late_us`: these two numbers come from that file, not from the run that HRW recorded.\n\n**Before the next stop:** the controller holds its period and the plant does not. So the two slide slowly past each other. What could that change about a command?",
+      "why": "Two programs, two ways to sleep, and only one of them drifts. Sleeping until an absolute deadline is the usual way to write a periodic task on Linux.\n\nA sleep can end late but not early: the kernel promises *at least* the time asked for. That is why the errors of a relative sleep add up and do not cancel out."
+    },
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "q_in"
+        ],
+        "from": "4.8",
+        "to": "5.6"
+      },
+      "text": "**The drift decides which pass a command meets.** At t = 5 s the setpoint rises. The controller learns of t = 5 s from the reading sent at the end of the pass to t = 5 s, and answers with full inflow. The next pass, to t = 5.1 s, still has the old command, {{at(q_in, 5.15):.4}} m³/s. The command {{at(q_in, 5.25)}} is first used in the pass to t = 5.2 s.\n\n**The command was one pass late.** The controller does not send its answer when the reading arrives. It holds the answer until its next deadline. Here the next pass began before that deadline.\n\nNow move the plot to t = 35 s, where the setpoint falls. The very next pass, to t = 35.1 s, already has the new command, {{at(q_in, 35.15)}}. **This command was in time.**\n\nBetween the two moments the plant drifted from {{at(clock.behind, 5.05):.0}} ms behind to {{at(clock.behind, 35.05):.0}} ms behind. The passes began later and later against the controller's deadlines, until the commands arrived before them. The change came at about t = 24 s: 238 commands in a row were one pass late, and after that every command was in time.\n\n**Before the next stop:** the Summary says that every pass, from the first command to the last, got a command. How can that be true when 238 commands were late?",
+      "why": "Each late command was taken up by the following pass, so every pass still got at least one command. (The pass to t = 24 s got two: the last late command and the first one in time.) Each late command answered an older reading. A count of messages therefore cannot show this kind of lateness. The 238 was found by working out, from the control law and the levels in `controller.csv`, which reading each command answered.\n\nYou can check one at the start of the run. The law's first answer to a level is 2.04 × the error. The reading at t = 0.1 s gives 2.04 × (0.5 − {{at(h, 0.15):.5}}) = {{2.04 * (0.5 - at(h, 0.15)):.4}}. In lockstep the pass to t = 0.2 s would use that command. Here `q_in` in that pass is {{at(q_in, 0.25)}}, and {{at(q_in, 0.35):.4}} first appears in the pass to t = 0.3 s.\n\nThis can happen wherever two programs aim at the same period with separate timers and one timer drifts against the other. The delay from a reading to the use of its answer is then not fixed: here that delay jumped by a whole period. Two remedies are to let one side's message start the other side's cycle, as lockstep does, or to have both sides sleep until deadlines on one shared clock."
+    },
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "h",
+          "q_in"
+        ],
+        "from": "0",
+        "to": "end"
+      },
+      "text": "**Three runs, and what lateness cost.** The same tank was run in realtime three times on a machine with 8 cores. This walk keeps the run called *timed*.\n\n- **Quick:** the controller has no timer and answers each reading at once.\n- **Timed:** the controller has its 100 ms timer.\n- **Loaded:** as *timed*, on an overloaded machine.\n\n| | Quick | Timed | Loaded |\n|---|---|---|---|\n| Behind at 60 s | 51 ms | {{at(clock.behind, 60.05):.0}} ms | 1,600 ms |\n| Passes with no command | 0 | {{count(clock.missed)}} | 0 |\n| Commands a pass late | 0 | 238 | 5 |\n| Typical `late_us` | none | 0.08 ms | 469 ms |\n| Worst `late_us` | none | 2.6 ms | 1,496 ms |\n\n- **The quick controller answers at once.** Its command arrives nearly 100 ms before the next pass needs it, so the drift made no command late.\n- **The overloaded machine** ran 16 programs that did nothing but compute, on 8 cores. The plant fell about 30 times further behind.\n- **A large `late_us` can mislead.** In the overloaded run the controller seems to wake half a second late. For most of that run, `late_us` was close to the plant's drift less one period of 100 ms. So most of `late_us` was not a slow wake-up. The controller was waiting for readings from a plant that had fallen behind.\n- **The level ended in the same place.** At t = 60 s all three levels agreed to within a thousandth of a millimetre. They did not agree all the way: at t = 5.2 s, just after the setpoint rose, the timed run's level was about 34 mm below the other two.\n\n**Before the next stop:** the tank changes slowly, over seconds, and these commands were at most one pass late. Would that comfort you if you were controlling something faster?",
+      "why": "A delay matters more when the controlled thing changes faster. This tank moves over seconds, so 0.1 s of extra delay is small beside that.\n\nThe columns for the other two runs, and the rows for late commands and `late_us`, were worked out from the three runs' files on 30 December 2026. HRW does not show them for this walk's run. Your numbers will differ, because they depend on the machine and on what else it is doing.\n\nAbout `late_us`: [[hrw://src/hrw/examples/cosim/tank-level/controller/periodic_timer.hpp#wait | wait]] compares the clock with the deadline. When a reading arrives after its deadline has passed, there is no sleep at all, and the result is mostly how late the reading was, not how late Linux was. Read `late_us` beside the plant's drift before blaming the scheduler."
+    },
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "h",
+          "q_in"
+        ],
+        "from": "0",
+        "to": "end"
+      },
+      "text": "**Predict, then try it.** So far the controller has needed almost no time to compute a command. Suppose it needed **120 ms**, which is longer than a pass. Everything else stays the same: the same law, gains and setpoints, and a plant that does not wait.\n\nWrite down three answers, and the reason for each, before you run anything:\n\n1. Out of every ten passes, about how many will get no new command?\n2. What will the level do, compared with this run?\n3. The controller stops when it has read t = 60 s from the plant. What time will the plant have reached by then?\n\nThis walk does not give the answers.\n\n**To make the run:**\n\n1. On the Simulation tab, choose the `realtime` pacing and start the co-simulation.\n2. In a terminal, in `hrw/examples/cosim/tank-level`, run `TANK_SLOW_MS=120 ./build/tank_controller`. Leave `TANK_PERIOD_MS` out.\n3. Wait until the controller says that it is done, then press *Stop* in HRW.\n\nIn the lower plot, a red dot marks each pass that got no command, and the Summary counts them. The Summary also gives the time of the pass that got the last command, for question 3.\n\nThen change 120 to 80 and predict again.",
+      "why": "The setting is [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:\"TANK_SLOW_MS\" | TANK_SLOW_MS]] in the controller, and [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:std::milli>(slow_ms) | the pause]] comes after the command is worked out and before it is sent. A controller with too much to compute would behave the same way.\n\nWhen you have an explanation, look for the lines of [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:while(true) | the controller's loop]] that cause what you saw."
+    }
+  ]
+}

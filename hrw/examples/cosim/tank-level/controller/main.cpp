@@ -26,6 +26,10 @@
 //                    100: hold each cycle to a 100 ms period with a periodic timer
 //                    (periodic_timer.hpp), the way an embedded 10 Hz task runs. In lockstep
 //                    the plant then advances in real time, paced by the controller.
+//   TANK_SLOW_MS     0 (default). Otherwise take this many milliseconds to work out each
+//                    command, as a controller with too much to compute would. It is for
+//                    watching what a late command does under Rumoca's realtime pacing, where
+//                    the plant does not wait. Leave TANK_PERIOD_MS at 0 with it.
 //   TANK_DURATION    seconds of plant time to run (default 60); 0 runs until q is pressed.
 //   TANK_TIMEOUT_MS  how long to wait for a sensor packet before giving up, once the plant
 //                    has answered (default 1000); 0 waits for ever. Use 0 when the plant's
@@ -166,6 +170,7 @@ const tank::Sensor* read_sensor(std::span<const std::uint8_t> datagram) {
 
 int main() try {
     const double period_ms = setting("TANK_PERIOD_MS", 0.0);
+    const double slow_ms = std::max(0.0, setting("TANK_SLOW_MS", 0.0));
     const double duration = setting("TANK_DURATION", 60.0);
     // Never negative: the socket would refuse it.
     const std::chrono::milliseconds patience(
@@ -175,19 +180,18 @@ int main() try {
     PiController controller(kGains);
     OperatorConsole console;
     Operator op;
-    std::optional<PeriodicTimer> timer;
-    if (period_ms > 0.0) {
-        timer.emplace(std::chrono::microseconds(static_cast<long>(period_ms * 1000.0)));
-    }
-
+    std::optional<PeriodicTimer> timer;  // started by the first Sensor, below
     std::ofstream csv("controller.csv");
     csv << "time,step,setpoint,level,inflow,mode,late_us\n";
 
     if (console.active()) {
         std::cout << "Keys: + - setpoint, a schedule, m manual/auto, u d manual pump, q quit\n";
     }
-    if (timer) {
+    if (period_ms > 0.0) {
         std::cout << "Pacing each cycle to " << period_ms << " ms.\n";
+    }
+    if (slow_ms > 0.0) {
+        std::cout << "Taking " << slow_ms << " ms to work out each command.\n";
     }
 
     // Received datagrams land here. alignas(8): FlatBuffers reads fields in place, so the
@@ -203,6 +207,7 @@ int main() try {
     double previous_time = 0.0;
     long previous_step = -1;
     bool heard_from_plant = false;
+    bool said_waiting = false;
     std::int64_t late_us = 0;
     std::int64_t worst_late_us = 0;
 
@@ -214,13 +219,19 @@ int main() try {
         if (!received) {
             // Before the first Sensor, nothing received means Rumoca was not listening when the
             // first Command went out, and UDP does not queue for a socket that does not exist.
-            // Both sides would then wait forever, so send the command again, once a second.
+            // Both sides would then wait forever, so send the command again.
             // Only then: a command sent twice to a Rumoca that is listening makes the plant take
             // an extra step, and the controller stays a step behind for the rest of the run.
+            // The pause is short because in realtime pacing Rumoca does not wait, and the
+            // controller should start with the plant's newest Sensor, not an earlier one.
             if (!heard_from_plant) {
-                std::cout << "Waiting for Rumoca (start it with rumoca sim -c rumoca-scenario.toml, "
-                             "or Start co-simulation in HRW)...\n";
-                std::this_thread::sleep_for(std::chrono::seconds(1));
+                if (!said_waiting) {
+                    std::cout << "Waiting for Rumoca (start it with rumoca sim -c "
+                                 "rumoca-scenario.toml, or Start co-simulation in HRW)..."
+                              << std::endl;
+                    said_waiting = true;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
                 socket.send({command.data(), command.size()});
                 continue;
             }
@@ -231,6 +242,11 @@ int main() try {
             std::cerr << "No sensor packet for " << patience.count() << " ms after step "
                       << previous_step << "; did Rumoca stop? (TANK_TIMEOUT_MS=0 waits for ever)\n";
             return 1;
+        }
+        // The first deadline is counted from the first Sensor. Counted from when this program
+        // started, the time spent waiting for Rumoca would make every cycle late.
+        if (!heard_from_plant && period_ms > 0.0) {
+            timer.emplace(std::chrono::microseconds(static_cast<long>(period_ms * 1000.0)));
         }
         heard_from_plant = true;
 
@@ -279,6 +295,11 @@ int main() try {
             inflow = static_cast<float>(controller.update(setpoint, level, dt));
         }
         command = pack_command(inflow);
+
+        // Slow on purpose: the command is worked out, and leaves this much later.
+        if (slow_ms > 0.0) {
+            std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(slow_ms));
+        }
 
         // Paced: hold the command until this cycle's deadline, so in lockstep the plant
         // advances one step per period.

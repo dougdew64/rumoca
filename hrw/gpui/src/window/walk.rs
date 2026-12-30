@@ -209,7 +209,7 @@ impl HrwWindow {
         );
         let newest = written
             .into_iter()
-            .find(|w| w.kind == hrw::walk_writer::WalkKind::Model && w.current);
+            .find(|w| w.kind == hrw::walk_writer::WalkKind::Model && w.current && !w.draft);
         if let Some(walk) = newest {
             self.open_walk(walk.file, cx);
         }
@@ -423,6 +423,9 @@ impl HrwWindow {
                     cx.listener(move |this, _, _, cx| this.choose_listed_walk(file.clone(), cx)),
                 )
                 .child(format!("{}: {}", choice.kind.label(), choice.title))
+                .when(choice.draft, |d| {
+                    d.child(weak(" \u{2014} draft, not published".to_owned()))
+                })
                 .when(!choice.current, |d| {
                     d.child(weak(" \u{2014} written for an earlier text".to_owned()))
                 });
@@ -509,6 +512,7 @@ impl HrwWindow {
         );
         for found in &written {
             let belongs = found.current
+                && !found.draft
                 && (found.kind.about_the_compile() || this_run.as_ref() == Some(&found.file));
             if !belongs {
                 continue;

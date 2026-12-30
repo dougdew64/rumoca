@@ -8705,3 +8705,12 @@ increase?'"* (`ideas.md` #90.)
   gray, and a cell's color follows from its review (`stack_map::Review`): the three-part test, agreed with Doug
   a layer at a time and printed as a table in the document. C++ and Linux came first: none of 17 is green. The
   destinations are in the charter; the map does not yet say which ideas each one needs.
+- **2026-12-30: lateness is HRW's to measure, not Rumoca's** (Doug: *"we should not pollute Rumoca
+  with a lateness concern which it doesn't care about"*). `src/plant_clock.rs` reads HRW's clock as
+  each pass of a co-simulation is observed, and a realtime run shows how far the plant is behind it,
+  with the passes that got no command, for `linux.timers`, `linux.scheduling` and `rumoca.pacing`.
+  A count of commands does not show lateness: a command that misses its pass is taken up by the
+  next, so every pass can have one and each be old. The tank controller gained `TANK_SLOW_MS`, and
+  starts its timer at the first Sensor.
+- **2026-12-30: the walk chooser lists drafts never published**, marked as drafts (Doug), so a new
+  walk is read in HRW before it is published. An export leaves them out unless one is open.

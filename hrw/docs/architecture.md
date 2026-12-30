@@ -238,7 +238,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**91 modules, 96,120 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**92 modules, 96,475 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -250,22 +250,22 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_citations.rs` | 3,372 |
 | `figure.rs` | 2,389 |
 | `context_hook.rs` | 2,168 |
-| `walk_writer.rs` | 2,081 |
+| `walk_writer.rs` | 2,127 |
 | `equation_sheet.rs` | 1,798 |
 | `diagnostics.rs` | 1,559 |
 | `stage_summaries.rs` | 1,547 |
 | `survey.rs` | 1,336 |
 | `simulation_view.rs` | 1,318 |
-| `walk_marks.rs` | 1,191 |
+| `walk_marks.rs` | 1,249 |
 | `tree_facts.rs` | 1,162 |
 | `matching_anim.rs` | 1,126 |
 | `parse_view.rs` | 1,110 |
 | `flatten_view.rs` | 1,102 |
 | `incidence_view.rs` | 1,077 |
+| `cosim.rs` | 1,042 |
 | `reduction_view.rs` | 1,036 |
 | `worker/preparation.rs` | 1,030 |
-| `lib.rs` | 1,026 |
-| `cosim.rs` | 1,015 |
+| `lib.rs` | 1,027 |
 | `links.rs` | 1,003 |
 | `instance_view.rs` | 998 |
 | `dae_expr_format.rs` | 952 |
@@ -290,8 +290,8 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `curve_point.rs` | 580 |
 | `project.rs` | 568 |
 | `promote.rs` | 558 |
+| `report_plot.rs` | 556 |
 | `chat.rs` | 555 |
-| `report_plot.rs` | 536 |
 | `simplify_view.rs` | 536 |
 | `source_tokens.rs` | 525 |
 | `finding.rs` | 524 |
@@ -308,8 +308,8 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `report_matrix.rs` | 386 |
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 376 |
+| `colors.rs` | 371 |
 | `dae_counts.rs` | 367 |
-| `colors.rs` | 365 |
 | `error_blocks.rs` | 343 |
 | `prerequisites.rs` | 335 |
 | `equation_sheet_view.rs` | 332 |
@@ -323,6 +323,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `worker/test_msl.rs` | 221 |
 | `stack_map_grid.rs` | 211 |
 | `timing.rs` | 200 |
+| `plant_clock.rs` | 197 |
 | `report_source.rs` | 192 |
 | `matching_ledger.rs` | 159 |
 | `pointing.rs` | 140 |
@@ -333,5 +334,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **96,120** |
+| **total** | **96,475** |
 <!-- END GENERATED module-sizes -->

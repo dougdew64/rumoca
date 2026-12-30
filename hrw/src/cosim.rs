@@ -200,6 +200,10 @@ pub struct Pass {
     pub steps: Vec<StepRow>,
     /// The events the session entered Event Mode for during the pass.
     pub events: Vec<SimEvent>,
+    /// Seconds from the run's first pass to this one's end, by HRW's monotonic clock: HRW's
+    /// own measurement, which Rumoca does not make (`plant_clock`). `None` in a recording
+    /// made before 2026-12-30.
+    pub wall: Option<f64>,
 }
 
 impl From<&PassRecord> for Pass {
@@ -213,6 +217,7 @@ impl From<&PassRecord> for Pass {
             values: record.values.clone(),
             steps: crate::worker::solver_steps_from_integrator(Some(&record.steps)),
             events: record.events.iter().map(SimEvent::from).collect(),
+            wall: None,
         }
     }
 }
@@ -233,9 +238,15 @@ pub fn run(
     let args = scheduled_args(scenario)?;
     let batch = Batch::default();
     let mut passes = 0_u64;
-    let mut observe = |pass: &PassRecord| {
-        passes = pass.pass;
-        lock(&batch).push(Pass::from(pass));
+    let mut first_pass = None;
+    let mut observe = |record: &PassRecord| {
+        // Read the clock first, before the work of copying the pass.
+        let now = std::time::Instant::now();
+        let since = now.duration_since(*first_pass.get_or_insert(now));
+        passes = record.pass;
+        let mut pass = Pass::from(record);
+        pass.wall = Some(since.as_secs_f64());
+        lock(&batch).push(pass);
     };
     let host = LoopHost {
         stop,
@@ -340,6 +351,12 @@ pub fn simulation_json(
     if let Some(first) = value["summary"].get_mut(0) {
         *first = Value::String(first_summary_line(passes, reached));
     }
+    // How far a realtime plant is behind the clock, said right after the counts.
+    if let Some(summary) = value["summary"].as_array_mut() {
+        let said = crate::plant_clock::summary_lines(passes, pacing);
+        summary.splice(1..1, said.into_iter().map(Value::String));
+    }
+    value["clock"] = crate::plant_clock::to_json(passes, pacing);
     value
 }
 
@@ -475,6 +492,10 @@ struct RecordedPass {
     steps: Vec<RecordedStep>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     events: Vec<RecordedEvent>,
+    /// HRW's clock ([`Pass::wall`]), left out when the run has none: an old recording must be
+    /// written again exactly as it was ([`recording_json`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wall: Option<f64>,
 }
 
 /// One accepted step, by `MeStepRecord`'s field names.
@@ -522,6 +543,7 @@ impl From<&Pass> for RecordedPass {
                     crossed_deadlines: event.crossed_deadlines.clone(),
                 })
                 .collect(),
+            wall: pass.wall,
         }
     }
 }
@@ -565,6 +587,7 @@ impl TryFrom<RecordedPass> for Pass {
                 })
                 .collect(),
             events,
+            wall: recorded.wall,
         })
     }
 }
@@ -916,6 +939,8 @@ mode = "keyboard"
             crossed_roots: vec![0],
             crossed_deadlines: Vec::new(),
         }];
+        // One pass with HRW's clock and one without, as a recording made before it has.
+        first.wall = Some(0.25);
         let passes = vec![first, pass(2, 0.2, 0.48)];
         let recording = recording_json(
             "rumoca-scenario.toml",
@@ -927,6 +952,8 @@ mode = "keyboard"
         assert_eq!(recording["pacing"], "lockstep");
         assert_eq!(recording["passes"][0]["steps"][0]["accepted_time"], 0.125);
         assert_eq!(recording["passes"][0]["events"][0]["cause"], "StateEvent");
+        assert_eq!(recording["passes"][0]["wall"], 0.25);
+        assert!(recording["passes"][1].get("wall").is_none(), "left out");
 
         // Through text, as the walk's folder keeps it.
         let text = recording.to_string();

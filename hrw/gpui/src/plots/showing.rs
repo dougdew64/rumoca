@@ -66,7 +66,7 @@ impl Plots {
     /// Back to the view chosen, with every height fitted.
     pub(super) fn follow_the_run(&mut self) {
         self.x = self.followed_span();
-        self.y = [None; 3];
+        self.y = [None; 4];
         self.fit_to = None;
         self.grabbed = None;
     }

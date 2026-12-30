@@ -5557,6 +5557,38 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.exported_walks().0),
         ["Model: What the ball is"]
     );
+    // **A draft never published is listed too, and opens** (Doug, 2026-12-30); an export
+    // does not take it up by itself.
+    let draft = jobs.join("walks").join("written").join("BouncingBall-new");
+    std::fs::create_dir_all(&draft).unwrap();
+    std::fs::write(
+        draft.join("job.json"),
+        r#"{"model": "BouncingBall", "kind": "simulation"}"#,
+    )
+    .unwrap();
+    let text = hand.to_string().replace("The second walk", "A new walk");
+    std::fs::write(draft.join("draft.json"), text).unwrap();
+    click(cx, "walk-chooser");
+    let labels = view.read_with(cx, |w, _| w.walk_choice_labels());
+    let at = labels.iter().position(|l| l == "Run: A new walk");
+    let choice = match at.expect("the draft is listed") {
+        1 => "walk-choice:1",
+        2 => "walk-choice:2",
+        other => panic!("listed at {other}: {labels:?}"),
+    };
+    click(cx, choice);
+    until(cx, "the draft", |cx| {
+        view.read_with(cx, |w, _| {
+            w.walk_title() == Some("A new walk")
+                && matches!(w.walk_state(), Some((WalkState::Ready(_), _)))
+        })
+    });
+    view.update(cx, |w, cx| w.close_walk(cx));
+    assert_eq!(
+        view.read_with(cx, |w, _| w.exported_walks().0),
+        ["Model: What the ball is"]
+    );
+    std::fs::remove_dir_all(&draft).unwrap();
     // **Written again** (Doug, 2026-12-23), the model walk is replaced only by a walk that
     // passes: one that does not resolve leaves the old one listed, and one that does takes
     // its place.
@@ -5935,6 +5967,36 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         assert_eq!(w.session.cosim_passes(), 22, "the passes stay on screen");
     });
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}
+
+/// **A realtime co-simulation draws how far its plant is behind the clock**, with the pass that
+/// got no command marked, and says both on hover; a lockstep run has no such plot (Doug,
+/// 2026-12-30).
+#[test]
+fn a_realtime_co_simulation_shows_the_plant_behind_the_clock() {
+    use hrw::cosim::{Pass, SimPacingMode, simulation_json};
+    let passes: Vec<Pass> = (1..=10_u64)
+        .map(|n| Pass {
+            pass: n,
+            time: 0.1 * n as f64,
+            values: vec![("h".to_owned(), 0.5)],
+            received: if n == 4 {
+                Vec::new()
+            } else {
+                vec![("local:inflow".to_owned(), 0.5)]
+            },
+            wall: Some(0.102 * (n - 1) as f64),
+            ..Pass::default()
+        })
+        .collect();
+    let counts = |pacing| {
+        let data = simulation_json(&passes, Some(&Ok(10)), pacing);
+        hrw_gpui::plots::Plots::new(&data)
+            .expect("plots")
+            .clock_counts()
+    };
+    assert_eq!(counts(SimPacingMode::Realtime), (10, 1));
+    assert_eq!(counts(SimPacingMode::Lockstep), (0, 0));
 }
 
 /// **A lockstep run whose controller has finished says that it is waiting, and what to do**

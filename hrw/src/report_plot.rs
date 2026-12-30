@@ -460,6 +460,26 @@ pub const PLOT_JS: &str = r#"
     drawLegend();
     drawBrowser();
 
+    // ---- The plant behind the clock (`plant_clock`), for a realtime co-simulation ----
+    if (sim.clock) {
+      const ck = sim.clock;
+      box.append(el('p', 'sim-clock-heading', ck.heading));
+      let lo = Infinity, hi = -Infinity;
+      for (const [, y] of ck.line) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      const pad = hi > lo ? (hi - lo) * 0.05 : 1;
+      const cRange = [lo - pad, hi + pad];
+      box.append(plot(120, cRange, () => ticks(cRange[0], cRange[1], 4).map((y) => [y, fmt(y)]), 'ms behind',
+        (g, p) => {
+          svg('path', { class: 'curve', d: path(ck.line, p), stroke: ck.color, 'stroke-width': 1.5 }, g);
+          for (const [t, y] of ck.missed) svg('circle', { class: 'missed', cx: p.sx(t), cy: p.sy(y), r: 3, fill: ck.missed_color }, g);
+        },
+        (x) => {
+          let best = 0;
+          for (let i = 1; i < ck.line.length; i++) if (Math.abs(ck.line[i][0] - x) < Math.abs(ck.line[best][0] - x)) best = i;
+          return ck.labels[best];
+        }));
+    }
+
     // ---- Solver diagnostics ----
     box.append(el('p', 'sim-heading', sim.diagnostics_heading));
     const dg = sim.diagnostics;

@@ -163,6 +163,12 @@ pub const SOLVER_STEP_SIZE: Colour = Colour::from_rgb(70, 130, 230);
 /// Solver diagnostics plot — BDF order (k) line.
 pub const SOLVER_BDF_ORDER: Colour = Colour::from_rgb(230, 130, 70);
 
+/// How far a realtime plant is behind the clock (`plant_clock`).
+pub const PLANT_CLOCK: Colour = Colour::from_rgb(90, 170, 140);
+
+/// A pass that got no command, on the same plot.
+pub const MISSED_COMMAND: Colour = Colour::from_rgb(230, 80, 80);
+
 /// The plots' marker for an event Rumoca entered Event Mode for: drawn dashed, in the
 /// equation sheet's colour for an event equation, so "event" has one colour.
 pub const EVENT_MARKER: Colour = EQ_CAT_EVENT;

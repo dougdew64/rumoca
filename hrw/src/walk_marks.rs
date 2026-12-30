@@ -31,6 +31,9 @@
 //!     binding that is an expression is refused rather than evaluated.
 //!   - `+`, `-`, `*` and `/` between them, products first, and parentheses to group:
 //!     `first(low.rho_dollars >= 1) - 0.1`.
+//!   - `clock.behind` and `clock.missed`: in a realtime co-simulation, how many milliseconds
+//!     the plant was behind the clock at the end of each pass, and the same for only the
+//!     passes that got no command, so `count(clock.missed)` counts those (`plant_clock`).
 //! - `[[src: text]]` links the one line of the source holding `text`; a click lights that
 //!   line in the report's source panel. Text found on no line, or on more than one, is an
 //!   error rather than a guess.
@@ -55,6 +58,10 @@ pub struct Run {
     step_starts: Vec<f64>,
     step_sizes: Vec<Option<f64>>,
     step_orders: Vec<Option<f64>>,
+    /// How far the plant was behind the clock (`clock.line`), and the passes with no command
+    /// (`clock.missed`): times and milliseconds. `None` when the run has no clock.
+    behind: Option<Samples>,
+    missed: Option<Samples>,
     /// When Rumoca entered Event Mode, in order (`events`).
     events: Vec<f64>,
     /// Whether this is a run at all: a model walk is checked against the compile alone,
@@ -64,6 +71,13 @@ pub struct Run {
     parameters: serde_json::Map<String, Value>,
 }
 
+/// Times, and a value at each.
+type Samples = (Vec<f64>, Vec<Option<f64>>);
+
+/// How far the plant was behind the clock, in milliseconds, at the end of each pass.
+pub const CLOCK_BEHIND: &str = "clock.behind";
+/// The same, for only the passes that got no command.
+pub const CLOCK_MISSED: &str = "clock.missed";
 /// The solver's step size, read as a variable sampled at each step's start.
 pub const SOLVER_H: &str = "solver.h";
 /// The solver's BDF order, the same way.
@@ -98,7 +112,16 @@ impl Run {
             .cloned()
             .unwrap_or_default();
         let field = |key: &str| steps.iter().map(|s| s[key].as_f64()).collect::<Vec<_>>();
+        let clock = |key: &str| {
+            let points = simulation["clock"][key].as_array()?;
+            Some((
+                points.iter().filter_map(|p| p[0].as_f64()).collect(),
+                points.iter().map(|p| p[1].as_f64()).collect(),
+            ))
+        };
         Some(Self {
+            behind: clock("line"),
+            missed: clock("missed"),
             times,
             series,
             step_starts: field("start").into_iter().flatten().collect(),
@@ -124,6 +147,8 @@ impl Run {
             step_starts: Vec::new(),
             step_sizes: Vec::new(),
             step_orders: Vec::new(),
+            behind: None,
+            missed: None,
             events: Vec::new(),
             simulated: false,
             parameters: serde_json::Map::new(),
@@ -189,6 +214,19 @@ impl Run {
     fn samples(&self, name: &str) -> Result<(&[f64], &[Option<f64>]), String> {
         if !self.simulated {
             return Err(format!("`{name}`: the report has no successful run"));
+        }
+        if name == CLOCK_BEHIND || name == CLOCK_MISSED {
+            let clock = if name == CLOCK_BEHIND {
+                &self.behind
+            } else {
+                &self.missed
+            };
+            return clock
+                .as_ref()
+                .map(|(times, values)| (times.as_slice(), values.as_slice()))
+                .ok_or_else(|| {
+                    format!("`{name}`: only a realtime co-simulation that kept the clock has one")
+                });
         }
         if name == SOLVER_H || name == SOLVER_ORDER {
             if self.step_starts.is_empty() {
@@ -1064,6 +1102,26 @@ mod tests {
         assert!(decimals.join("\n").contains("whole number"), "{decimals:?}");
         let none = render("{{end}}", None, None, None).unwrap_err();
         assert!(none[0].contains("no run"), "{none:?}");
+    }
+
+    /// How far a realtime plant was behind the clock is read by name, and so is the count of
+    /// passes that got no command; a run without a clock says so rather than reading zero.
+    #[test]
+    fn the_plants_clock_is_read_by_name() {
+        let mut data = json!({
+            "simulated": true,
+            "times": [0.1, 0.2, 0.3],
+            "series": [ { "name": "x", "values": [0.0, 1.0, 2.0] } ],
+            "clock": { "line": [[0.1, 0.0], [0.2, 1.5], [0.3, 4.0]], "missed": [[0.2, 1.5]] },
+        });
+        let timed = Run::from_report(&data).expect("a run");
+        assert_eq!(evaluate("max(clock.behind)", &timed), Ok(4.0));
+        assert_eq!(evaluate("at(clock.behind, 0.2)", &timed), Ok(1.5));
+        assert_eq!(evaluate("count(clock.missed)", &timed), Ok(1.0));
+        data["clock"] = serde_json::Value::Null;
+        let untimed = Run::from_report(&data).expect("a run");
+        let error = evaluate("count(clock.missed)", &untimed).unwrap_err();
+        assert!(error.contains("only a realtime"), "{error}");
     }
 
     /// A run with solver steps and events, as the page carries them: steps start at 0,

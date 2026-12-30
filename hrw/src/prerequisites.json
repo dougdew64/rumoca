@@ -174,5 +174,29 @@
     "part": "Chapter 7, The Time Dependent Reactor: section 7.2, Reactor Kinetics (a print book; its sections checked against Doug's copy)",
     "url": "https://openlibrary.org/books/OL3940419M/Introduction_to_nuclear_engineering",
     "verified": "2026-12-24"
+  },
+  {
+    "id": "linux-clock-nanosleep",
+    "title": "Linux manual pages",
+    "author": "the Linux man-pages project",
+    "part": "clock_nanosleep(2): relative and absolute sleeps, and timer drift",
+    "url": "https://man7.org/linux/man-pages/man2/clock_nanosleep.2.html",
+    "verified": "2026-12-30"
+  },
+  {
+    "id": "linux-sched",
+    "title": "Linux manual pages",
+    "author": "the Linux man-pages project",
+    "part": "sched(7): how the kernel chooses which thread runs",
+    "url": "https://man7.org/linux/man-pages/man7/sched.7.html",
+    "verified": "2026-12-30"
+  },
+  {
+    "id": "linux-udp",
+    "title": "Linux manual pages",
+    "author": "the Linux man-pages project",
+    "part": "udp(7): messages that are sent without a promise of arrival",
+    "url": "https://man7.org/linux/man-pages/man7/udp.7.html",
+    "verified": "2026-12-30"
   }
 ]

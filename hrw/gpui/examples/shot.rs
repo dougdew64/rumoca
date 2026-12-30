@@ -3,6 +3,9 @@
 //!
 //! `cargo run --example shot -- <Model.mo> <folder> <width>x<height> <Tab[/View]>…`
 //!
+//! A scenario (`rumoca-scenario.toml`) in place of the model draws a co-simulation's walk,
+//! whose run it kept.
+//!
 //! One compile, then one picture per tab named: `Log`, a stage's name (`Structural`,
 //! `"Index reduction"`), or `Simulation`, which runs the model first. `/View` picks a
 //! sub-tab by its slug, as in `DAE/Tree`. An `hrw://` link is followed, as a click on it
@@ -53,14 +56,24 @@ fn pictures() {
         })
         .expect("a headless window");
 
-    let compiled = hrw::worker::compile_file(&file, hrw::msl_roots()).expect("the libraries");
+    let scenario = file.extension().is_some_and(|e| e == "toml");
+    let compiled = if scenario {
+        hrw::worker::compile_scenario(&file, hrw::msl_roots())
+    } else {
+        hrw::worker::compile_file(&file, hrw::msl_roots())
+    }
+    .expect("the libraries");
     let name = match &compiled {
         FromWorker::Compiled { model, .. } => model.clone(),
         _ => None,
     };
     window
         .update(&mut cx, |w, _, cx| {
-            w.open(Asked::File(file.clone()), cx);
+            if scenario {
+                w.open_scenario(file.clone(), cx);
+            } else {
+                w.open(Asked::File(file.clone()), cx);
+            }
             w.hear_last(compiled, cx);
         })
         .expect("the window is open");

@@ -134,6 +134,7 @@ pub mod models;
 /// but a normal module so the compiler keeps it building against today's API.
 pub mod pantelides_ladder;
 pub mod parse_view;
+pub mod plant_clock;
 pub mod playback;
 pub mod plot_labels;
 pub mod pointing;

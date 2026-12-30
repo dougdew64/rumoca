@@ -448,6 +448,14 @@ What the job folder adds:
   controller is not Rumoca, so what it does belongs in `story`-like sentences with the file
   named, and what Rumoca did in `text`.
 
+- **A realtime run also has HRW's clock** (2026-12-30, `src/plant_clock.rs`): `.simulation.clock`,
+  how many milliseconds the plant was behind the clock at the end of each pass, and which passes
+  got no command. In a mark: `clock.behind`, `clock.missed`. **Say that HRW measured it**: Rumoca
+  has no notion of lateness, and is not to be given one. A lockstep run has none, by design.
+- **"Every pass got a command" does not mean every command was in time.** A command that misses
+  its pass is taken up by the next one, so each pass still gets one, answering an older reading.
+  Work out which reading a command answers from the control law before saying what lateness cost.
+
 What to look for, beyond a run's walk:
 
 - **The order of a pass**, as Rumoca's loop runs it in lockstep: wait for the controller's

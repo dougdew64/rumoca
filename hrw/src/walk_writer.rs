@@ -665,6 +665,8 @@ pub struct WrittenWalk {
     /// The run's stop time, for a simulation walk.
     pub t_end: Option<f64>,
     pub current: bool,
+    /// Only a draft: it has never been published.
+    pub draft: bool,
 }
 
 /// **The finished walks written for `model`**, from the committed walks of the bridge folder
@@ -672,6 +674,10 @@ pub struct WrittenWalk {
 /// and which is done (`done.json`), model walks first, then the newest. `source_text` is the
 /// model's text now and `unit_key` its compile unit's other files', to tell a current walk
 /// from one written before an edit ([`fit`]).
+///
+/// **A [`DRAFT`] with no published walk behind it is listed too** (Doug, 2026-12-30), from its
+/// job folder, so a new walk can be read before it is published. A draft that revises a
+/// published walk is not listed apart: opening that walk shows it.
 pub fn written_walks(
     bridge: &Path,
     model: &str,
@@ -688,19 +694,39 @@ pub fn written_walks(
         .filter_map(|dir| std::fs::read_dir(dir).ok())
         .flat_map(|entries| entries.flatten().map(|e| e.path()))
         .collect();
-    let mut found: Vec<(std::time::SystemTime, WrittenWalk)> = folders
+    let published: Vec<_> = folders
+        .iter()
+        .filter(|dir| dir.join("done.json").is_file())
+        .filter_map(|dir| dir.file_name().map(ToOwned::to_owned))
+        .collect();
+    let drafts = std::fs::read_dir(bridge.join("walks").join(WRITTEN))
         .into_iter()
-        .filter_map(|dir| {
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|dir| dir.join(DRAFT).is_file())
+        .filter(|dir| !published.iter().any(|name| dir.file_name() == Some(name)));
+    let mut found: Vec<(std::time::SystemTime, WrittenWalk)> = folders
+        .iter()
+        .cloned()
+        .map(|dir| (dir, false))
+        .chain(drafts.map(|dir| (dir, true)))
+        .filter_map(|(dir, draft)| {
             let job: serde_json::Value =
                 serde_json::from_str(&std::fs::read_to_string(dir.join("job.json")).ok()?).ok()?;
-            if job["model"].as_str() != Some(model) || !dir.join("done.json").is_file() {
+            // What says the walk is there: `done.json` when published, or else the draft.
+            let sign = dir.join(if draft { DRAFT } else { "done.json" });
+            if job["model"].as_str() != Some(model) || !sign.is_file() {
                 return None;
             }
             let file = dir.join("walk.json");
-            let walk = read_walk(&file).ok()?;
-            let when = std::fs::metadata(dir.join("done.json"))
-                .and_then(|m| m.modified())
-                .ok()?;
+            let file = if draft && !file.is_file() {
+                sign.clone()
+            } else {
+                file
+            };
+            let walk = read_walk(if draft { &sign } else { &file }).ok()?;
+            let when = std::fs::metadata(&sign).and_then(|m| m.modified()).ok()?;
             let kind = WalkKind::from_word(job["kind"].as_str().unwrap_or_default());
             let current = fit(&file, model, source_text, unit_key) == Fit::Fits;
             let walk = WrittenWalk {
@@ -711,6 +737,7 @@ pub fn written_walks(
                     .then(|| job["t_end"].as_f64())
                     .flatten(),
                 current,
+                draft,
             };
             Some((when, walk))
         })
@@ -1514,6 +1541,25 @@ mod tests {
             edited.iter().all(|w| !w.current),
             "written for the old text"
         );
+
+        // A draft of a published walk is that walk's; one never published is listed as a
+        // draft, until it is published.
+        std::fs::write(run.dir.join(DRAFT), walk("Revised")).unwrap();
+        std::fs::write(unfinished.dir.join(DRAFT), walk("Two seconds")).unwrap();
+        let drafts = || -> Vec<(String, bool)> {
+            written_walks(&bridge, "Night", Some(text), None)
+                .into_iter()
+                .map(|w| (w.title, w.draft))
+                .collect()
+        };
+        let listed = drafts();
+        assert_eq!(listed.len(), 3, "{listed:?}");
+        assert!(listed.contains(&("Two seconds".to_owned(), true)));
+        assert!(!listed.iter().any(|(title, _)| title == "Revised"));
+        std::fs::write(unfinished.work_walk(), walk("Two seconds")).unwrap();
+        std::fs::write(unfinished.dir.join("done.json"), "{}").unwrap();
+        unfinished.publish().unwrap();
+        assert!(drafts().contains(&("Two seconds".to_owned(), false)));
         let _ = std::fs::remove_dir_all(&bridge);
     }
 
