@@ -34,8 +34,8 @@ pub struct Settings {
     pub layout: Layout,
 }
 
-/// **The window's three columns** (Doug, 2026-12-24): the walk on the left, the chat in the
-/// middle (the source until 2026-12-27, when it became the first tab on the right), the
+/// **The window's three columns** (Doug, 2026-12-24): the chat on the left, the walk in the
+/// middle (they changed places on 2026-12-29), the
 /// source and the stages on the right. The first two can be hidden (View → Walk, View → Chat); each one's width is its share of the window, set by dragging the
 /// divider after it. The right side takes what is left.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -123,7 +123,7 @@ impl Settings {
                 .collect();
         }
         let layout = &saved["layout"];
-        // The middle column was the source's until 2026-12-27, and its keys were named so.
+        // The chat's column was the source's until 2026-12-27, and its keys were named so.
         let renamed = |key: &'static str, old: &'static str| {
             if layout[key].is_null() { old } else { key }
         };
@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(read, settings);
         assert_eq!(read.scale, 1.25);
         assert_eq!(problem, None);
-        // Settings kept before the middle column was the chat's still say how wide it is.
+        // Settings kept before the source's column became the chat's still say how wide it is.
         let old = r#"{"layout": {"show_source": false, "source_split": 0.4}}"#;
         std::fs::write(&file, old).expect("written");
         let layout = Settings::read(&file).0.layout;

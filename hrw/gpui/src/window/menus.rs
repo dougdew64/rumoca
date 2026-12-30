@@ -280,19 +280,19 @@ impl HrwWindow {
         let layout = self.settings.layout;
         let view = vec![
             Self::entry(
-                "walk-column",
-                ticked(layout.show_walk, "Walk"),
-                Some("Ctrl+J"),
-                true,
-                |this, _, cx| this.toggle_walk_column(cx),
-                cx,
-            ),
-            Self::entry(
                 "chat-column",
                 ticked(layout.show_chat, "Chat"),
                 Some("Ctrl+B"),
                 true,
                 |this, _, cx| this.toggle_chat_column(cx),
+                cx,
+            ),
+            Self::entry(
+                "walk-column",
+                ticked(layout.show_walk, "Walk"),
+                Some("Ctrl+J"),
+                true,
+                |this, _, cx| this.toggle_walk_column(cx),
                 cx,
             ),
         ];

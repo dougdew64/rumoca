@@ -1,5 +1,5 @@
 //! **A walk-through**: stops Claude writes through one model's compile and run, each a place
-//! with a few sentences about it, stepped with ◀ ▶ in the left column, so the source, plots
+//! with a few sentences about it, stepped with ◀ ▶ in the middle column, so the source, plots
 //! or trees a stop talks about keep the right side. The report's page carries the same walks (`hrw --report --walk`); this is the
 //! window's form of it.
 //!

@@ -468,7 +468,7 @@ const USING_HRW: [(&str, &str); 8] = [
     ),
     (
         "Ask Claude",
-        "Type a question in the box in the middle column and press Enter. Claude gets it with what \
+        "Type a question in the box in the left column and press Enter. Claude gets it with what \
          was on screen, and with what you pointed at: a tree row or a matrix cell you clicked, \
          selected text or a plotted curve you right-clicked, or a stretch of time you \
          dragged across a plot with Shift held, which takes the nearest curve. The answer comes above the box and in VS Code. \
@@ -477,7 +477,7 @@ const USING_HRW: [(&str, &str); 8] = [
     ),
     (
         "Take a walk",
-        "The Walk row at the left lists the walks written for this model, and writes \
+        "The Walk row, at the top of the walk\u{2019}s column, lists the walks written for this model, and writes \
          new ones: a model walk, about the model itself, or a walk through the run to the \
          stop time shown; one already written can be written again, and the new one replaces it once it \
          has passed. A model walk opens by itself when the model is opened. \u{25c0} \

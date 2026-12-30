@@ -1,5 +1,5 @@
 //! **The chat**: the conversation in VS Code, seen from HRW (charter Decision 26). The
-//! middle column shows the questions asked here and Claude's answers; the box under them is
+//! left column shows the questions asked here and Claude's answers; the box under them is
 //! where the next question is typed, with a line above it that says what goes with it. The
 //! source and the stages are beside it, so an answer is read next to what it is about.
 //!

@@ -303,8 +303,8 @@ fn a_tiny_window_does_not_teach_the_divider_a_new_split() {
     check_panels(cx, left_width(461.0 / 1152.0, 1920.0), "back from 267 wide");
 }
 
-/// **Three columns, each as wide as its divider says** (Doug, 2026-12-24): the walk, the
-/// source, the stages; each divider touches the columns either side, a drag moves only the
+/// **Three columns, each as wide as its divider says** (Doug, 2026-12-24): the chat, the
+/// walk, the stages; each divider touches the columns either side, a drag moves only the
 /// column before it, and what is in each stays in it.
 #[test]
 fn three_columns_follow_their_dividers() {
@@ -315,24 +315,24 @@ fn three_columns_follow_their_dividers() {
     show_walk_column(&view, cx);
     let check = |cx: &mut VisualTestContext, when: &str| {
         let layout = view.read_with(cx, |w, _| w.settings().layout);
-        let (walk, source) = column_widths(&layout, 1600.0);
-        let (walk, source) = (walk.expect("shown"), source.expect("shown"));
+        let (chat, walk) = column_widths(&layout, 1600.0);
+        let (chat, walk) = (chat.expect("shown"), walk.expect("shown"));
         let order = [
-            "walk-column",
-            "walk-divider",
             "chat-column",
             "chat-divider",
+            "walk-column",
+            "walk-divider",
             "right",
         ];
         let at: Vec<_> = order.iter().map(|n| bounds(cx, n)).collect();
         assert!(
-            (f(at[0].size.width) - walk).abs() <= 1.0,
-            "{when}: walk {}",
+            (f(at[0].size.width) - chat).abs() <= 1.0,
+            "{when}: chat {}",
             f(at[0].size.width)
         );
         assert!(
-            (f(at[2].size.width) - source).abs() <= 1.0,
-            "{when}: source {}",
+            (f(at[2].size.width) - walk).abs() <= 1.0,
+            "{when}: walk {}",
             f(at[2].size.width)
         );
         for pair in at.windows(2) {
@@ -346,19 +346,19 @@ fn three_columns_follow_their_dividers() {
         inside(cx, "right", "tabs", when);
     };
     check(cx, "as it opens");
-    let from = bounds(cx, "walk-divider").center();
-    drag(cx, from, point(px(500.0), from.y));
-    check(cx, "the walk's divider dragged");
-    let walk_now = f(bounds(cx, "walk-column").size.width);
-    assert!((walk_now - 500.0).abs() <= 1.0, "{walk_now}");
     let from = bounds(cx, "chat-divider").center();
-    drag(cx, from, point(px(1000.0), from.y));
+    drag(cx, from, point(px(500.0), from.y));
     check(cx, "the chat's divider dragged");
+    let chat_now = f(bounds(cx, "chat-column").size.width);
+    assert!((chat_now - 500.0).abs() <= 1.0, "{chat_now}");
+    let from = bounds(cx, "walk-divider").center();
+    drag(cx, from, point(px(1000.0), from.y));
+    check(cx, "the walk's divider dragged");
     assert!(
-        (f(bounds(cx, "walk-column").size.width) - walk_now).abs() <= 1.0,
-        "the walk column kept its width"
+        (f(bounds(cx, "chat-column").size.width) - chat_now).abs() <= 1.0,
+        "the chat column kept its width"
     );
-    assert!((f(bounds(cx, "chat-divider").left()) - 1000.0).abs() <= 2.0);
+    assert!((f(bounds(cx, "walk-divider").left()) - 1000.0).abs() <= 2.0);
 }
 
 /// Every shown column and the stages keep their narrowest while the window can hold them;
@@ -366,23 +366,23 @@ fn three_columns_follow_their_dividers() {
 #[test]
 fn the_columns_keep_their_minimums() {
     let mut layout = hrw_gpui::settings::Layout::default();
-    let (walk, source) = column_widths(&layout, 1600.0);
+    let (chat, walk) = column_widths(&layout, 1600.0);
+    assert_eq!(chat, Some(0.30 * 1600.0));
     assert_eq!(walk, Some(0.28 * 1600.0));
-    assert_eq!(source, Some(0.30 * 1600.0));
-    // Both dragged wide: the chat and the stages still get their narrowest.
+    // Both dragged wide: the walk and the stages still get their narrowest.
     layout.walk_split = 0.95;
     layout.chat_split = 0.95;
-    let (walk, source) = column_widths(&layout, 1600.0);
-    let (walk, source) = (walk.unwrap(), source.unwrap());
-    assert_eq!(walk, 1600.0 - 2.0 * (DIVIDER + MIN_PANEL));
-    assert_eq!(source, MIN_PANEL);
-    // Hidden, a column is no width at all, and the chat is measured from the left.
-    layout.show_walk = false;
+    let (chat, walk) = column_widths(&layout, 1600.0);
+    let (chat, walk) = (chat.unwrap(), walk.unwrap());
+    assert_eq!(chat, 1600.0 - 2.0 * (DIVIDER + MIN_PANEL));
+    assert_eq!(walk, MIN_PANEL);
+    // Hidden, a column is no width at all, and the walk is measured from the left.
+    layout.show_chat = false;
     assert_eq!(
         column_widths(&layout, 1000.0),
         (None, Some(left_width(0.95, 1000.0)))
     );
-    layout.show_chat = false;
+    layout.show_walk = false;
     assert_eq!(column_widths(&layout, 1000.0), (None, None));
 }
 

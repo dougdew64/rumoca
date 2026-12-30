@@ -8634,3 +8634,6 @@ increase?'"* (`ideas.md` #90.)
   found HRW compiling many crates again after a gate, with no code changed: `cargo run` sets
   `CARGO_MANIFEST_DIR`, `CARGO_PKG_*` and
   `OUT_DIR`, and `ring`'s build script reruns when they change.
+- **2026-12-29: the chat is the window's left column and the walk the middle one** (Doug asked for
+  the two to change places). Each keeps its own width and its own key; the View menu lists them in
+  the same order.

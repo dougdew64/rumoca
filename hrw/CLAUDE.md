@@ -466,7 +466,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > Rumoca's parse-capture scope (`rumoca_phase_parse::parse_trace`, the real parse observed
 > untrimmed), the `tokens` and `derivation` diagrams drawn from it, and walk breakpoints
 > (`hrw://breakpoint/src/…`, `ideas.md` #103 delivered; Doug hit one). Then: **three columns**
-> (walk, source, stages; since 2026-12-27 walk, chat, then *Source* as the first tab beside the stages; `settings::Layout`), **HRW never parses to colour** (the source is
+> (walk, source, stages; since 2026-12-29 chat, walk, then *Source* as the first tab beside the stages; `settings::Layout`), **HRW never parses to colour** (the source is
 > coloured from the compile's tree, so a parser breakpoint stops only in the compile's parse),
 > and `rumoca-phase-parse` at **opt-level 0** in debug builds so its functions can be stepped.
 > Charter v1.28, Decision 24: compute once, every surface only draws. **Later that day**: Doug

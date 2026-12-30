@@ -1,5 +1,5 @@
-//! The window: three columns (Doug, 2026-12-24): the walk on the left, the chat
-//! in the middle, the model's source and what the compiler made of it on the right. The
+//! The window: three columns (Doug, 2026-12-24): the chat on the left, the walk
+//! in the middle (they changed places on 2026-12-29), the model's source and what the compiler made of it on the right. The
 //! first two can be hidden (View → Walk, View → Chat); `crate::settings::Layout` keeps what is shown and how wide.
 //!
 //! **How GPUI draws**, for a reader who knows Qt. `render` is called when the
@@ -300,11 +300,11 @@ pub struct HrwWindow {
     pretend: Option<Decorations>,
 }
 
-/// The two dividers: the one after the walk column, and the one after the chat column.
+/// The two dividers: the one after the chat column, and the one after the walk column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Divider {
-    Walk,
     Chat,
+    Walk,
 }
 
 /// A column's width, wanting `want`, in `room`: the space for it and everything to its right
@@ -316,32 +316,32 @@ fn fit(want: f32, room: f32) -> f32 {
 }
 
 /// One column's width in a window `window` wide, alone before the stages: the reader's
-/// share, kept inside the two minimums. The chat column's when the walk's is hidden.
+/// share, kept inside the two minimums. The walk column's when the chat's is hidden.
 pub fn left_width(split: f32, window: f32) -> f32 {
     fit(split * window, window)
 }
 
-/// **The walk and chat columns' widths** in a window `total` wide, each `None` when
+/// **The chat and walk columns' widths**, left to right, in a window `total` wide, each `None` when
 /// hidden: each the reader's share of the window, kept so that every shown column and the
 /// stages keep [`MIN_PANEL`] while the window allows. Computed every time and never
 /// stored, so a narrow window cannot overwrite the reader's own shares (the egui window's
 /// defect of 2026-08-16).
 pub fn column_widths(layout: &crate::settings::Layout, total: f32) -> (Option<f32>, Option<f32>) {
-    // The walk column leaves room for the chat column, when it is shown, as well as the
+    // The chat column leaves room for the walk column, when it is shown, as well as the
     // stages: its divider and its narrowest.
-    let after_walk = if layout.show_chat {
+    let after_chat = if layout.show_walk {
         DIVIDER + MIN_PANEL
     } else {
         0.0
     };
-    let walk = layout
-        .show_walk
-        .then(|| fit(layout.walk_split * total, total - after_walk));
-    let used = walk.map_or(0.0, |w| w + DIVIDER);
     let chat = layout
         .show_chat
-        .then(|| fit(layout.chat_split * total, total - used));
-    (walk, chat)
+        .then(|| fit(layout.chat_split * total, total - after_chat));
+    let used = chat.map_or(0.0, |w| w + DIVIDER);
+    let walk = layout
+        .show_walk
+        .then(|| fit(layout.walk_split * total, total - used));
+    (chat, walk)
 }
 
 impl HrwWindow {
@@ -1121,12 +1121,12 @@ impl HrwWindow {
         let x = f32::from(event.position.x) - offset;
         let layout = &mut self.settings.layout;
         match divider {
-            Divider::Walk => layout.walk_split = (x / total).clamp(0.0, 1.0),
-            // The chat column starts after the walk column and its divider.
-            Divider::Chat => {
-                let (walk, _) = column_widths(layout, total);
-                let start = walk.map_or(0.0, |w| w + DIVIDER);
-                layout.chat_split = ((x - start) / total).clamp(0.0, 1.0);
+            Divider::Chat => layout.chat_split = (x / total).clamp(0.0, 1.0),
+            // The walk column starts after the chat column and its divider.
+            Divider::Walk => {
+                let (chat, _) = column_widths(layout, total);
+                let start = chat.map_or(0.0, |w| w + DIVIDER);
+                layout.walk_split = ((x - start) / total).clamp(0.0, 1.0);
             }
         }
         cx.notify();
@@ -1256,7 +1256,7 @@ impl Render for HrwWindow {
         let title = self.title();
         window.set_window_title(&title);
         let (_, total) = inside(self.decorations(window), window);
-        let (walk_width, chat_width) = column_widths(&self.settings.layout, total);
+        let (chat_width, walk_width) = column_widths(&self.settings.layout, total);
         let (sub_tabs, body) = match self.tab {
             _ if self.classes.on_screen() => (None, self.class_body(cx)),
             Tab::Source => (Some(self.source_tabs(cx)), self.source_body(cx)),
@@ -1295,10 +1295,10 @@ impl Render for HrwWindow {
             .min_h_0()
             .w_full()
             .flex()
-            .children(walk_column.map(|c| c.into_any_element()))
-            .children(walk_width.map(|_| self.divider(Divider::Walk, cx)))
             .children(chat_column.map(|c| c.into_any_element()))
             .children(chat_width.map(|_| self.divider(Divider::Chat, cx)))
+            .children(walk_column.map(|c| c.into_any_element()))
+            .children(walk_width.map(|_| self.divider(Divider::Walk, cx)))
             .child(
                 div()
                     .debug_selector(|| "right".into())
