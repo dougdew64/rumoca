@@ -357,9 +357,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > not treat a gate as a blocker to route around, and do not read a plan's existence as a schedule. The plans are written down precisely
 > so neither of us has to carry them.
 >
-> **What IS live: C++ and Linux first, practised by writing controllers** *(Doug, 2026-12-30)*: his
-> new job is embedded software development. Controller development is the destination after it, which
-> Purdue supports, then VVUQ. Steps 1 and 3 come as a controller's questions reach them.
+> **What IS live: C++ and Linux first, practised by writing controllers** *(Doug, 2026-12-30)*:
+> they are the foundation that controller development, the next destination, and VVUQ stand on. Steps 1 and 3 come as a controller's questions reach them.
 > **Features come from the map's reviews**: the three-part test for each idea, agreed with him a layer
 > at a time (tables in [`docs/stack-map.md`](docs/stack-map.md)). C++ and Linux are reviewed; a
 > walk of a **realtime** run is the first feature to design from them. A question about a

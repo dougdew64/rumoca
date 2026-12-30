@@ -90,24 +90,6 @@ cheapest thing standing between this project and the work Doug actually wants to
 test model, not a compiler feature — which is a very different size of task from the one this
 paragraph was written about.
 
-### HIS NEW JOB GIVES SIMULATION AN EMPLOYMENT REASON — 2026-12-25
-
-**Doug has accepted a position as an embedded software developer, where SIL and HIL testing are
-everyday practice**, as they were for him at Caterpillar (charter §1, v1.31; the employer is not
-named in this public repository). His own account of what that changes: *"at work, folks doing
-SIL/HIL testing would not concern themselves with such math or algorithms. Instead, they would
-likely view something like Rumoca as a black box. Those folks would care only/mostly that I know
-about controllers and the details of cosimulation."*
-
-- **So simulation and co-simulation are learned for two reasons now**: his job (controllers, the
-  coupling, pacing, interfaces) and this project's own (the mathematics and algorithms, which he is
-  *"determined to learn"* whatever work needs).
-- **Where the two meet is worth saying when it comes up**: the math is what explains a SIL/HIL
-  failure the black-box view cannot (a stiff plant at a fixed HIL frame, an algebraic loop across
-  the coupling, an event between communication steps). That is the role he named on 2026-08-22.
-- **Since 2026-12-30 it does set the order**: C++ and Linux lead, practised by writing controllers (*Two modes of learning*,
-  below).
-
 ### HRW BECOMES THE CENTRE OF HIS STUDY — 2026-12-27
 
 After running the tank co-simulation in HRW, Doug said that **HRW becomes the focus of most of his
@@ -124,7 +106,7 @@ modes are essential."*
 
 | Mode | What drives it | What it covers now |
 |---|---|---|
-| **Just in time** | **C++ and Linux, which lead**: they are what his new job, embedded software development, uses | C++ and Linux, practised by writing controllers, and whatever a run raises, at any level: control, Modelica, Rumoca, numerical methods |
+| **Just in time** | **C++ and Linux, which lead**: they are the foundation that controller development and VVUQ stand on | C++ and Linux, practised by writing controllers, and whatever a run raises, at any level: control, Modelica, Rumoca, numerical methods |
 | **Foundational** | the long-term need for comprehensive understanding: Purdue, VVUQ | a traditional front-to-back review of calculus and differential equations textbooks |
 
 - **Just in time, answer at the level the question reaches**, and go down a level when the answer
