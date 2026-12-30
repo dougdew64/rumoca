@@ -110,7 +110,8 @@ about controllers and the details of cosimulation."*
 - **Where the two meet is worth saying when it comes up**: the math is what explains a SIL/HIL
   failure the black-box view cannot (a stiff plant at a fixed HIL frame, an algebraic loop across
   the coupling, an event between communication steps). That is the role he named on 2026-08-22.
-- **It does not reorder the learning sequence** (`CLAUDE.md`, *Current work*); that is his call.
+- **Since 2026-12-30 it does set the order**: controller development leads (*Two modes of learning*,
+  below).
 
 ### HRW BECOMES THE CENTRE OF HIS STUDY — 2026-12-27
 
@@ -120,6 +121,24 @@ charter (§1, *An integrated learning environment*, v1.32), with the lesson that
 (Decision 25). What it means for working with him: **a walk's *Before you start* drives real study,
 not a formality**, and a co-simulation feature is measured by whether he can write and study his own
 controllers with it.
+
+### TWO MODES OF LEARNING, AND BOTH ARE ESSENTIAL — 2026-12-30
+
+Doug: *"Each of the two learning modes will reinforce the other. Neither mode is sufficient. Both
+modes are essential."*
+
+| Mode | What drives it | What it covers now |
+|---|---|---|
+| **Just in time** | controller development, **his highest priority**, for the new job | C++ and Linux, and whatever a run raises, at any level: control, Modelica, Rumoca, numerical methods |
+| **Foundational** | the long-term need for comprehensive understanding: Purdue, VVUQ | a traditional front-to-back review of calculus and differential equations textbooks |
+
+- **Just in time, answer at the level the question reaches**, and go down a level when the answer
+  is there. He values this most: *"having access to that kind of full stack support required
+  something like being an apprentice for a crusty old master engineer."*
+- **Do not turn the front-to-back study into a just-in-time one.** It finds what raises no symptom:
+  a run can look right and be wrong, and then no question comes up.
+- **Say where they meet**, when a run shows something he is reading about, or the reverse. Nothing
+  tracks what he has read, so go by what he says.
 
 ### The background he brings
 

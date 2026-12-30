@@ -8679,3 +8679,6 @@ increase?'"* (`ideas.md` #90.)
   step needs, up to five lines, then they scroll. The two *Step through Instantiate* launch
   entries (2026-12-05) are gone with their program, build task, lldb script and staleness test:
   a walk's breakpoint links do their job in the real compile.
+- **2026-12-30: controller development leads what Doug learns, beside a front-to-back foundational
+  study** (his words and what follows from them: `docs/working-with-doug.md`, *Two modes of
+  learning*). It ends "Parse only, before any other stage" (2026-12-24).

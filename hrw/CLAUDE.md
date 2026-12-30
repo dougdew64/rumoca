@@ -344,7 +344,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >
 > | # | what | gate that opens it |
 > |---|---|---|
-> | 1 | **learning the math and algorithms of Modelica compilation** | **NOW — this is where he is** |
+> | 1 | **learning the math and algorithms of Modelica compilation** | **open** — since 2026-12-30 met mostly just in time, from controller work (below) |
 > | 2 | ~~rebase onto 0.10.0~~ | **DONE 2026-11-04** — see the box below |
 > | 3 | learning simulation | **OPEN NOW** — the rebase was its gate |
 > | 4 | iterating [`docs/diagnosing-models.md`](docs/diagnosing-models.md) toward a prescriptive method | *after* he has begun 3 |
@@ -356,8 +356,12 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > around, and do not read a plan's existence as a schedule. The plans are written down precisely
 > so neither of us has to carry them.
 >
-> **What IS live: steps 1 and 3**, and co-simulation by Doug's choice (*Current work*, below):
-> compilation-stage questions, simulation, walks, and anything serving them.
+> **What IS live: controller development first** *(Doug, 2026-12-30: it "will drive my highest
+> priority learning")*, and steps 1 and 3 as its questions reach them. A question about a
+> controller's run may go down the whole stack: control, Modelica, Rumoca, numerical methods, the
+> textbook. Beside it runs his front-to-back foundational study, calculus and differential
+> equations now. **Neither mode is enough alone**: [`docs/working-with-doug.md`](docs/working-with-doug.md),
+> *Two modes of learning*.
 >
 > **One correction this supersedes.** Claude said on 2026-09-19 that VVUQ Stage A was *"available
 > now"* because it needs no hardware. **Available is not next** — it sits after step 3 at the
@@ -454,7 +458,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > **in a `draft.json` the open window redraws from** (2026-12-27; `docs/walk-writing.md`,
 > *Improving a walk from the conversation*).
 >
-> **NOW (2026-12-24): DOUG IS LEARNING PARSE, AND PARSE ONLY, BEFORE ANY OTHER STAGE** (his choice).
+> **2026-12-24 to 12-30: Doug learned Parse, and Parse only, before any other stage** (his choice; no longer the order).
 > Built that day: Parse's Summary as a table and a past-tense narrative (`src/parse_view.rs`, template
 > `docs/stage-narratives/parse.md`); **stage walks** (`WalkKind::Stage`, *Write a walk of Parse* on
 > the Summary, the guide's *Stage walks*), whose prose links Rumoca's code by `hrw://src` (checked);
