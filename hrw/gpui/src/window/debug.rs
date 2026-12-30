@@ -19,16 +19,45 @@ const ANSWER_EVERY: Duration = Duration::from_millis(25);
 /// the step must be on screen by then.
 const STEP_EVERY: Duration = Duration::from_millis(8);
 
-#[derive(Default)]
 pub(super) struct Live {
     breakpoint: Breakpoint,
     /// What is being run, from the click to its last step.
     kind: Option<LiveKind>,
     /// The waiting. Dropping it, or putting another in its place, ends it.
     task: Option<Task<()>>,
+    /// Where the time a debugged co-simulation starts to stop at is typed.
+    pub(super) from: Entity<TextField>,
+}
+
+/// The model time typed, when it is one: 0 or later.
+fn model_time(text: &str) -> Option<f64> {
+    let time: f64 = text.trim().parse().ok()?;
+    (time.is_finite() && time >= 0.0).then_some(time)
 }
 
 impl Live {
+    pub(super) fn new(cx: &mut Context<HrwWindow>) -> Self {
+        let from = cx.new(|cx| {
+            let mut field = TextField::new("cosim-debug-from", "seconds", cx);
+            field.set_text("0".to_owned(), cx);
+            field
+        });
+        // Typing changes whether *Debug* can be pressed.
+        cx.subscribe(&from, |_, _, _: &FieldEvent, cx| cx.notify())
+            .detach();
+        Self {
+            breakpoint: Breakpoint::default(),
+            kind: None,
+            task: None,
+            from,
+        }
+    }
+
+    /// The time after which a debugged co-simulation stops at each solver step.
+    pub(super) fn debug_from(&self, cx: &gpui::App) -> Option<f64> {
+        model_time(self.from.read(cx).text())
+    }
+
     /// Whether VS Code has been asked and has not answered.
     pub(super) fn is_waiting(&self) -> bool {
         self.breakpoint.is_asked()
@@ -111,6 +140,58 @@ impl HrwWindow {
         }));
     }
 
+    /// Whether *Debug* can start the scenario's co-simulation.
+    pub(super) fn can_debug_cosimulation(&self, cx: &gpui::App) -> bool {
+        self.session.can_cosimulate()
+            && self.live.kind.is_none()
+            && !self.live.is_waiting()
+            && self.live.debug_from(cx).is_some()
+    }
+
+    /// **Start the scenario's co-simulation, stopping at each solver step** past the time
+    /// typed (`hrw::cosim::Stepping`): ask for the breakpoint, and start when VS Code has
+    /// answered. The run is Rumoca's one run, not a second one, and its passes and steps
+    /// arrive as any co-simulation's do.
+    pub fn debug_cosimulation(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        if !self.can_debug_cosimulation(cx) {
+            return;
+        }
+        let Some(from) = self.live.debug_from(cx) else {
+            return;
+        };
+        let model = self.session.compiled.as_ref().and_then(|c| c.model.clone());
+        if let Err(problem) = self.live.breakpoint.arm(model.as_deref()) {
+            self.notice = Some(format!(
+                "The breakpoint could not be asked for, so nothing was run: {problem}"
+            ));
+            return;
+        }
+        hrw::diagnostics::record_action("live-debug", format!("co-simulation from t = {from}"));
+        self.notice = None;
+        self.live.task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(ANSWER_EVERY).await;
+                let started = this.update(cx, |this, cx| {
+                    let Some(answer) = this.live.breakpoint.answer() else {
+                        return false;
+                    };
+                    let armed = this.live.breakpoint.is_armed();
+                    let steps = hrw::cosim::DebugSteps { from, armed };
+                    this.start_cosimulation(Some(steps), cx);
+                    if let Some(notice) = answer.notice {
+                        this.notice = Some(both(notice, this.notice.take()));
+                    }
+                    cx.notify();
+                    true
+                });
+                if started.unwrap_or(true) {
+                    return;
+                }
+            }
+        }));
+    }
+
     fn start_live(&mut self, kind: LiveKind, cx: &mut Context<Self>) -> Option<LiveReplay> {
         let run = self.session.run_live(kind, self.live.breakpoint.is_armed());
         match &run {
@@ -145,6 +226,11 @@ impl HrwWindow {
         self.live.task = None;
         self.live.kind = None;
         self.live.breakpoint.release();
+    }
+
+    /// Where the time to debug a co-simulation from is typed, for tests.
+    pub fn debug_from_field(&self) -> Entity<TextField> {
+        self.live.from.clone()
     }
 
     /// Whether VS Code said the breakpoint is there, and whether its answer is awaited.

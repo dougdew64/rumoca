@@ -223,6 +223,8 @@ struct CoSim {
     scenario_text: Option<String>,
     stop: Arc<std::sync::atomic::AtomicBool>,
     passes: Vec<hrw::cosim::Pass>,
+    /// The solver steps taken in the pass that has not ended, when the run is debugged.
+    steps: Vec<hrw::cosim::LiveStep>,
     /// How it ended, once it has.
     ended: Option<Result<u64, String>>,
 }
@@ -411,7 +413,9 @@ impl Session {
     /// Refused when the scenario or its model has changed on disk since it was compiled:
     /// the run would prepare the files as they are now, and the stage tabs show them as
     /// they were.
-    pub fn cosimulate(&mut self) -> Result<(), String> {
+    ///
+    /// `debug` stops it in the debugger at each solver step.
+    pub fn cosimulate(&mut self, debug: Option<hrw::cosim::DebugSteps>) -> Result<(), String> {
         if !self.can_cosimulate() {
             return Ok(());
         }
@@ -442,6 +446,7 @@ impl Session {
             scenario,
             pacing: Some(self.pacing),
             stop: Arc::clone(&stop),
+            debug,
         });
         self.cosim = Some(CoSim {
             request: Some(request),
@@ -450,6 +455,7 @@ impl Session {
             scenario_text: self.scenario_text.clone(),
             stop,
             passes: Vec::new(),
+            steps: Vec::new(),
             ended: None,
         });
         self.ran = None;
@@ -475,6 +481,12 @@ impl Session {
     /// How many passes the co-simulation on screen has made.
     pub fn cosim_passes(&self) -> usize {
         self.cosim.as_ref().map_or(0, |c| c.passes.len())
+    }
+
+    /// The last solver step of a co-simulation being debugged, inside a pass that has not
+    /// ended.
+    pub fn cosim_step(&self) -> Option<&hrw::cosim::LiveStep> {
+        self.cosim.as_ref()?.steps.last()
     }
 
     /// **The co-simulation on screen, once it has ended with passes**: what a walk of it
@@ -526,6 +538,7 @@ impl Session {
             scenario_text: run.scenario_text,
             stop: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             passes: run.passes,
+            steps: Vec::new(),
             ended: Some(run.ended),
         });
         self.cosim_updated = true;
@@ -835,6 +848,8 @@ impl Session {
             FromWorker::CoSimPasses { passes, .. } => {
                 if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == Some(request)) {
                     cosim.passes.extend(passes);
+                    // The pass they were taken in has ended, and carries them.
+                    cosim.steps.clear();
                     self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
                         &cosim.passes,
                         cosim.ended.as_ref(),
@@ -843,8 +858,24 @@ impl Session {
                     self.cosim_updated = true;
                 }
             }
+            FromWorker::CoSimStep { passes, step, .. } => {
+                if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == Some(request)) {
+                    if !passes.is_empty() {
+                        cosim.passes.extend(passes);
+                        cosim.steps.clear();
+                    }
+                    cosim.steps.push(step);
+                    self.run = Run::Done(Arc::new(hrw::cosim::stepped_json(
+                        &cosim.passes,
+                        &cosim.steps,
+                        cosim.pacing,
+                    )));
+                    self.cosim_updated = true;
+                }
+            }
             FromWorker::CoSimEnded { result, .. } => {
                 if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == Some(request)) {
+                    cosim.steps.clear();
                     cosim.ended = Some(result);
                     self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
                         &cosim.passes,

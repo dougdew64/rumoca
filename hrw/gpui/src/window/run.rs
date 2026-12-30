@@ -164,6 +164,28 @@ impl HrwWindow {
                 .on_click(cx.listener(|this, _, _, cx| this.cosimulate(cx))),
             )
             .child(
+                together()
+                    .child({
+                        let can_debug = self.can_debug_cosimulation(cx);
+                        button("cosim-debug", "Debug", can_debug)
+                            .tooltip(tip(
+                                "Run it, stopping in VS Code after each step the solver takes, \
+                                 inside Rumoca. The step is drawn first; Continue (F5 in VS \
+                                 Code) goes to the next. Start HRW from VS Code, and the \
+                                 controller with no timeout. Switch the breakpoint off to run \
+                                 on at full speed.",
+                            ))
+                            .when(can_debug, |b| {
+                                b.on_click(cx.listener(|this, _, _, cx| {
+                                    this.debug_cosimulation(cx);
+                                }))
+                            })
+                    })
+                    .child("from t =")
+                    .child(div().w(theme::size(56.0)).child(self.live.from.clone()))
+                    .child("s"),
+            )
+            .child(
                 button("cosim-stop", "Stop", running).on_click(cx.listener(|this, _, _, cx| {
                     this.session.stop_cosimulation();
                     cx.notify();
@@ -172,6 +194,14 @@ impl HrwWindow {
             .children((self.session.cosim_passes() > 0 || running).then(|| {
                 weak(format!("{} passes", self.session.cosim_passes()))
                     .debug_selector(|| "cosim-passes".into())
+            }))
+            // Where the solver is, inside the pass that has not ended.
+            .children(self.session.cosim_step().map(|live| {
+                weak(format!(
+                    "solver at t = {:.6}, step {:.3e} s, order {}",
+                    live.step.t, live.step.h, live.step.order
+                ))
+                .debug_selector(|| "cosim-step".into())
             }))
             // The co-simulation's walk is asked for beside the run it will be about.
             .child(self.cosim_walk_bar(cx).flex_none())

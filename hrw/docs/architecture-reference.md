@@ -323,6 +323,8 @@ One tab per stage of `StageKind::COMPILATION`, plus Source, Log and Simulation, 
 outcome (`theme::outcome`): red for `Failed`, amber for `Flagged`, green for a stage that
 produced a value. A run is started and stopped on
 the Simulation tab, *Start simulation* or *Start co-simulation* and *Stop*, or started by F5.
+A co-simulation can also be started with *Debug*, which stops at each solver step
+(`debug-set-sites.md`).
 
 *History: until 2026-12-11 this section described the egui window — `app.rs`'s `App` struct
 and its generated field-group table, egui's immediate mode, `egui_commonmark` link hooks and

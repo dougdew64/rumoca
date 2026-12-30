@@ -485,7 +485,7 @@ impl HrwWindow {
             walks_writing: Vec::new(),
             write_walk_after_run: false,
             walk_writer: None,
-            live: Live::default(),
+            live: Live::new(cx),
             classes: Classes::default(),
             dialogs: Dialogs::new(cx),
             settings: Settings::default(),
@@ -1090,10 +1090,19 @@ impl HrwWindow {
 
     /// Start the scenario's co-simulation, and show the Simulation tab, where it is drawn.
     pub fn cosimulate(&mut self, cx: &mut Context<Self>) {
+        self.start_cosimulation(None, cx);
+    }
+
+    /// Start it, stopping in the debugger at each solver step when `debug` says so.
+    fn start_cosimulation(
+        &mut self,
+        debug: Option<hrw::cosim::DebugSteps>,
+        cx: &mut Context<Self>,
+    ) {
         if !self.session.can_cosimulate() {
             return;
         }
-        if let Err(why) = self.session.cosimulate() {
+        if let Err(why) = self.session.cosimulate(debug) {
             self.notice = Some(why);
             cx.notify();
             return;

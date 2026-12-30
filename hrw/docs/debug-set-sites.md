@@ -226,6 +226,25 @@ Breakpoints for it, once the pane exists, go on `ReductionRecorder`'s classifica
 `dae_transform/observation.rs` — the same relationship the rows above have to each algorithm's
 `emit`.
 
+### A co-simulation's solver, step by step
+
+*Debug*, beside *Start co-simulation* on a scenario's Simulation tab, uses the same breakpoint
+*(2026-12-29)*. It is Rumoca's one run, not a second one, and there is no startup gate: the first
+stop is the first solver step that ends after the time typed in *from t =*.
+
+1. Start HRW with *Debug HRW (GPUI window)*, and the controller with no timeout (*Debug
+   co-simulation controller* does this); otherwise it gives up while the plant is held.
+2. Each Continue (F5, with HRW's session chosen) draws one more accepted step.
+3. The stop is on the solver's own thread. Up the call stack, in Rumoca:
+   `report_accepted_step`, `take_one_numerical_step` (`rumoca-solver`, `fmi_me/session.rs`),
+   `advance_one_accepted_step`, `advance_to`. Those crates are lightly optimised, so some
+   variables show as unavailable.
+4. Switch the breakpoint off to run on at full speed. Switched on again, it stops the run at the
+   next step, which may not be drawn until the one after.
+
+A state's curve can reach past the end of its pass and come back when the pass ends: the last
+step usually goes beyond it, and Rumoca answers the pass from inside that step.
+
 ### Thread model
 
 ```

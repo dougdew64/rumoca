@@ -8643,3 +8643,10 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-29: `examples/walk_video.rs` draws a co-simulation walk as a video** (Doug, to share):
   HRW's own window, off screen, joined by `ffmpeg`. Its gliding time axis is the video's alone. The
   videos themselves stay out of git.
+- **2026-12-29: a co-simulation can be debugged one solver step at a time** (Doug asked, to learn
+  the solver and to show plant and controller under one debugger): *Debug* on the Simulation tab,
+  from a time he types. Each step is drawn, then the run stops inside Rumoca. Rumoca reported steps
+  only when their pass ended, so it now also tells a host of each step as it is accepted, with the
+  states there (`LoopHost::step_watcher`). Only the states are drawn at a step: the other variables
+  have no value until the pass ends, and HRW does not compute one. With the breakpoint off the run
+  goes at full speed, which is noticed by how soon the breakpoint's function returns.

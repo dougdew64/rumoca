@@ -8279,6 +8279,7 @@ fn is_terminal(msg: &FromWorker) -> bool {
         FromWorker::Log(_)
         | FromWorker::CompileProgress { .. }
         | FromWorker::CoSimPasses { .. }
+        | FromWorker::CoSimStep { .. }
         | FromWorker::SimulatedSoFar { .. } => false,
     }
 }
@@ -8357,6 +8358,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
                 scenario: missing.with_file_name("no-such-scenario.toml"),
                 pacing: None,
                 stop: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                debug: None,
             },
         ),
     ];

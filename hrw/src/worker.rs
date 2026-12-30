@@ -199,6 +199,9 @@ pub enum ToWorker {
         scenario: PathBuf,
         pacing: Option<rumoca_sim::SimPacingMode>,
         stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        /// Stop in the debugger at each solver step, each told first as
+        /// [`FromWorker::CoSimStep`].
+        debug: Option<crate::cosim::DebugSteps>,
     },
 }
 
@@ -1797,6 +1800,13 @@ pub enum FromWorker {
         scenario: PathBuf,
         passes: Vec<crate::cosim::Pass>,
     },
+    /// A co-simulation being debugged is about to be held at a solver step: the step, and
+    /// the passes that ended before it and were not sent yet.
+    CoSimStep {
+        scenario: PathBuf,
+        passes: Vec<crate::cosim::Pass>,
+        step: crate::cosim::LiveStep,
+    },
     /// A co-simulation ended: how many passes it made, or why it could not run.
     CoSimEnded {
         scenario: PathBuf,
@@ -1958,6 +1968,7 @@ fn spawn_cosimulation(
     scenario: PathBuf,
     pacing: Option<rumoca_sim::SimPacingMode>,
     stop: Arc<std::sync::atomic::AtomicBool>,
+    debug: Option<crate::cosim::DebugSteps>,
     tx: mpsc::Sender<Answer>,
     wake: Arc<std::sync::Mutex<impl Fn() + Send + 'static>>,
 ) {
@@ -1967,14 +1978,30 @@ fn spawn_cosimulation(
     let spawned = thread::Builder::new()
         .name("rumoca-cosimulation".to_owned())
         .spawn(move || {
-            let send = |message: FromWorker| {
+            // An `Rc`, which is one value with several owners: the solver's step watcher
+            // keeps one of them for as long as the run lasts.
+            let send = std::rc::Rc::new(move |message: FromWorker| {
                 let _ = tx.send(Answer { request, message });
                 if let Ok(wake) = wake.lock() {
                     wake();
                 }
-            };
+            });
+            let stepping = debug.map(|steps| {
+                let (send, scenario) = (std::rc::Rc::clone(&send), scenario.clone());
+                crate::cosim::Stepping {
+                    steps,
+                    tell: Box::new(move |passes, step| {
+                        send(FromWorker::CoSimStep {
+                            scenario: scenario.clone(),
+                            passes,
+                            step,
+                        });
+                    }),
+                    hold: Box::new(crate::live_trace::live_trace_breakpoint),
+                }
+            });
             let result = guard(|| {
-                crate::cosim::run(&scenario, pacing, stop, |passes| {
+                crate::cosim::run(&scenario, pacing, stop, stepping, |passes| {
                     send(FromWorker::CoSimPasses {
                         scenario: scenario.clone(),
                         passes,
@@ -2081,6 +2108,7 @@ impl Worker {
                         scenario,
                         pacing,
                         stop,
+                        debug,
                     } = msg
                     {
                         spawn_cosimulation(
@@ -2088,6 +2116,7 @@ impl Worker {
                             scenario,
                             pacing,
                             stop,
+                            debug,
                             tx_res.clone(),
                             Arc::clone(&wake),
                         );
@@ -2652,14 +2681,16 @@ impl WorkerState {
                 Some(self.compile_target(CompileTarget::File(&path, Some(&model)), None, emit))
             }
             ToWorker::CompileScenario(scenario) => Some(self.compile_scenario(&scenario, emit)),
-            // Headless: run to the end here. The app's worker never gets here; it gives
-            // a co-simulation a thread of its own (`spawn_cosimulation`).
+            // Headless: run to the end here, with no debugger to stop in. The app's worker
+            // never gets here; it gives a co-simulation a thread of its own
+            // (`spawn_cosimulation`).
             ToWorker::CoSimulate {
                 scenario,
                 pacing,
                 stop,
+                debug: _,
             } => {
-                let result = crate::cosim::run(&scenario, pacing, stop, |passes| {
+                let result = crate::cosim::run(&scenario, pacing, stop, None, |passes| {
                     emit(FromWorker::CoSimPasses {
                         scenario: scenario.clone(),
                         passes,

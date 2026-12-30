@@ -6133,6 +6133,106 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
 }
 
+/// **Debug starts the co-simulation when VS Code has answered, and each step the solver
+/// takes is drawn before the run is held at it**: on the plots there are, inside the pass
+/// that has not ended. When the pass ends, its own sample and steps take their place. A
+/// time that is not one cannot be debugged from.
+#[test]
+fn a_debugged_co_simulation_draws_each_solver_step() {
+    use hrw::cosim::{LiveStep, Pass, StepRow};
+    let scenario = tank_scenario("cosim-debug");
+    let answer = {
+        let scenario = scenario.clone();
+        deep(move || hrw::worker::compile_scenario(&scenario, Vec::new())).expect("no library")
+    };
+    let mut app = app(181);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 900.0);
+    view.update(cx, |w, cx| {
+        w.open_scenario(scenario.clone(), cx);
+        w.hear_last(answer, cx);
+    });
+    cx.run_until_parked();
+    click(cx, "tab:Simulation");
+    let field = view.read_with(cx, |w, _| w.debug_from_field());
+    field.update(cx, |field, cx| field.set_text("soon".to_owned(), cx));
+    cx.run_until_parked();
+    click(cx, "button:cosim-debug");
+    assert!(!view.read_with(cx, |w, _| w.breakpoint().1), "not a time");
+    field.update(cx, |field, cx| field.set_text("0.1".to_owned(), cx));
+    cx.run_until_parked();
+    click(cx, "button:cosim-debug");
+    view.read_with(cx, |w, _| {
+        assert!(w.breakpoint().1, "VS Code is asked first");
+        assert!(!w.session.cosim_running(), "and the run waits for it");
+    });
+    vs_code_replies(ARMED);
+    until(cx, "the run starts", |cx| {
+        view.read_with(cx, |w, _| w.session.cosim_running())
+    });
+
+    let row = |start: f64, t: f64| StepRow {
+        start,
+        t,
+        h: t - start,
+        order: 1,
+    };
+    let pass = |n: u64, steps: Vec<StepRow>| Pass {
+        pass: n,
+        time: 0.1 * n as f64,
+        values: vec![
+            ("h".to_owned(), 0.5 - 0.001 * n as f64),
+            ("q_in".to_owned(), 0.0),
+        ],
+        steps,
+        ..Pass::default()
+    };
+    let step = |passes: Vec<Pass>, start: f64, t: f64| FromWorker::CoSimStep {
+        scenario: scenario.clone(),
+        passes,
+        step: LiveStep {
+            step: row(start, t),
+            states: vec![("h".to_owned(), 0.499)],
+        },
+    };
+    // The first step held at brings the pass that ended before it.
+    let first = step(vec![pass(1, vec![row(0.0, 0.1)])], 0.1, 0.125);
+    view.update(cx, |w, cx| w.hear_last(first, cx));
+    cx.run_until_parked();
+    let plots = view.read_with(cx, |w, _| w.plots()).expect("a plot");
+    let drawn = |cx: &mut VisualTestContext| {
+        plots.read_with(cx, |p, _| (p.solver_step_count(), p.full_span().1))
+    };
+    assert_eq!(drawn(cx), (2, 0.125));
+    inside(cx, "right", "cosim-step", "where the solver is");
+    let second = step(Vec::new(), 0.125, 0.25);
+    view.update(cx, |w, cx| w.hear_last(second, cx));
+    cx.run_until_parked();
+    assert_eq!(drawn(cx), (3, 0.25));
+
+    // The pass ends, carrying the two steps, and the next pass's first step comes.
+    let ended = pass(2, vec![row(0.1, 0.125), row(0.125, 0.25)]);
+    let third = step(vec![ended], 0.2, 0.225);
+    view.update(cx, |w, cx| w.hear_last(third, cx));
+    cx.run_until_parked();
+    assert_eq!(drawn(cx).0, 4, "no step is drawn twice");
+    let same = view.read_with(cx, |w, _| w.plots()).expect("still plotted");
+    assert_eq!(same.entity_id(), plots.entity_id(), "grown, not replaced");
+
+    let end = FromWorker::CoSimEnded {
+        scenario: scenario.clone(),
+        result: Ok(2),
+    };
+    view.update(cx, |w, cx| w.hear_last(end, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert!(w.session.cosim_step().is_none(), "the run has ended");
+        assert_eq!(w.session.cosim_passes(), 2);
+    });
+    let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}
+
 /// Run a co-simulation in the window `view` to its end: `passes` arrive, then the end.
 fn co_simulate(
     view: &Entity<HrwWindow>,

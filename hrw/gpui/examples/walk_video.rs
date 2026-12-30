@@ -259,7 +259,7 @@ fn grow(film: &mut Film, scenario: &Path, walk: &Path) {
         .expect("the recording reads");
     film.update(|w, cx| {
         w.session.pacing = run.pacing;
-        w.session.cosimulate().expect("it starts");
+        w.session.cosimulate(None).expect("it starts");
         w.show(Tab::Stage(StageKind::Simulation), Some("Plots"), cx);
     });
     let frames = (GROWING * film.pace * FPS as f64) as usize;
