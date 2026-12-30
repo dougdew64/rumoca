@@ -238,7 +238,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**91 modules, 96,011 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**91 modules, 96,120 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -278,12 +278,12 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `spyplot.rs` | 786 |
 | `tarjan_anim.rs` | 744 |
 | `pantelides_ladder.rs` | 741 |
+| `stack_map.rs` | 732 |
 | `plot_labels.rs` | 714 |
 | `expr_format.rs` | 672 |
 | `reduction_anim.rs` | 671 |
 | `asking.rs` | 668 |
 | `arch_doc.rs` | 628 |
-| `stack_map.rs` | 623 |
 | `compiled.rs` | 622 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
@@ -333,5 +333,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **96,011** |
+| **total** | **96,120** |
 <!-- END GENERATED module-sizes -->

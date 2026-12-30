@@ -359,7 +359,10 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >
 > **What IS live: C++ and Linux first, practised by writing controllers** *(Doug, 2026-12-30)*: his
 > new job is embedded software development. Controller development is the destination after it, which
-> Purdue supports, then VVUQ. Steps 1 and 3 come as a controller's questions reach them. A question about a
+> Purdue supports, then VVUQ. Steps 1 and 3 come as a controller's questions reach them.
+> **Features come from the map's reviews**: the three-part test for each idea, agreed with him a layer
+> at a time (tables in [`docs/stack-map.md`](docs/stack-map.md)). C++ and Linux are reviewed; a
+> walk of a **realtime** run is the first feature to design from them. A question about a
 > controller's run may go down the whole stack: control, Modelica, Rumoca, numerical methods, the
 > textbook. Beside it runs his front-to-back foundational study, calculus and differential
 > equations now. **Neither mode is enough alone**: [`docs/working-with-doug.md`](docs/working-with-doug.md),

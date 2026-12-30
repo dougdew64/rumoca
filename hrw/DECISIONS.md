@@ -8702,5 +8702,6 @@ increase?'"* (`ideas.md` #90.)
   what he does not** (Doug). Documents were reworded to match; git history is left as it is.
 - **2026-12-30: the map's green is Doug's to give** (charter v1.38). Claude had marked 48 of 74 ideas
   as shown, often because code that uses the idea existed. Now `support` is only a proposal, drawn
-  gray, and a cell turns green when it carries the day Doug agreed (`stack_map::Idea::agreed`). The
+  gray, and a cell's color follows from its review (`stack_map::Review`): the three-part test, agreed with Doug
+  a layer at a time and printed as a table in the document. C++ and Linux came first: none of 17 is green. The
   destinations are in the charter; the map does not yet say which ideas each one needs.
