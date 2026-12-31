@@ -20,12 +20,15 @@ public:
 
     // One control step: the command to apply for the next dt seconds.
     //
-    // u = kp*e + integral, clamped to the limits, where integral accumulates ki*e*dt.
+    // u = kp*e + integral, clamped to the limits; the integral accumulates ki*e*dt, except:
     //
-    // Anti-windup by conditional integration: while the output is pinned at a limit and the
-    // error would push it further past that limit, the integral is frozen. Without this the
-    // integral keeps growing while the pump is already flat out, and the level overshoots
-    // badly once it finally gets there ("integrator windup").
+    //   kp*e + integral is     below the setpoint (e > 0)     above it (e < 0)
+    //   above u_max            u_max,  integral FROZEN        u_max,  integral falls
+    //   within the limits      as is,  integral rises         as is,  integral falls
+    //   below u_min            u_min,  integral rises         u_min,  integral FROZEN
+    //
+    // That is anti-windup. Unfrozen, the integral would keep growing while the pump is
+    // already flat out, and the level would overshoot badly once it got there.
     double update(double setpoint, double measurement, double dt) {
         const double error = setpoint - measurement;
         const double candidate = integral_ + gains_.ki * error * dt;
@@ -40,9 +43,8 @@ public:
         return u;
     }
 
-    // Bumpless transfer: when the operator hands control back from manual, set the
-    // integral so that the controller's next output equals the command the operator left
-    // the pump at. Without this, the output jumps to whatever the stale integral gives.
+    // Bumpless transfer, on the way back from manual: set the integral so that the next output
+    // equals the command the operator left. A stale integral would make the output jump.
     void take_over_from(double manual_command, double setpoint, double measurement) {
         const double u = std::clamp(manual_command, gains_.u_min, gains_.u_max);
         integral_ = u - gains_.kp * (setpoint - measurement);

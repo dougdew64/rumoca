@@ -8714,3 +8714,7 @@ increase?'"* (`ideas.md` #90.)
   starts its timer at the first Sensor.
 - **2026-12-30: the walk chooser lists drafts never published**, marked as drafts (Doug), so a new
   walk is read in HRW before it is published. An export leaves them out unless one is open.
+- **2026-12-31: example code draws what is hard to see** (Doug: a picture of the loop helped far
+  more than paragraphs did). Both tank controllers were redrawn, comments only. Each diagram was
+  checked by seeing it happen in a run, which corrected an old comment: the log's `inflow` is what
+  the plant just used in lockstep, and may be newer than that in realtime. Rule: `CLAUDE.md`.

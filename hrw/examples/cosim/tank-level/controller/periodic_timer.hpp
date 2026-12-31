@@ -1,14 +1,21 @@
 // A periodic timer, the way an embedded control task keeps its rate on Linux.
 //
-// Each cycle sleeps until an absolute deadline (clock_nanosleep with TIMER_ABSTIME on
-// CLOCK_MONOTONIC), and the next deadline is the last one plus the period, not "now plus
-// the period". So time spent computing, or a late wake-up, never pushes later cycles
-// back: the error does not accumulate. Sleeping for a relative interval would drift by
-// the computation time every cycle.
+// The deadlines are fixed, one period apart. Here one cycle of a 100 ms loop takes 250 ms
+// (= is the loop at work, . is wait() asleep):
 //
-// How late each wake-up was (the jitter) is measured against the deadline. On a desktop
-// kernel it is typically tens of microseconds and occasionally milliseconds; SCHED_FIFO
-// priority and a PREEMPT_RT kernel are what bring the worst case down on a real target.
+//   deadline (ms)   300       400       500       600       700
+//                    |         |         |         |         |
+//   the loop         =========================.....=.........=
+//                                             ^    ^
+//                       400 and 500 have passed    asleep until 600:
+//                       no sleep: 150, 50 late     0 late
+//
+// So the loop runs without a pause until it has caught up, and after a miss "late" means
+// how far behind the loop is, not how late a wake-up was. Sleeping "100 ms from now" instead
+// would add each delay to every later cycle.
+//
+// Wake-ups are late too: on a desktop kernel by tens of microseconds, occasionally by
+// milliseconds. SCHED_FIFO and a PREEMPT_RT kernel bring down the worst case.
 #pragma once
 
 #include <time.h>
@@ -23,11 +30,10 @@ public:
         clock_gettime(CLOCK_MONOTONIC, &deadline_);
     }
 
-    // Sleep until the next deadline. Returns how late the wake-up was, in microseconds.
+    // Sleep until the next deadline, unless it has passed. Returns how late, in microseconds.
     std::int64_t wait() {
         advance(deadline_, period_);
-        // clock_nanosleep returns EINTR if a signal interrupts it; the deadline is absolute,
-        // so sleeping again to the same deadline is correct.
+        // EINTR: a signal interrupted the sleep. The deadline is absolute, so sleep to it again.
         while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &deadline_, nullptr) == EINTR) {
         }
         timespec now{};
