@@ -2,12 +2,9 @@
 // loop. This is the tank's stand-in for an RBMK operator's panel (withdraw or insert rods,
 // press AZ-5): the operator acts whenever they like, and the loop keeps its period.
 
-// The terminal is borrowed from the shell (RAII). The constructor saves its settings and
-// switches to key mode: keys arrive at once, without Enter or echo. Giving it back:
-//
-//   return, or an exception main catches --> destructor runs --> settings restored
-//   Ctrl-C: a signal kills the program   --> it does not     --> still in key mode
-//                                            (bash repairs that; else type `stty sane`)
+// The terminal is put in non-canonical mode (each key arrives at once, without Enter)
+// with echo off, and restored when the console is destroyed (RAII), even when the program
+// leaves through an exception. ISIG is left on, so Ctrl-C still stops the program.
 
 #pragma once
 
@@ -19,7 +16,8 @@
 
 class OperatorConsole {
 public:
-    // Only when standard input is a terminal; otherwise key() never returns a key.
+    // Takes over the terminal only when standard input is one; otherwise (input piped,
+    // or run by a script) the console is inactive and key() never returns a key.
     OperatorConsole() {
         if (::isatty(STDIN_FILENO) == 0 || ::tcgetattr(STDIN_FILENO, &saved_) != 0) {
             return;

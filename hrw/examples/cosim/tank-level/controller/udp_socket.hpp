@@ -1,17 +1,6 @@
 // A UDP socket that listens on one address and sends to another: the controller's end of
-// Rumoca's [transport.udp] pair. Errors become exceptions carrying errno's text.
-//
-// Who closes the descriptor (RAII):
-//
-//   socket()  -- fails --> nothing to close; throw
-//      |
-//   bind()    -- fails --> the constructor closes it, then throws: the destructor of an
-//      |                   object that was never finished does not run
-//   connect() -- fails --> the same
-//      |
-//   object finished -----> ~UdpSocket closes it, on a return or an exception
-//
-// One gap: an address that is not IPv4 throws after socket(), and nobody closes it.
+// Rumoca's [transport.udp] pair. Plain POSIX sockets, wrapped so the descriptor is closed
+// exactly once (RAII), with errors reported as exceptions carrying errno's text.
 #pragma once
 
 #include <arpa/inet.h>
@@ -31,9 +20,10 @@
 
 class UdpSocket {
 public:
-    // Connecting a UDP socket sends nothing. It fixes the destination, so only that address
-    // is heard from (Rumoca answers from the socket it listens on), and the kernel then
-    // reports a datagram that reached no socket there: see refused().
+    // Bind to listen_ip:listen_port, and connect to send_ip:send_port. Connecting a UDP socket
+    // sends nothing. It fixes the destination, so only that address is heard from (Rumoca
+    // answers from the socket it listens on), and it makes the kernel report a datagram that
+    // reached no socket there, which an unconnected socket is not told: see refused().
     UdpSocket(const std::string& listen_ip, std::uint16_t listen_port,
               const std::string& send_ip, std::uint16_t send_port) {
         fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
@@ -76,13 +66,15 @@ public:
         }
     }
 
-    // Whether no socket was open where the last datagram went. receive() is what finds it
-    // out; main.cpp draws how, above its call.
+    // Whether the last datagram sent reached no one, because no socket was open at the
+    // destination. The kernel says so after the send, so receive() is what finds it out.
     bool refused() const { return refused_; }
 
-    // Wait up to `timeout` (0: for ever) for one datagram. Returns its size, or nothing: on
-    // timeout, or at once when refused(). The kernel truncates a datagram larger than
-    // `buffer`; the caller's check then rejects it.
+    // Wait up to `timeout` for one datagram. Returns its size, or nothing: on timeout, or at
+    // once when the last datagram sent was refused(). A timeout of 0 waits for ever
+    // (SO_RCVTIMEO's own meaning of 0).
+    // A datagram larger than `buffer` is truncated by the kernel; the caller's size check
+    // will then reject it.
     std::optional<std::size_t> receive(std::span<std::uint8_t> buffer,
                                        std::chrono::milliseconds timeout) {
         if (refused_) {
@@ -94,7 +86,8 @@ public:
         if (::setsockopt(fd_, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv) < 0) {
             fail("setsockopt SO_RCVTIMEO");
         }
-        // EINTR: a debugger's Pause interrupted the wait (signal(7)). Wait again.
+        // recv with a timeout returns EINTR when the process was paused and resumed, as a
+        // debugger's Pause does (signal(7)). Nothing went wrong, so wait again.
         ssize_t n = 0;
         do {
             n = ::recv(fd_, buffer.data(), buffer.size(), 0);

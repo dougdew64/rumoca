@@ -77,12 +77,6 @@ how he learns, which nothing else in this repository carries. The short form:
   success metric is his understanding, not feature count.
 - **Every change ships with tests, comments and doc updates**, unasked. **The source is itself
   a learning artifact**, so clean commented code ranks with the explanations, not below them.
-- **In HRW's example code, draw what is hard to see** *(Doug, 2026-12-31)*: a small text diagram
-  in a comment for the order of a cycle and its ways out, what crosses between programs, a missed
-  deadline, who releases a resource. The diagram replaces the paragraph; the reasons stay in
-  words; simple code gets neither. **A diagram that no longer matches its code is a bug, fixed in
-  the same commit as the code.** Code too tangled to draw is reported, not drawn around. Models:
-  `examples/cosim/tank-level/controller/`.
 - **Learning over polish**; **when building, prefer Rust over VS Code extension code** —
   a tie-breaker about where Claude builds well, **never** about where a feature belongs, since
   HRW causes questions and never answers them (rescoped 2026-11-07); **token cost is not a
