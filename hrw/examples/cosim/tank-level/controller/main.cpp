@@ -1,23 +1,28 @@
-// The tank-level controller: the C++ half of a lockstep co-simulation with Rumoca.
+// The tank-level controller: the C++ half of a co-simulation with Rumoca.
 //
-// Rumoca runs the plant (TankLevel.mo) and, in lockstep mode, repeats one cycle per step:
-//
-//     wait for a Command  ->  set q_in from it  ->  advance the plant dt  ->  send a Sensor
-//
-// This program is the other half of that cycle:
+// Rumoca runs the plant (TankLevel.mo). This program does not know which pacing Rumoca was
+// given (`mode` in rumoca-scenario.toml), and its own loop is the same under each:
 //
 //     send a Command  ->  wait for the Sensor  ->  compute the next Command  ->  send it ...
 //
-// Because Rumoca waits for a Command before its first step, the controller must speak
-// first, before it has measured anything; that first command is u = 0 (pump off) and holds
-// for the first step only. After that, the command applied over each step is computed from
-// the level at the start of that step: a sample-and-hold controller, which is what an
-// embedded controller running at 10 Hz is.
+// The plant's cycle does depend on the pacing. The two that suit a controller are:
 //
-// Time comes from the plant. In lockstep there is no wall clock: the plant takes exactly dt
-// per step however long either side spends computing, so the controller reads time from each
-// Sensor rather than from a clock of its own. (Rumoca's "realtime" mode is the other choice:
-// the plant keeps wall-clock pace and a slow controller simply misses steps.)
+//     lockstep:  wait for a Command  ->  set q_in from it  ->  advance dt  ->  send a Sensor
+//     realtime:  set q_in from the newest Command, or keep the old q_in if none has come
+//                ->  advance dt  ->  send a Sensor  ->  sleep for what is left of the period
+//
+// The controller speaks first, before it has measured anything, because in lockstep Rumoca
+// waits for a Command before its first step. That first command is u = 0 (pump off).
+//
+// In lockstep the command applied over each step is computed from the level at the start of
+// that step: a sample-and-hold controller, which is what an embedded controller running at
+// 10 Hz is. In realtime nothing guarantees that: a command that misses its step can only
+// act on a later one.
+//
+// Time comes from the plant: the controller reads it from each Sensor, not from a clock of
+// its own. In lockstep the plant takes exactly dt per step however long either side spends
+// computing. In realtime Rumoca aims to keep the plant level with the wall clock, and does
+// not wait for a slow controller.
 //
 // Settings, from the environment, so a terminal or a launcher can set them:
 //
