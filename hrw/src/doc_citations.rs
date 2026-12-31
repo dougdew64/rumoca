@@ -3369,4 +3369,112 @@ mod tests_orphaned_docs {
         assert_eq!(counts.get("c"), Some(&(0, 1)), "undocumented, but counted");
         assert_eq!(counts.get("D"), None, "`impl` is not an item declaration");
     }
+
+    /// One of the JSON blocks of `examples/cosim/timelines.html`.
+    fn timelines(block: &str) -> serde_json::Value {
+        let page = crate::manifest_path!("examples", "cosim", "timelines.html");
+        let page = std::fs::read_to_string(page).unwrap();
+        let opening = format!(r#"<script type="application/json" id="{block}">"#);
+        let (_, rest) = page.split_once(&opening).unwrap();
+        serde_json::from_str(rest.split_once("</script>").unwrap().0).unwrap()
+    }
+
+    /// The links to a moment of the timelines page (`timelines.html#scenario/moment`) in
+    /// `text` that lead to no moment the page has.
+    fn lost_moments(text: &str, runs: &serde_json::Value) -> Vec<String> {
+        text.split("timelines.html#")
+            .skip(1)
+            .filter_map(|rest| {
+                let end = rest.find(|c: char| !(c.is_alphanumeric() || "/-_".contains(c)));
+                let link = &rest[..end.unwrap_or(rest.len())];
+                let (scenario, name) = link.split_once('/')?;
+                let moments = runs[scenario]["moments"].as_array();
+                let found = moments.is_some_and(|m| m.iter().any(|m| m["name"] == name));
+                (!found).then(|| link.to_owned())
+            })
+            .collect()
+    }
+
+    /// **A link to a moment of the timelines page leads there**, in every document, walk and
+    /// example. A new recording that lost a moment fails here, with the link that named it.
+    #[test]
+    fn links_to_a_moment_of_the_timelines_resolve() {
+        let runs = timelines("runs");
+        let good = "see (timelines.html#frozen/first-missed-deadline), timelines.html#frozen.";
+        assert!(lost_moments(good, &runs).is_empty());
+        let bad = "timelines.html#frozen/tenth-missed-deadline timelines.html#nowhere/reads-S8";
+        assert_eq!(lost_moments(bad, &runs).len(), 2, "both lead nowhere");
+
+        fn check(dir: &std::path::Path, runs: &serde_json::Value, lost: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if path.file_name().is_some_and(|name| name != "build") {
+                        check(&path, runs, lost);
+                    }
+                } else if let Ok(text) = std::fs::read_to_string(&path) {
+                    let here = lost_moments(&text, runs);
+                    lost.extend(here.iter().map(|l| format!("{}: {l}", path.display())));
+                }
+            }
+        }
+        let mut lost = Vec::new();
+        for dir in ["docs", "walks", "examples"] {
+            check(
+                &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(dir),
+                &runs,
+                &mut lost,
+            );
+        }
+        assert!(lost.is_empty(), "no such moment: {lost:#?}");
+    }
+
+    /// **The loop the timelines page shows is `tank-level`'s loop**, with its line numbers.
+    #[test]
+    fn the_timelines_show_the_loop_as_it_is() {
+        let shown = timelines("loop");
+        let source =
+            crate::manifest_path!("examples", "cosim", "tank-level", "controller", "main.cpp");
+        let source = std::fs::read_to_string(source).unwrap();
+        let first = shown["first"].as_u64().unwrap() as usize;
+        let lines = shown["lines"].as_array().unwrap();
+        assert!(lines.len() > 50, "{}", lines.len());
+        for (n, (line, now)) in lines.iter().zip(source.lines().skip(first - 1)).enumerate() {
+            assert_eq!(
+                line.as_str(),
+                Some(now),
+                "line {}: main.cpp changed; in examples/cosim run `python3 record_timelines.py \
+                 --loop`, and record the scenarios again if the loop now behaves differently",
+                first + n
+            );
+        }
+    }
+
+    /// **The timelines page quotes lines that are in the tank controllers.** Its pictures are
+    /// recorded, but the code beside them is copied, so a changed loop must fail here. `…`
+    /// stands for what a quotation leaves out; spaces do not count, since Doug's copy is
+    /// spaced his way. Only `tank-level` can be slowed (`TANK_SLOW_MS`).
+    #[test]
+    fn the_timelines_quote_the_controller() {
+        let cosim = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/cosim");
+        let quoted: std::collections::BTreeMap<String, [String; 2]> =
+            serde_json::from_value(timelines("code")).unwrap();
+        assert!(quoted.len() > 10, "{}", quoted.len());
+        let bare = |text: &str| text.split_whitespace().collect::<String>();
+        for tank in ["tank-level", "tank-level-2"] {
+            let source = cosim.join(tank).join("controller/main.cpp");
+            let source = bare(&std::fs::read_to_string(source).unwrap());
+            assert!(source.contains("timelines.html"), "{tank} links the page");
+            for (name, [line, _]) in &quoted {
+                if name == "slow" && tank == "tank-level-2" {
+                    continue;
+                }
+                let mut from = 0;
+                for piece in line.split('…').map(bare) {
+                    let at = source[from..].find(&piece);
+                    from += at.unwrap_or_else(|| panic!("{tank} has no {name}: {piece}"));
+                }
+            }
+        }
+    }
 }

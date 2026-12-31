@@ -1,5 +1,10 @@
 // The tank-level controller: the C++ half of a co-simulation with Rumoca.
 //
+// This loop behaves differently in different situations. ../../timelines.html draws them from
+// recorded runs (open it in a browser):
+// lockstep unpaced and paced, controller first, plant frozen, Rumoca crashed or stopped, Ctrl-C,
+// manual, realtime early and late.
+//
 // Rumoca runs the plant (TankLevel.mo). This program does not know which pacing Rumoca was
 // given (`mode` in rumoca-scenario.toml), and its own loop is the same under each:
 //
@@ -51,6 +56,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -171,6 +177,21 @@ const tank::Sensor* read_sensor(std::span<const std::uint8_t> datagram) {
     return flatbuffers::GetRoot<tank::Sensor>(datagram.data());
 }
 
+// Ctrl-C only sets this flag, and the loop ends when it sees it: little else is allowed in a
+// signal handler, and returning from main is what writes the log and restores the terminal.
+volatile std::sig_atomic_t stop_requested = 0;
+
+extern "C" void on_ctrl_c(int) { stop_requested = 1; }
+
+void catch_ctrl_c() {
+    struct sigaction action {};
+    action.sa_handler = on_ctrl_c;
+    // Once only, so a second Ctrl-C kills a program that is stuck. No SA_RESTART, so that a
+    // waiting receive() is interrupted.
+    action.sa_flags = SA_RESETHAND;
+    ::sigaction(SIGINT, &action, nullptr);
+}
+
 }  // namespace
 
 int main() try {
@@ -181,6 +202,7 @@ int main() try {
     const std::chrono::milliseconds patience(
         static_cast<long>(std::max(0.0, setting("TANK_TIMEOUT_MS", 1000.0))));
 
+    catch_ctrl_c();
     UdpSocket socket(kHost, kListenPort, kHost, kPlantPort);
     PiController controller(kGains);
     OperatorConsole console;
@@ -220,8 +242,13 @@ int main() try {
         // Until the plant answers, wait for ever: Rumoca may be compiling, or held at a
         // breakpoint. When nothing is listening yet, receive() returns at once.
         const auto received =
-            socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(0));
+            socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(0),
+                           stop_requested);
         if (!received) {
+            if (stop_requested != 0) {
+                std::cout << "\nStopped by Ctrl-C; wrote controller.csv.\n";
+                return 0;
+            }
             // Before the first Sensor, nothing received means Rumoca was not listening when the
             // first Command went out, and UDP does not queue for a socket that does not exist.
             // Both sides would then wait forever, so send the command again.
@@ -280,11 +307,13 @@ int main() try {
         }
         setpoint = op.setpoint.value_or(scheduled_setpoint(t));
 
-        // `inflow` here is still the command that was applied over the step that just ended.
+        // `inflow` here is still the command the previous cycle sent. In lockstep the plant
+        // applied it over the step that just ended; in realtime it may have come too late for
+        // that step, and the plant then used an older one.
         csv << t << ',' << step << ',' << setpoint << ',' << level << ',' << inflow << ','
             << (op.manual ? "manual" : "auto") << ',' << late_us << '\n';
 
-        if (op.quit || (duration > 0.0 && t >= duration)) {
+        if (op.quit || stop_requested != 0 || (duration > 0.0 && t >= duration)) {
             std::cout << "Done at t = " << t << " s; wrote controller.csv.";
             if (timer) {
                 std::cout << " Latest wake-up: " << worst_late_us << " us late at worst.";

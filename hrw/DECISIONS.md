@@ -8714,3 +8714,9 @@ increase?'"* (`ideas.md` #90.)
   starts its timer at the first Sensor.
 - **2026-12-30: the walk chooser lists drafts never published**, marked as drafts (Doug), so a new
   walk is read in HRW before it is published. An export leaves them out unless one is open.
+- **2026-12-31: the tank controllers' loop is explained by timelines, not by diagrams in comments**
+  (Doug tried the comments and had them reverted). `examples/cosim/timelines.html` draws one
+  recorded run per situation; `record_timelines.py` records both programs with `strace`, because
+  HRW's own recording has the plant's passes but cannot see the controller waiting.
+  **A link names a moment by what happens** (`timelines.html#frozen/first-missed-deadline`), so
+  links survive a new recording, and `doc_citations` fails on one that does not.

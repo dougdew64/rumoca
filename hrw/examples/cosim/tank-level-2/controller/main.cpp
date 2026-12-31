@@ -1,5 +1,10 @@
 // The tank-level-2 controller: the C++ half of a lockstep cosimulation with Rumoca.
 
+// This loop behaves differently in different situations. ../../timelines.html draws them from
+// recorded runs (open it in a browser):
+// lockstep unpaced and paced, controller first, plant frozen, Rumoca crashed or stopped, Ctrl-C,
+// manual, realtime early and late.
+
 // Rumoca runs the plant (TankLevel2.mo) and, in lockstep mode, repeats one cycle per step:
 //
 //      wait for a command -> set q_in from it -> advance the plant dt -> send a Sensor
@@ -17,7 +22,8 @@
 // Time comes from the plant. In lockstep there is no wall clock: the plant takes exactly dt
 // per step however long either side spends computing, so the controller reads time from each
 // Sensor rather than from a clock of its own. (Rumoca's "realtime" mode is the other choice:
-// the plant keeps wall-clock pace and a slow controller simply misses steps.)
+// the plant keeps wall-clock pace and does not wait for the controller, so a command that
+// misses its step can only act on a later one.)
 
 // Settings, from the environment, so a terminal or a launcher can set them:
 //
@@ -43,6 +49,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -77,7 +84,7 @@ double scheduled_setpoint(double t) {
     return 0.7;
 }
 
-// Gains for this plant. Around a 1 m level, the tank behaves like a first-order lage with a
+// Gains for this plant. Around a 1 m level, the tank behaves like a first-order lag with a
 // time constant of about A / (k / (2*sqrt(h))) = 2 / 0.2 = 10 s; these gains bring it to
 // a new setpoint in a few seconds without much overshoot. The pump delivers 0 to 1 m3/s.
 constexpr PiController::Gains kGains{.kp = 2.0, .ki = 0.4, .u_min = 0.0, .u_max = 1.0};
@@ -166,6 +173,21 @@ const tank::Sensor* read_sensor(std::span<const std::uint8_t> datagram) {
     return flatbuffers::GetRoot<tank::Sensor>(datagram.data());
 }
 
+// Ctrl-C only sets this flag, and the loop ends when it sees it: little else is allowed in a
+// signal handler, and returning from main is what writes the log and restores the terminal.
+volatile std::sig_atomic_t stop_requested = 0;
+
+extern "C" void on_ctrl_c(int) { stop_requested = 1; }
+
+void catch_ctrl_c() {
+    struct sigaction action {};
+    action.sa_handler = on_ctrl_c;
+    // Once only, so a second Ctrl-C kills a program that is stuck. No SA_RESTART, so that a
+    // waiting receive() is interrupted.
+    action.sa_flags = SA_RESETHAND;
+    ::sigaction(SIGINT, &action, nullptr);
+}
+
 } // namespace
 
 int main() try {
@@ -175,14 +197,12 @@ int main() try {
     // Never negative: the socket would refuse it.
     const std::chrono::milliseconds patience(static_cast<long>(std::max(0.0, setting("TANK_TIMEOUT_MS", 1000.0))));
 
+    catch_ctrl_c();
     UdpSocket socket(kHost, kListenPort, kHost, kPlantPort);
     PiController controller(kGains);
     OperatorConsole console;
     Operator op;
-    std::optional<PeriodicTimer> timer;
-    if (period_ms > 0.0) {
-        timer.emplace(std::chrono::microseconds(static_cast<long>(period_ms * 1000.0)));
-    }
+    std::optional<PeriodicTimer> timer; // started by the first Sensor, below
 
     std::ofstream csv("controller.csv");
     csv << "time,step,setpoint,level,inflow,mode,late_us\n";
@@ -190,7 +210,7 @@ int main() try {
     if (console.active()) {
         std::cout << "Keys: + - setpoint, a schedule, m manual/auto, u d manual pump, q quit\n";
     }
-    if (timer) {
+    if (period_ms > 0.0) {
         std::cout << "Pacing each cycle to " << period_ms << " ms.\n";
     }
 
@@ -213,8 +233,12 @@ int main() try {
     while (true) {
         // Until the plant answers, wait for ever: Rumoca may be compiling, or held at a
         // breakpoint. When nothing is listening yet, receive() returns at once.
-        const auto received = socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(0));
+        const auto received = socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(0), stop_requested);
         if (!received) {
+            if (stop_requested != 0) {
+                std::cout << "\nStopped by Ctrl-C; wrote controller.csv.\n";
+                return 0;
+            }
             // Before the first Sensor, nothing received means Rumoca was not listening when the
             // first Command went out, and UDP does not queue for a socket that does not exist.
             // Both sides would then wait forever, so send the command again, once a second.
@@ -234,6 +258,11 @@ int main() try {
                       << previous_step << "; did Rumoca stop? (TANK_TIMEOUT_MS=0 waits forever)\n";
             return 1;
         }
+        // The first deadline is counted from the first Sensor. Counted from when this program
+        // started, the time spent waiting for Rumoca would make every cycle late.
+        if (!heard_from_plant && period_ms > 0.0) {
+            timer.emplace(std::chrono::microseconds(static_cast<long>(period_ms * 1000.0)));
+        }
         heard_from_plant = true;
 
         const tank::Sensor* sensor = read_sensor({buffer.data(), *received});
@@ -251,7 +280,7 @@ int main() try {
         const double level = sensor->level();
         double setpoint = op.setpoint.value_or(scheduled_setpoint(t));
 
-        // The operators's keys, all that arrived since the last cycle
+        // The operator's keys, all that arrived since the last cycle
          while (const auto key = console.key()) {
             const std::string said = apply_key(*key, op, controller, setpoint, level, inflow);
             if (!said.empty()) {
@@ -260,10 +289,12 @@ int main() try {
          }
          setpoint = op.setpoint.value_or(scheduled_setpoint(t));
 
-         // 'inflow' here is still the command that was applied over the step that just ended
+         // 'inflow' here is still the command the previous cycle sent. In lockstep the plant
+         // applied it over the step that just ended; in realtime it may have come too late for
+         // that step, and the plant then used an older one.
          csv << t << ',' << step << ',' << setpoint << ',' << level << ',' << inflow << ',' << (op.manual ? "manual" : "auto") << ',' << late_us << '\n';
 
-         if (op.quit || (duration > 0.0 && t >= duration)) {
+         if (op.quit || stop_requested != 0 || (duration > 0.0 && t >= duration)) {
             std::cout << "Done at t = " << t << " s; wrote controller.csv.";
             if (timer) {
                 std::cout << " Latest wake-up: " << worst_late_us << " us late at worst.";

@@ -12,6 +12,7 @@
 
 #include <cerrno>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -27,18 +28,18 @@ public:
     // reached no socket there, which an unconnected socket is not told: see refused().
     UdpSocket(const std::string& listen_ip, std::uint16_t listen_port,
               const std::string& send_ip, std::uint16_t send_port) {
+        const sockaddr_in local = address(listen_ip, listen_port);
+        const sockaddr_in destination = address(send_ip, send_port);
         fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
         if (fd_ < 0) {
             fail("socket");
         }
-        const sockaddr_in local = address(listen_ip, listen_port);
         if (::bind(fd_, reinterpret_cast<const sockaddr*>(&local), sizeof local) < 0) {
             const int bind_errno = errno; // read it before close() can overwrite it
             ::close(fd_);
             throw std::runtime_error("bind " + listen_ip + ":" + std::to_string(listen_port) +
                                      ": " + std::strerror(bind_errno));
         }
-        const sockaddr_in destination = address(send_ip, send_port);
         if (::connect(fd_, reinterpret_cast<const sockaddr*>(&destination), sizeof destination) < 0) {
             const int connect_errno = errno;
             ::close(fd_);
@@ -71,9 +72,11 @@ public:
     // destination. The kernel says so after the send, so receive() is what finds it out.
     bool refused() const { return refused_; }
 
-    // Wait up to `timeout` for one datagram. Returns its size, or nothing: on timeout, or at
-    // once when the last datagram sent was refused(). A timeout of 0 waits for ever.
-    std::optional<std::size_t> receive(std::span<std::uint8_t> buffer, std::chrono::milliseconds timeout) {
+    // Wait up to `timeout` for one datagram. Returns its size, or nothing: on timeout, when a
+    // signal sets `stop`, or at once when the last datagram sent was refused(). A timeout of 0
+    // waits for ever.
+    std::optional<std::size_t> receive(std::span<std::uint8_t> buffer, std::chrono::milliseconds timeout,
+                                       const volatile std::sig_atomic_t& stop) {
         if (refused_) {
             return std::nullopt;
         }
@@ -84,13 +87,14 @@ public:
             fail("setsockopt SO_RCVTIMEO");
         }
         // recv with a timeout returns EINTR when the process was paused and resumed, as a
-        // debugger's Pause does(signal(7)). Nothing went wrong, so wait again.
+        // debugger's Pause does(signal(7)). Nothing went wrong, so wait again,
+        // unless the signal set `stop`.
         ssize_t n = 0;
         do {
             n = ::recv(fd_, buffer.data(), buffer.size(), 0);
-        } while (n < 0 && errno == EINTR);
+        } while (n < 0 && errno == EINTR && stop == 0);
         if (n < 0) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
                 return std::nullopt;
             }
             if (errno == ECONNREFUSED) {
