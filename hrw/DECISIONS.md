@@ -8720,3 +8720,5 @@ increase?'"* (`ideas.md` #90.)
   HRW's own recording has the plant's passes but cannot see the controller waiting.
   **A link names a moment by what happens** (`timelines.html#frozen/first-missed-deadline`), so
   links survive a new recording, and `doc_citations` fails on one that does not.
+  Every scenario has such moments. **A walk opens the page with `hrw://page/…#scenario/moment`**, and
+  the walk's own check refuses a moment that the page lacks: the walk leads, the page is explored.

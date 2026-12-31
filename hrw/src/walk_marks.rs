@@ -680,6 +680,13 @@ pub fn render(
                 }),
                 crate::compile_report::inline_marks(&escape(text))
             ),
+            // Only HRW's window opens a page: this report holds no absolute path, and a
+            // browser is not something the extension opens.
+            Link::Page { url, text } => format!(
+                "<span title=\"{}: opens from HRW's window\">{}</span>",
+                escape(url),
+                crate::compile_report::inline_marks(&escape(text))
+            ),
             // Armed by the extension (`arm-breakpoint`), under the repository.
             Link::Breakpoint {
                 text, path, line, ..
@@ -722,6 +729,9 @@ pub enum Target {
         path: String,
         line: usize,
     },
+    /// `hrw://page/<path>#<scenario>/<moment>`: a web page of HRW's own, opened in the browser
+    /// at that moment (`bridge::resolve_page`).
+    Page,
 }
 
 /// What finds a link's target, or says why there is none: the report's data and the
@@ -753,6 +763,8 @@ enum Link {
         path: String,
         line: usize,
     },
+    /// `[[hrw://page/… | text]]`: a moment on one of HRW's web pages.
+    Page { url: String, text: String },
 }
 
 /// **The same prose as Markdown, for HRW's window**, which draws Markdown notes: the numbers
@@ -779,7 +791,9 @@ pub fn render_markdown(
             }
             // The window follows the link itself (`links::parse_hrw_link`): a place, or
             // the code opened in VS Code (`links::carry_outside`).
-            Link::Place { url, text, .. } | Link::Code { url, text, .. } => {
+            Link::Place { url, text, .. }
+            | Link::Code { url, text, .. }
+            | Link::Page { url, text } => {
                 format!("[{text}]({url})")
             }
             Link::Breakpoint { url, text, .. } => format!("[\u{23fa} {text}]({url})"),
@@ -925,6 +939,7 @@ fn resolve(
                 let (url, text) = (url.to_owned(), text.to_owned());
                 links.push(match target {
                     Target::Place(place) => Link::Place { url, text, place },
+                    Target::Page => Link::Page { url, text },
                     Target::Code { path, line } => Link::Code {
                         url,
                         text,
@@ -1191,6 +1206,7 @@ mod tests {
                 stage: "events".to_owned(),
                 path: vec!["roots".to_owned(), "0".to_owned()],
             })),
+            "hrw://page/x.html#frozen/late" => Ok(Target::Page),
             "hrw://src/crates/x/src/lib.rs#parse" => Ok(Target::Code {
                 path: "crates/x/src/lib.rs".to_owned(),
                 line: Some(12),
@@ -1217,6 +1233,11 @@ mod tests {
         );
         // A link into the code: an anchor naming the file under the repository and its
         // line on the page, and the `hrw://src` link itself in the window.
+        let page = "See [[hrw://page/x.html#frozen/late | the moment]].";
+        assert_eq!(
+            render_markdown(page, None, None, Some(&places)).unwrap(),
+            "See [the moment](hrw://page/x.html#frozen/late)."
+        );
         let code = "Parsed by [[hrw://src/crates/x/src/lib.rs#parse | `parse`]].";
         let html = render(code, None, None, Some(&places)).unwrap();
         assert!(

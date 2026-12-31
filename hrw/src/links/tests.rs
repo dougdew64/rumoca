@@ -41,6 +41,7 @@ fn link_verbs_declare_whether_they_need_a_model() {
     for link in [
         HrwLink::OpenDoc("upstream-issues.md".to_owned()),
         HrwLink::OpenSource("crates/rumoca-core/src/lib.rs#VarName".to_owned()),
+        HrwLink::OpenPage("examples/cosim/timelines.html".to_owned()),
         HrwLink::OpenNotebook("structural-vs-numerical-rank.nb".to_owned()),
         HrwLink::ArmBreakpoint("augment-entry".to_owned()),
         HrwLink::LoadModel("RcCircuit".to_owned()),
@@ -175,6 +176,15 @@ fn parse_hrw_link_src_keeps_a_deep_path_and_its_symbol() {
     // Open* verb; only emptiness is refused by the grammar.
     assert!(parse_hrw_link("hrw://src/").is_none());
     assert!(parse_hrw_link("hrw://src").is_none());
+}
+
+/// A page link keeps its path, its scenario and its moment, slashes and all.
+#[test]
+fn parse_hrw_link_page_keeps_its_moment() {
+    let target = "examples/cosim/timelines.html#frozen/first-missed-deadline";
+    let link = parse_hrw_link(&format!("hrw://page/{target}"));
+    assert_eq!(link, Some(HrwLink::OpenPage(target.to_owned())));
+    assert!(parse_hrw_link("hrw://page/").is_none());
 }
 
 #[test]

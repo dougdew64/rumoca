@@ -337,6 +337,11 @@ pub enum HrwLink {
     /// `generate_equality_equations` can be wired into the gate, while a claim about
     /// "graphs" never could.
     OpenSource(String),
+    /// `hrw://page/<path>[#<scenario>[/<moment>]]` — open one of HRW's own web pages **in the
+    /// browser**, at a moment of a recorded run when one is named (2026-12-31, for walks that
+    /// send the reader to `examples/cosim/timelines.html`). The path is from `hrw/`, and a
+    /// place the page does not have is refused ([`crate::bridge::resolve_page`]).
+    OpenPage(String),
     /// `hrw://systemmodeler/<Model>` — open a model in Wolfram System Modeler.
     ///
     /// **The adjudicator verb.** System Modeler is an independent Modelica
@@ -501,6 +506,7 @@ impl HrwLink {
             Self::OpenNotebook(_)
             | Self::OpenDoc(_)
             | Self::OpenSource(_)
+            | Self::OpenPage(_)
             | Self::OpenInSystemModeler(_) => false,
             // Arming a breakpoint targets Rumoca's source, not the model — and a reader
             // may well want the breakpoints in place *before* loading a model, which
@@ -583,6 +589,7 @@ impl HrwLink {
             Self::OpenNotebook(name) => format!("notebook/{name}"),
             Self::OpenDoc(name) => format!("doc/{name}"),
             Self::OpenSource(target) => format!("src/{target}"),
+            Self::OpenPage(target) => format!("page/{target}"),
             Self::OpenInSystemModeler(name) => format!("systemmodeler/{name}"),
             Self::ArmBreakpoint(name) => format!("breakpoint/{name}"),
             Self::ArmBreakpointInCode(target) => format!("breakpoint/src/{target}"),
@@ -706,6 +713,10 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
             let target = rest.join("/");
             (!target.is_empty()).then_some(HrwLink::OpenSource(target))
         }
+        ["page", rest @ ..] if !rest.is_empty() => {
+            let target = rest.join("/");
+            (!target.is_empty()).then_some(HrwLink::OpenPage(target))
+        }
         ["stage", stage, view, "node", path] => {
             let kind = StageKind::from_slug(stage)?;
             Some(HrwLink::PointAtNode(
@@ -796,6 +807,13 @@ pub fn carry_outside(
                  workspace, or the `#symbol` after it is not defined in that file, or \
                  `#line:` names text that is not on exactly one line"
             )),
+        },
+        // A `file:` URL rather than a path: only a URL can carry the place after the `#`.
+        HrwLink::OpenPage(target) => match bridge::resolve_page(target) {
+            Ok(url) => open_with_os(Path::new(&url))
+                .err()
+                .map(|e| format!("could not open {target}: {e}")),
+            Err(e) => Some(e),
         },
         // The OS association is what a double click in the file manager uses.
         HrwLink::OpenInSystemModeler(name) => match find(name) {

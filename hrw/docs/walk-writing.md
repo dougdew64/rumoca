@@ -125,6 +125,11 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 - `[[hrw://src/crates/rumoca-compile/src/parse.rs#expanded_document_source | the expansion]]`
   links Rumoca's code (a stage walk's, *Stage walks* below): a file under the repository and a
   symbol defined in it, both checked.
+- `[[hrw://page/examples/cosim/timelines.html#frozen/first-missed-deadline | that moment]]`
+  opens a page of recorded runs **in the browser**, at a named moment; the check refuses a moment
+  the page does not have. `python3 examples/cosim/record_timelines.py --at '#frozen/reads-S8'`
+  prints what the page holds there. The walk stays at its stop. Tell the reader what to look at,
+  and to come back.
 - `[[hrw://stage/SolveLowering/node/events.root_conditions | root condition 0]]` links a place
   in the compile. **Link stages by their HRW names** (`SolveLowering`, `IndexReduction`,
   `Events`, …), not by the stop keys; the node path is dotted, with `[i]` for an index.

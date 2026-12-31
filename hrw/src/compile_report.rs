@@ -1790,6 +1790,11 @@ fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Ta
                 line: found.line,
             });
         }
+        // **A moment on a page of recorded runs** (2026-12-31): refused unless the page has it.
+        Some(HrwLink::OpenPage(target)) => {
+            crate::bridge::resolve_page(&target)?;
+            return Ok(Target::Page);
+        }
         // **A breakpoint at a function** (`docs/ideas.md` #103): a Rust or C++ file under the
         // repository and a symbol defined in it, refused unless both resolve.
         Some(HrwLink::ArmBreakpointInCode(target)) => {
@@ -1804,8 +1809,8 @@ fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Ta
         }
         Some(_) => {
             return Err(
-                "a walk links to a stage, a node of one, code (`hrw://src/…`) or a breakpoint \
-                 (`hrw://breakpoint/src/…`)"
+                "a walk links to a stage, a node of one, code (`hrw://src/…`), a breakpoint \
+                 (`hrw://breakpoint/src/…`) or a page (`hrw://page/…`)"
                     .to_owned(),
             );
         }
@@ -7211,6 +7216,32 @@ pub(crate) mod tests {
         ] {
             assert!(place_of(&data, wrong).is_err(), "{wrong} was accepted");
         }
+    }
+
+    /// **A walk opens a page only at a moment the page has** (2026-12-31).
+    #[test]
+    fn a_walk_opens_a_page_only_at_a_moment_it_has() {
+        use crate::walk_marks::Target;
+        let place = |at: &str| {
+            let url = format!("hrw://page/examples/cosim/timelines.html{at}");
+            place_of(&serde_json::json!({}), &url)
+        };
+        for good in ["", "#frozen", "#frozen/first-missed-deadline"] {
+            assert!(matches!(place(good), Ok(Target::Page)), "{good}");
+        }
+        for wrong in ["#nowhere", "#frozen/no-such-moment"] {
+            assert!(place(wrong).is_err(), "{wrong} was accepted");
+        }
+        for wrong in [
+            "../Cargo.toml",
+            "examples/cosim/record_timelines.py",
+            "x.html",
+        ] {
+            assert!(crate::bridge::resolve_page(wrong).is_err(), "{wrong}");
+        }
+        let url = crate::bridge::resolve_page("examples/cosim/timelines.html#frozen/reads-S8");
+        let url = url.unwrap();
+        assert!(url.starts_with("file:///") && url.ends_with("timelines.html#frozen/reads-S8"));
     }
 
     /// **A walk's breakpoint goes only on code that is there, Rust or C++**

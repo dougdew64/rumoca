@@ -303,6 +303,58 @@ pub fn resolve_source(target: &str) -> Option<SourceTarget> {
     })
 }
 
+/// Whether a page of recorded runs has the place `at`: a scenario, or `scenario/moment`. The
+/// page keeps its runs as JSON in its `runs` block, each with its named `moments`.
+pub fn page_has(page: &str, at: &str) -> bool {
+    let runs = page
+        .split_once(r#"<script type="application/json" id="runs">"#)
+        .and_then(|(_, rest)| rest.split_once("</script>"))
+        .and_then(|(runs, _)| serde_json::from_str::<serde_json::Value>(runs).ok());
+    let (scenario, moment) = match at.split_once('/') {
+        Some((scenario, moment)) => (scenario, Some(moment)),
+        None => (at, None),
+    };
+    let Some(run) = runs.as_ref().and_then(|runs| runs.get(scenario)) else {
+        return false;
+    };
+    moment.is_none_or(|moment| {
+        let named = run["moments"].as_array();
+        named.is_some_and(|all| {
+            all.iter()
+                .any(|m| m["name"] == moment || m["also"] == moment)
+        })
+    })
+}
+
+/// Resolve `hrw://page/<path>[#<place>]`, an HTML file under `hrw/`, to the `file:` URL a
+/// browser opens; or say why it leads nowhere. **A place the page does not have is refused**:
+/// opening the page somewhere else would show the reader a moment the link did not mean.
+pub fn resolve_page(target: &str) -> Result<String, String> {
+    let (rel, at) = match target.split_once('#') {
+        Some((rel, at)) => (rel, Some(at)),
+        None => (target, None),
+    };
+    let found = rel
+        .ends_with(".html")
+        .then(|| resolve_source(&format!("hrw/{rel}")))
+        .flatten()
+        .ok_or_else(|| format!("no page `{rel}` (an .html file, by its path from hrw/)"))?;
+    let page = fs::read_to_string(&found.path).map_err(|e| format!("cannot read {rel}: {e}"))?;
+    if let Some(at) = at
+        && !page_has(&page, at)
+    {
+        return Err(format!("`{rel}` has no moment or scenario `{at}`"));
+    }
+    let path = found.path.display().to_string().replace('\\', "/");
+    let path = path
+        .replace('%', "%25")
+        .replace(' ', "%20")
+        .replace('#', "%23");
+    let root = if path.starts_with('/') { "" } else { "/" };
+    let at = at.map_or_else(String::new, |at| format!("#{at}"));
+    Ok(format!("file://{root}{path}{at}"))
+}
+
 /// Is this a C++ file, by its extension?
 fn is_cpp(path: &Path) -> bool {
     path.extension()

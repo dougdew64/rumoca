@@ -102,6 +102,7 @@ impl HrwWindow {
             | HrwLink::OpenNotebook(_)
             | HrwLink::OpenDoc(_)
             | HrwLink::OpenSource(_)
+            | HrwLink::OpenPage(_)
             | HrwLink::OpenInSystemModeler(_) => {}
         }
     }

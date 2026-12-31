@@ -3370,10 +3370,14 @@ mod tests_orphaned_docs {
         assert_eq!(counts.get("D"), None, "`impl` is not an item declaration");
     }
 
+    fn timelines_page() -> String {
+        let page = crate::manifest_path!("examples", "cosim", "timelines.html");
+        std::fs::read_to_string(page).unwrap()
+    }
+
     /// One of the JSON blocks of `examples/cosim/timelines.html`.
     fn timelines(block: &str) -> serde_json::Value {
-        let page = crate::manifest_path!("examples", "cosim", "timelines.html");
-        let page = std::fs::read_to_string(page).unwrap();
+        let page = timelines_page();
         let opening = format!(r#"<script type="application/json" id="{block}">"#);
         let (_, rest) = page.split_once(&opening).unwrap();
         serde_json::from_str(rest.split_once("</script>").unwrap().0).unwrap()
@@ -3381,16 +3385,14 @@ mod tests_orphaned_docs {
 
     /// The links to a moment of the timelines page (`timelines.html#scenario/moment`) in
     /// `text` that lead to no moment the page has.
-    fn lost_moments(text: &str, runs: &serde_json::Value) -> Vec<String> {
+    fn lost_moments(text: &str, page: &str) -> Vec<String> {
         text.split("timelines.html#")
             .skip(1)
             .filter_map(|rest| {
                 let end = rest.find(|c: char| !(c.is_alphanumeric() || "/-_".contains(c)));
                 let link = &rest[..end.unwrap_or(rest.len())];
-                let (scenario, name) = link.split_once('/')?;
-                let moments = runs[scenario]["moments"].as_array();
-                let found = moments.is_some_and(|m| m.iter().any(|m| m["name"] == name));
-                (!found).then(|| link.to_owned())
+                let named = link.contains('/');
+                (named && !crate::bridge::page_has(page, link)).then(|| link.to_owned())
             })
             .collect()
     }
@@ -3399,21 +3401,21 @@ mod tests_orphaned_docs {
     /// example. A new recording that lost a moment fails here, with the link that named it.
     #[test]
     fn links_to_a_moment_of_the_timelines_resolve() {
-        let runs = timelines("runs");
+        let page = timelines_page();
         let good = "see (timelines.html#frozen/first-missed-deadline), timelines.html#frozen.";
-        assert!(lost_moments(good, &runs).is_empty());
+        assert!(lost_moments(good, &page).is_empty());
         let bad = "timelines.html#frozen/tenth-missed-deadline timelines.html#nowhere/reads-S8";
-        assert_eq!(lost_moments(bad, &runs).len(), 2, "both lead nowhere");
+        assert_eq!(lost_moments(bad, &page).len(), 2, "both lead nowhere");
 
-        fn check(dir: &std::path::Path, runs: &serde_json::Value, lost: &mut Vec<String>) {
+        fn check(dir: &std::path::Path, page: &str, lost: &mut Vec<String>) {
             for entry in std::fs::read_dir(dir).unwrap().flatten() {
                 let path = entry.path();
                 if path.is_dir() {
                     if path.file_name().is_some_and(|name| name != "build") {
-                        check(&path, runs, lost);
+                        check(&path, page, lost);
                     }
                 } else if let Ok(text) = std::fs::read_to_string(&path) {
-                    let here = lost_moments(&text, runs);
+                    let here = lost_moments(&text, page);
                     lost.extend(here.iter().map(|l| format!("{}: {l}", path.display())));
                 }
             }
@@ -3422,7 +3424,7 @@ mod tests_orphaned_docs {
         for dir in ["docs", "walks", "examples"] {
             check(
                 &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(dir),
-                &runs,
+                &page,
                 &mut lost,
             );
         }
