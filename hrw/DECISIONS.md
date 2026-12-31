@@ -8722,3 +8722,10 @@ increase?'"* (`ideas.md` #90.)
   links survive a new recording, and `doc_citations` fails on one that does not.
   Every scenario has such moments. **A walk opens the page with `hrw://page/…#scenario/moment`**, and
   the walk's own check refuses a moment that the page lacks: the walk leads, the page is explored.
+- **2026-12-31: a block of the timelines opens in place, and is a page of its own underneath** (Doug
+  asked for the stacks behind the blocks). `deadline_wait.html` is the first: what the kernel does
+  while the controller waits. Each block has its own recording and says which tool made it, because
+  `strace`, kernel tracing and Rumoca's own recording slow a program differently: **two runs are
+  never shown as one**. What the pages share is in `code_page.js` and `code_page.css`; each draws its
+  own picture. `record_wakeup.py` needs sudo for `perf` alone, and the raw recording is ignored by
+  git, since it names every program on the machine.

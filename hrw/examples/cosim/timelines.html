@@ -6,54 +6,19 @@
 <title>The tank controllers' loop, on a clock</title>
 <!-- Every bar and arrow is a recorded run: record_timelines.py makes the data at the end of
      this file. The sentences are written by hand. After recording again, read them against the
-     new pictures. -->
+     new pictures. What this page shares with the blocks it opens is in code_page.js and
+     code_page.css, which must lie beside it. -->
+<link rel="stylesheet" href="code_page.css">
 <style>
-:root { color-scheme: light; --page: #f7f7f5; --card: #ffffff; --ink: #191919; --soft: #5c5c5c; --line: #d9d9d5;
-  --ctl: #257de0; --plant: #f47230; --rest: #e9e9e5; --dash: #8f8f8a; --hot: #fff0c2; --warn: #dc3c3d; }
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #121212; --card: #191919; --ink: #efefef;
-  --soft: #a8a8a8; --line: #383838; --ctl: #338ced; --plant: #e76624; --rest: #333331; --dash: #80807c; --hot: #4a3c10; --warn: #eb6263; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
-main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 80px; }
-h1 { font-size: 28px; margin: 0 0 8px; } h2 { font-size: 20px; margin: 0 0 4px; }
-p { margin: 6px 0; max-width: 78ch; }
-code { font: 0.88em ui-monospace, monospace; background: var(--rest); padding: 1px 4px; border-radius: 4px; }
-section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 22px 0; }
 ol.index { columns: 2; column-gap: 40px; padding-left: 22px; } ol.index li { break-inside: avoid; }
-a { color: var(--ctl); }
-.key { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0; font-size: 14px; }
-.key span { display: inline-flex; align-items: center; gap: 7px; } .key svg { flex: none; }
-.fig { overflow-x: auto; margin: 8px 0 4px; } .fig svg { display: block; width: 100%; min-width: 860px; }
-.fig + .fig { margin-top: 14px; }
-.bar { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
-button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--dash); border-radius: 6px; padding: 3px 11px; cursor: pointer; }
-button:hover { background: var(--rest); } input[type=range] { flex: 1; accent-color: var(--soft); }
-.now { display: grid; grid-template-columns: 84px 1fr; gap: 0 10px; font-size: 14.5px; margin: 0 0 8px; }
-.now b { font-weight: 600; } .now .t { font-variant-numeric: tabular-nums; }
-.two { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 26px; }
-@media (max-width: 860px) { .two { grid-template-columns: 1fr; } ol.index { columns: 1; } }
 .loop { list-style: none; margin: 0; padding: 8px 0; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; }
 .loop li { padding: 2px 12px; } .loop li.on { background: var(--hot); }
 .loop code { background: none; padding: 0; display: block; } .loop small { color: var(--soft); font-size: 12.5px; }
-.how { font-size: 13.5px; color: var(--soft); }
-details.table { font-size: 13.5px; margin-top: 6px; } details.table summary { cursor: pointer; color: var(--soft); }
-table { border-collapse: collapse; margin: 6px 0; } td, th { text-align: left; padding: 2px 14px 2px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .stop { border: 2px solid var(--warn); } .stop > details > summary { cursor: pointer; font-weight: 600; }
-.stage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 26px; align-items: start; }
-.say { margin: 0; min-height: 4.7em; } .what { color: var(--soft); margin-left: 8px; }
-.knows { display: grid; grid-template-columns: 96px 1fr; gap: 4px 10px; font-size: 13.5px; } .knows > b { font-weight: 500; color: var(--soft); padding-top: 2px; }
-.knows div { display: flex; flex-wrap: wrap; gap: 2px 4px; } .knows span { padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
-.knows i { font: 12.5px ui-monospace, monospace; color: var(--soft); margin-right: 5px; } .knows u { text-decoration: none; display: inline-block; font-variant-numeric: tabular-nums; }
-.knows .new { background: var(--hot); } .knows .new u { font-weight: 700; } .knows .gone u { color: var(--soft); font-style: italic; }
-.aside { font-size: 13.5px; color: var(--soft); margin: 6px 0 0; } .stage .aside { min-height: 3em; }
-.views { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .views + .two { margin-top: 8px; } button[aria-pressed=true] { background: var(--hot); font-weight: 600; }
-.wide { grid-template-columns: 1fr; } .src { max-height: 380px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 0; position: relative; font: 12.5px/1.5 ui-monospace, monospace; }
-.src div { white-space: pre; padding: 0 12px; min-width: max-content; cursor: pointer; } .src div:hover, .loop.go li:hover { background: var(--rest); } .src s { text-decoration: none; color: var(--soft); display: inline-block; width: 34px; user-select: none; }
-.src .off { opacity: .42; } .src .on { background: var(--hot); } .loop.go li { cursor: pointer; }
-.lost { position: sticky; top: 8px; z-index: 1; background: var(--card); border: 2px solid var(--warn); border-radius: 8px; padding: 8px 14px; max-width: none; }
-@media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
-svg text { font: 11.5px system-ui, sans-serif; fill: var(--ink); } svg .soft { fill: var(--soft); } svg .name { font-weight: 600; font-size: 13px; }
-svg .tag { font: 600 10.5px ui-monospace, monospace; }
+.loop.go li { cursor: pointer; } .loop.go li:hover { background: var(--rest); }
+@media (max-width: 860px) { ol.index { columns: 1; } }
+.inside { border: 2px solid var(--ctl); border-radius: 10px; margin: 4px 0 12px; } .inside > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; }
+.inside iframe { display: block; width: 100%; border: 0; height: 640px; }
 </style>
 </head>
 <body>
@@ -81,6 +46,7 @@ moments, and the highlighted line is where the controller is; the quick lines af
 Rumoca, both under <code>strace</code>, which notes when each system call begins and ends. A blocked <code>recvfrom</code> is a wait for
 the other program, and a <code>clock_nanosleep</code> is a wait for the clock. <code>strace</code> slows both programs a little, so work
 looks longer than it is. Which lines run was counted by <code>gcov</code>, in a second run of each scenario. Time 0 is the first Command shown.</p>
+<p>Where the controller waits for its deadline, <b>Open this wait</b> shows what the kernel does meanwhile.</p>
 <p>The ← and → keys step through the picture on screen. <b>Copy link</b> gives a link to the moment you are at. Under each picture
 is what the controller knows at that moment. There, <i>recorded</i> means read from the messages, the timer's calls and controller.csv;
 <i>recomputed</i> means that the real PiController was run again on the recorded readings.</p>
@@ -136,6 +102,7 @@ is what the controller knows at that moment. There, <i>recorded</i> means read f
 }
 </script>
 
+<script src="code_page.js"></script>
 <script>
 const SCENARIOS = [
 { id: 'unpaced', name: 'Lockstep, as fast as it goes', point: 'No clock anywhere: the controller waits only for the plant.',
@@ -225,8 +192,6 @@ const LAST = { id: 'slow', name: 'Realtime, with a controller that is too slow',
 const LOOP = JSON.parse(document.getElementById('loop').textContent);
 const RUNS = JSON.parse(document.getElementById('runs')?.textContent || '{}');
 const CODE = JSON.parse(document.getElementById('code').textContent);
-const NS = 'http://www.w3.org/2000/svg';
-const el = (tag, at = {}, text) => { const e = document.createElement(tag); Object.assign(e, at); if (text !== undefined) e.textContent = text; return e; };
 const W = 1130, LEFT = 86, RIGHT = 14, CY = 78, PY = 196, H = 27;
 
 /** Time to x: true to scale, plus a fixed width for every moment between two events. */
@@ -267,6 +232,22 @@ function knowledge(run, shown) {
   } };
 }
 
+/** A button that opens a block of the picture: what is inside it, on a page of its own shown here.
+    That page has its own recording, so nothing passes between the two but its height. */
+function opener() {
+  const button = el('button', { type: 'button', hidden: true }, 'Open this wait'), place = el('div', { className: 'inside', hidden: true });
+  let offered = false; const file = 'deadline_wait.html';
+  const close = () => { place.hidden = true; place.replaceChildren(); button.hidden = !offered; button.focus(); };
+  button.onclick = () => {
+    const head = el('div'), words = el('span'), shut = el('button', { type: 'button' }, 'Close'), frame = el('iframe', { src: file, title: 'Inside the wait for a deadline' });
+    words.append(el('b', {}, 'Inside the wait for a deadline. '), 'Another run of the same controller, recorded together with the kernel: ', el('a', { href: file, target: '_blank' }, 'open it alone'));
+    shut.onclick = close; head.append(words, shut); place.replaceChildren(head, frame); place.hidden = false; button.hidden = true;
+    frame.onload = () => { frame.focus(); place.scrollIntoView({ block: 'nearest' }); };
+  };
+  return { button, place, offer(yes) { offered = yes; button.hidden = !yes || !place.hidden; } };
+}
+addEventListener('message', e => { for (const f of document.querySelectorAll('.inside iframe')) if (f.contentWindow === e.source && e.data.height > 0) f.style.height = e.data.height + 'px'; });
+
 const FIGURES = {}; // the pictures whose moments have names, by scenario
 
 function figure(run, scenario, onLine, head, id = scenario.id) {
@@ -274,7 +255,7 @@ function figure(run, scenario, onLine, head, id = scenario.id) {
   const box = el('div'), svg = document.createElementNS(NS, 'svg');
   const deep = Math.max(...run.messages.map(m => m.level = 0));
   svg.setAttribute('viewBox', `0 0 ${W} 268`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `${scenario.name}. ${scenario.point} The events are in the table below.`);
-  const put = (tag, at, text, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text !== undefined) e.textContent = text; parent.append(e); return e; };
+  const put = (tag, at, text, parent = svg) => svgEl(tag, at, text, parent);
   const tip = (e, text) => put('title', {}, text, e);
   const shown = v => number(v - zero, small) + ' ms';
 
@@ -354,12 +335,12 @@ function figure(run, scenario, onLine, head, id = scenario.id) {
   const before = (plant, v) => plant ? (v < opened - 1e-6 ? 'is not listening yet' : 'has opened its port') : v < sent - 1e-6 ? 'has not started' : 'sends the first Command';
   const at = (lane, v) => lane.find(s => v >= s[0] && v < s[1]) || (v >= lane.at(-1)[1] - 1e-6 && lane.at(-1)[1] < run.end - .01 ? [0, 0, '', 'has exited', ''] : v < lane[0][0] ? [0, 0, '', before(lane === run.plant, v), ''] : lane.at(-1));
   let px = LEFT, timer = null, here = 0;
-  const rich = run.moments, say = rich && el('p', { className: 'say' }), known = rich && knowledge(run, shown), copy = rich && el('button', { type: 'button' }, 'Copy link');
+  const rich = run.moments, say = rich && el('p', { className: 'say' }), known = rich && knowledge(run, shown), copy = rich && el('button', { type: 'button' }, 'Copy link'), block = rich && opener();
   const show = (p, i) => {
     px = Math.min(W - RIGHT, Math.max(LEFT, p)); slide.value = px; head2.setAttribute('x1', px); head2.setAttribute('x2', px);
     const v = timeAt(px), c = at(run.ctl, v), q = at(run.plant, v);
     cell.t.textContent = shown(v); cell.c.textContent = c[3]; cell.p.textContent = q[3];
-    if (rich) { here = i ?? Math.max(0, rich.findLastIndex(m => x(m.at) <= px + .1)); const m = rich[here]; cell.t.append(el('span', { className: 'what' }, m.name.replaceAll('-', ' '))); say.textContent = m.say; known.show(m, Math.max(v, m.at)); onLine(m, id); }
+    if (rich) { here = i ?? Math.max(0, rich.findLastIndex(m => x(m.at) <= px + .1)); const m = rich[here]; cell.t.append(el('span', { className: 'what' }, m.name.replaceAll('-', ' '))); say.textContent = m.say; known.show(m, Math.max(v, m.at)); block.offer(c[4] === 'wait' && c[2] === 'clock' && m.now.deadline > c[0]); /* past its deadline, it never slept */ onLine(m, id); }
     else onLine(c[4]);
     movers.forEach((m, i) => { const w = m.at(px); dots[i].setAttribute('visibility', w && px > LEFT ? 'visible' : 'hidden'); if (w) { dots[i].setAttribute('cx', w[0]); dots[i].setAttribute('cy', w[1]); } });
   };
@@ -371,15 +352,11 @@ function figure(run, scenario, onLine, head, id = scenario.id) {
   if (rich) {
     const go = i => { halt(); i = Math.min(rich.length - 1, Math.max(0, i)); show(x(rich[i].at) + .05, i); };
     next.onclick = () => go(here + 1); back.onclick = () => go(here - 1);
-    copy.onclick = async () => {
-      const link = `${location.href.split('#')[0]}#${id}/${rich[here].name}`; let done = true;
-      try { await navigator.clipboard.writeText(link); } catch { const t = el('textarea', { value: link }); document.body.append(t); t.select(); done = document.execCommand('copy'); t.remove(); }
-      if (done) { copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy link', 1200); } else prompt('Copy this link:', link);
-    };
-    bar.append(copy);
+    copyLink(copy, () => `${id}/${rich[here].name}`);
+    bar.append(block.button, copy);
     FIGURES[id] = { step: d => go(here + d), open: name => { const i = rich.findIndex(m => m.name === name || m.also === name); if (i >= 0) go(i); return i >= 0; },
-      nextOn: ran => { const begins = (m, j) => ran(m) && !(j && ran(rich[j - 1])); let i = rich.findIndex((m, j) => j > here && begins(m, j)); const again = i < 0; if (again) i = rich.findIndex(begins); if (i >= 0) go(i); return i < 0 ? null : again; },
-      seen: () => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)); } };
+      nextOn: ran => { const [i, again] = nextMoment(rich, here, ran); if (i >= 0) go(i); return i < 0 ? null : again; },
+      seen: () => inSight(svg) };
   }
   svg.onclick = e => { halt(); const r = svg.getBoundingClientRect(); show((e.clientX - r.left) * W / r.width); };
 
@@ -392,7 +369,7 @@ function figure(run, scenario, onLine, head, id = scenario.id) {
   for (const [v, who, what] of events) { const r = el('tr'); r.append(el('td', {}, shown(v)), el('td', {}, who), el('td', {}, what)); table.append(r); }
   const fig = el('div', { className: 'fig' }); fig.append(svg);
   if (head) box.append(el('p', { style: 'font-weight:600' }, head));
-  if (rich) { const stage = el('div', { className: 'stage' }), left = el('div'); left.append(now, say); stage.append(left, known.box); box.append(fig, bar, stage, list); }
+  if (rich) { const stage = el('div', { className: 'stage' }), left = el('div'); left.append(now, say); stage.append(left, known.box); box.append(fig, bar, stage, block.place, list); }
   else box.append(fig, bar, now, list);
   show(LEFT); return box;
 }
@@ -416,8 +393,7 @@ function wholeLoop(s) {
   const at = (m, i) => ran[own[i]] > 0 && !m.skip.includes(own[i]) && (late && i === untilTimer ? m.line === 'send' : late && i === slow ? m.line === 'slow' : (parts[m.line] ?? []).some(([a, z]) => i >= a && i <= z));
   const rows = lines.map((text, i) => { const d = el('div', { className: ran[own[i]] ? '' : 'off' }); d.append(el('s', {}, String(first + i)), text || ' '); box.append(d); return d; });
   return { box, rows, at, light(m) {
-    let top = null; rows.forEach((d, i) => { const on = !notCode(i) && at(m, i); d.classList.toggle('on', on); if (on) top ??= d; });
-    if (top && box.offsetParent) { const a = top.offsetTop, z = rows.findLast(d => d.classList.contains('on')).offsetTop + 20; if (a < box.scrollTop || z > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, a - 40); }
+    lightRows(box, rows, i => !notCode(i) && at(m, i));
   }, click(i, tell, id) {
     const o = own[i];
     const again = ran[o] ? FIGURES[id].nextOn(m => at(m, o)) : null;
@@ -467,23 +443,17 @@ all.append(shut);
 
 // Links: #scenario, or #scenario/moment. One that names nothing here says so and opens nothing.
 function follow() {
-  document.querySelector('.lost')?.remove();
-  let to = location.hash.slice(1); try { to = decodeURIComponent(to); } catch { /* as it is */ }
+  const to = linkedTo();
   if (!to) return;
   const [id, name] = to.split(/\/(.*)/s), place = document.getElementById({ slow: 'last', first2: 'first' }[id] ?? id);
   if (id === 'slow' && RUNS.slow.moments.some(m => m.name === name || m.also === name) && !FIGURES.slow) return place.scrollIntoView(); // it opens there, after the warning
   if (place && (name === undefined || FIGURES[id]?.open(name))) return place.scrollIntoView();
   const why = place ? `no moment "${name}" in "${id}"` : `no scenario "${id}"`;
-  document.querySelector('main').prepend(el('p', { className: 'lost', role: 'alert' }, `This link leads nowhere: there is ${why}. It may be from an earlier recording.`)); scrollTo(0, 0);
+  lostLink(why);
 }
 addEventListener('hashchange', follow); addEventListener('load', follow);
 
-// The arrow keys step through the picture on screen.
-addEventListener('keydown', e => {
-  const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], f = Object.values(FIGURES).reduce((a, b) => b.seen() > a.seen() ? b : a);
-  if (!d || !f.seen() || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-  e.preventDefault(); f.step(d);
-});
+arrowKeys(() => Object.values(FIGURES));
 </script>
 </body>
 </html>

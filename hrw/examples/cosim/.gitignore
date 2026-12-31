@@ -2,3 +2,6 @@
 # (controller.csv, rumoca_trace.csv) where it is run. Neither is source.
 build/
 *.csv
+
+# What the kernel did during record_wakeup.py: it names every program that ran.
+recordings/

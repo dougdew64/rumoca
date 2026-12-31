@@ -3370,23 +3370,28 @@ mod tests_orphaned_docs {
         assert_eq!(counts.get("D"), None, "`impl` is not an item declaration");
     }
 
-    fn timelines_page() -> String {
-        let page = crate::manifest_path!("examples", "cosim", "timelines.html");
+    fn cosim_page(name: &str) -> String {
+        let page = PathBuf::from(crate::manifest_path!("examples", "cosim")).join(name);
         std::fs::read_to_string(page).unwrap()
     }
 
-    /// One of the JSON blocks of `examples/cosim/timelines.html`.
-    fn timelines(block: &str) -> serde_json::Value {
-        let page = timelines_page();
+    /// One of the JSON blocks of a page in `examples/cosim`.
+    fn cosim_block(page: &str, block: &str) -> serde_json::Value {
+        let page = cosim_page(page);
         let opening = format!(r#"<script type="application/json" id="{block}">"#);
         let (_, rest) = page.split_once(&opening).unwrap();
         serde_json::from_str(rest.split_once("</script>").unwrap().0).unwrap()
     }
 
-    /// The links to a moment of the timelines page (`timelines.html#scenario/moment`) in
-    /// `text` that lead to no moment the page has.
-    fn lost_moments(text: &str, page: &str) -> Vec<String> {
-        text.split("timelines.html#")
+    /// One of the JSON blocks of `examples/cosim/timelines.html`.
+    fn timelines(block: &str) -> serde_json::Value {
+        cosim_block("timelines.html", block)
+    }
+
+    /// The links to a moment of a page of recorded runs (`timelines.html#scenario/moment`) in
+    /// `text` that lead to no moment the page has. `name` is the page's file name.
+    fn lost_moments(text: &str, name: &str, page: &str) -> Vec<String> {
+        text.split(&format!("{name}#"))
             .skip(1)
             .filter_map(|rest| {
                 let end = rest.find(|c: char| !(c.is_alphanumeric() || "/-_".contains(c)));
@@ -3397,34 +3402,41 @@ mod tests_orphaned_docs {
             .collect()
     }
 
-    /// **A link to a moment of the timelines page leads there**, in every document, walk and
-    /// example. A new recording that lost a moment fails here, with the link that named it.
+    /// **A link to a moment of the timelines page, or of a block it opens, leads there**, in
+    /// every document, walk and example. A new recording that lost a moment fails here, with the link that named it.
     #[test]
     fn links_to_a_moment_of_the_timelines_resolve() {
-        let page = timelines_page();
+        let page = cosim_page("timelines.html");
         let good = "see (timelines.html#frozen/first-missed-deadline), timelines.html#frozen.";
-        assert!(lost_moments(good, &page).is_empty());
+        assert!(lost_moments(good, "timelines.html", &page).is_empty());
         let bad = "timelines.html#frozen/tenth-missed-deadline timelines.html#nowhere/reads-S8";
-        assert_eq!(lost_moments(bad, &page).len(), 2, "both lead nowhere");
+        assert_eq!(
+            lost_moments(bad, "timelines.html", &page).len(),
+            2,
+            "both lead nowhere"
+        );
 
-        fn check(dir: &std::path::Path, page: &str, lost: &mut Vec<String>) {
+        fn check(dir: &std::path::Path, pages: &[(&str, String)], lost: &mut Vec<String>) {
             for entry in std::fs::read_dir(dir).unwrap().flatten() {
                 let path = entry.path();
                 if path.is_dir() {
                     if path.file_name().is_some_and(|name| name != "build") {
-                        check(&path, page, lost);
+                        check(&path, pages, lost);
                     }
                 } else if let Ok(text) = std::fs::read_to_string(&path) {
-                    let here = lost_moments(&text, page);
-                    lost.extend(here.iter().map(|l| format!("{}: {l}", path.display())));
+                    for (name, page) in pages {
+                        let here = lost_moments(&text, name, page);
+                        lost.extend(here.iter().map(|l| format!("{}: {l}", path.display())));
+                    }
                 }
             }
         }
         let mut lost = Vec::new();
+        let pages = ["timelines.html", "deadline_wait.html"].map(|name| (name, cosim_page(name)));
         for dir in ["docs", "walks", "examples"] {
             check(
                 &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(dir),
-                &page,
+                &pages,
                 &mut lost,
             );
         }
@@ -3449,6 +3461,31 @@ mod tests_orphaned_docs {
                  --loop`, and record the scenarios again if the loop now behaves differently",
                 first + n
             );
+        }
+    }
+
+    /// **The page inside a wait shows `PeriodicTimer::wait()` and its call as they are**, with
+    /// their line numbers. A line that lights up must still be one the page was told about.
+    #[test]
+    fn the_deadline_wait_shows_the_code_as_it_is() {
+        let blocks = cosim_block("deadline_wait.html", "code");
+        let blocks = blocks.as_array().unwrap();
+        assert_eq!(blocks.len(), 2);
+        for block in blocks {
+            let file = block["file"].as_str().unwrap();
+            let folder = crate::manifest_path!("examples", "cosim", "tank-level", "controller");
+            let source = PathBuf::from(folder).join(file);
+            let source = std::fs::read_to_string(source).unwrap();
+            let first = block["first"].as_u64().unwrap() as usize;
+            let lines = block["lines"].as_array().unwrap();
+            let shown: Vec<&str> = lines.iter().map(|l| l.as_str().unwrap()).collect();
+            let now: Vec<&str> = source.lines().skip(first - 1).take(shown.len()).collect();
+            assert!(shown.len() > 5, "{file}: {shown:?}");
+            assert_eq!(
+                shown, now,
+                "{file} changed; in examples/cosim run `python3 record_wakeup.py`"
+            );
+            assert_eq!(block["parts"].as_array().unwrap().len(), shown.len());
         }
     }
 
