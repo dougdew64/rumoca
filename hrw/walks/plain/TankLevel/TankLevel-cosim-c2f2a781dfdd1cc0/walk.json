@@ -1,6 +1,6 @@
 {
  "title": "Late, and it doesn't matter",
- "question": "The controller wakes up late in every cycle, and the tank does not care. Why is the controller always late, why does the tank forgive it, and how late would be too late?",
+ "question": "The controller wakes up late in every cycle, and the tank does not care. Why is the controller always late, why does the tank forgive it, and how late would be too late?\n\n**To watch first:** [[hrw://page/examples/cosim/lateness_film.html | a film of four minutes]]. It opens in VS Code and plays by itself.",
  "prerequisites": [
   {
    "concept": "Sleeping until a moment",

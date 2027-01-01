@@ -1425,11 +1425,24 @@ pub struct Walk {
 }
 
 impl Walk {
+    /// **The walk's question, with its links drawn in `form`.** It may link to a page, to the
+    /// code or to a breakpoint, as a stop's prose does. It stands before the first stop, where
+    /// no run or compile is on screen yet, so a mark that reads either is refused.
+    fn question_in(&self, form: ProseForm) -> Result<Option<String>, String> {
+        let nothing = serde_json::Value::Null;
+        let places = |url: &str| place_of(&nothing, url);
+        self.question
+            .as_deref()
+            .map(|question| form.render(question, None, None, &places))
+            .transpose()
+            .map_err(|problems| format!("the question: {}", problems.join("; ")))
+    }
+
     /// **What the window shows before the first stop**: the question, then *Before you
     /// start* ([`crate::prerequisites`]), as one Markdown note. The page draws the same two
-    /// from `question_html` and `before_html`. The check refuses a walk whose prerequisites
-    /// do not resolve; since the list can change after the check, the block says what is
-    /// wrong rather than go missing.
+    /// from `question_html` and `before_html`. The check refuses a walk whose question or
+    /// prerequisites do not resolve; since what they name can change after the check, the
+    /// note says what is wrong rather than go missing.
     pub fn opening_markdown(&self) -> Option<String> {
         let before = match crate::prerequisites::resolve(&self.prerequisites) {
             Ok(list) => crate::prerequisites::to_markdown(&list),
@@ -1439,7 +1452,10 @@ impl Walk {
                 problems.join("\n\n")
             )),
         };
-        match (self.question.clone(), before) {
+        let question = self
+            .question_in(ProseForm::Markdown)
+            .unwrap_or_else(|problem| Some(format!("**This walk cannot show {problem}**")));
+        match (question, before) {
             (Some(question), Some(before)) => Some(format!("{question}\n\n{before}")),
             (question, None) => question,
             (None, before) => before,
@@ -2047,7 +2063,7 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
         .map_err(|problems| problems.join("\n"))?;
     Ok(serde_json::json!({
         "title": walk.title,
-        "question_html": walk.question.as_deref().map(prose_html),
+        "question_html": walk.question_in(ProseForm::Html)?,
         "before_html": crate::prerequisites::to_html(&before),
         "no_story": NO_STORY,
         "checked_note": WALK_CHECKED_NOTE,
@@ -2089,6 +2105,9 @@ pub fn check_walk(
     // Its prerequisites cite only verified readings (`prerequisites::resolve`).
     if let Err(more) = crate::prerequisites::resolve(&walk.prerequisites) {
         problems.extend(more);
+    }
+    if let Err(problem) = walk.question_in(form) {
+        problems.push(problem);
     }
     // What the prose's marks are resolved against (`walk_marks`): the run, and the
     // source's lines.
@@ -7169,6 +7188,42 @@ pub(crate) mod tests {
         let (page, place) = found.unwrap();
         assert!(page.is_absolute() && page.ends_with("hrw/examples/cosim/timelines.html"));
         assert_eq!(place, "frozen/reads-S8");
+    }
+
+    /// **A walk's question links to a page, in the window and in an exported report**
+    /// (2027-01-01: the report showed the link's Markdown as text). A page that is not there,
+    /// or a mark that reads the run, refuses the walk.
+    #[test]
+    fn a_walks_question_may_link_to_a_page() {
+        let data = follow_fixture();
+        let mut walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["variables", "x"], "text": "Its declaration." },
+        ]));
+        let to = "examples/cosim/timelines.html#frozen";
+        walk.question = Some(format!("Why?\n\n**First:** [[hrw://page/{to} | a page]]."));
+        let html = walk_json(&data, &walk).unwrap()["question_html"].to_string();
+        let html = html.replace("\\\"", "\"");
+        assert!(
+            html.contains(&format!(
+                "<a class=\"walk-page\" href=\"#\" data-page=\"{to}\""
+            )),
+            "{html}"
+        );
+        assert!(!html.contains("[["), "{html}");
+        let opening = walk.opening_markdown().unwrap();
+        assert!(
+            opening.contains(&format!("[a page](hrw://page/{to})")),
+            "{opening}"
+        );
+        for wrong in ["[[hrw://page/gone.html | a page]]", "{{max(x)}}"] {
+            walk.question = Some(wrong.to_owned());
+            for form in [ProseForm::Html, ProseForm::Markdown] {
+                let refused = check_walk(&data, &data["simulation"], &walk, form).unwrap_err();
+                assert!(refused.contains("the question: "), "{refused}");
+            }
+            let opening = walk.opening_markdown().unwrap();
+            assert!(opening.contains("cannot show the question"), "{opening}");
+        }
     }
 
     /// **A walk's breakpoint goes only on code that is there, Rust or C++**

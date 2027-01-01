@@ -8775,3 +8775,9 @@ increase?'"* (`ideas.md` #90.)
   plant sleeps in most receives, for a few µs (`record_timelines.py --untraced` measures it from inside
   the plant). Where speed alone decides who waits, a traced run may show the wrong one waiting.
   Rumoca's status line is now a piece of the plant's bar, and no longer called a step of the tank.
+- **2027-01-01: a walk may have a short film to watch first** (Doug asked for one before *Late, and it
+  doesn't matter*, and was very pleased with it). `examples/cosim/lateness_film.html` plays by itself,
+  holds at each sentence, and is drawn from the walk's recorded runs; `lateness_film.py` fills it, and
+  stops if the runs no longer bear the sentences out. The walk's opening page links to it, so a walk's
+  question now takes the same links as its stops, in the window and in an exported report. One film,
+  and no general film maker.
