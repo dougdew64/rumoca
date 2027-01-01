@@ -8769,3 +8769,9 @@ increase?'"* (`ideas.md` #90.)
   *In the system* stays what it was, a story with its source cited. A walk with no headings is drawn
   as before; one with them shows only those it uses, which narrows the 2026-12-23 rule that every
   stop shows both.
+- **2026-12-31: a picture of its own shows the plant waiting, and the first says what `strace` changed**
+  (Doug asked why the plant's bar was solid in lockstep, and suggested `TANK_SLOW_MS`). The page had said
+  that each Command was there before the plant looked. That was the recording's doing: without `strace` the
+  plant sleeps in most receives, for a few µs (`record_timelines.py --untraced` measures it from inside
+  the plant). Where speed alone decides who waits, a traced run may show the wrong one waiting.
+  Rumoca's status line is now a piece of the plant's bar, and no longer called a step of the tank.

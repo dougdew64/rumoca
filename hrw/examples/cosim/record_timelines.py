@@ -4,6 +4,7 @@
     python3 record_timelines.py            # record every scenario, then rebuild the page's data
     python3 record_timelines.py frozen     # record only some; the others keep their data
     python3 record_timelines.py --loop     # only find again which lines of the loop run where
+    python3 record_timelines.py --untraced # time the first scenario's waits without strace (prints only)
     python3 record_timelines.py --at LINK  # print the moment a copied link names (reads the page)
 
 Needs Linux, strace, g++ with gcov, both controllers built, and target/release/rumoca. Each scenario runs the
@@ -28,7 +29,8 @@ Each scenario also gets named moments: what the program knows at each, and a sen
 Which lines of the loop run comes from gcov: the same scenario once more, with the same main.cpp
 built to count its lines, and the counts taken where the picture begins and ends.
 
-strace slows every system call a little, so work looks longer here than it is without it.
+strace slows every system call a little, so work looks longer here than it is without it. Where
+nothing but speed decides who waits, that changes who does: see `untraced`.
 Recordings go to a temporary folder; only the times and values the page draws are kept.
 """
 import csv, glob, json, os, pty, re, shutil, signal, struct, subprocess, sys, tempfile, threading, time
@@ -37,10 +39,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RUMOCA = os.path.join(HERE, '../../../target/release/rumoca')
 PAGE = os.path.join(HERE, 'timelines.html')
 OUT = tempfile.mkdtemp(prefix='timelines-')
-CALLS = 'trace=recvfrom,sendto,clock_nanosleep,read,bind,exit_group'
+CALLS = 'trace=recvfrom,sendto,clock_nanosleep,read,write,bind,exit_group'
 CONTROLLER = os.path.join(HERE, 'tank-level/controller')
 COUNTING = None  # while lines are counted: the program that counts, and where to start and stop
 P100 = {'TANK_PERIOD_MS': '100'}
+PRINTS = 'prints its status line'
 
 
 # ── Running a scenario ──────────────────────────────────────────────────────────────────
@@ -148,6 +151,10 @@ class Run:
 
 def unpaced():
     return Run('unpaced', env={'TANK_DURATION': '5'}).end()
+
+
+def working():
+    return Run('working', env={'TANK_SLOW_MS': '1', 'TANK_DURATION': '5'}).end()
 
 
 def paced():
@@ -286,7 +293,7 @@ def read(run):
             ctl['keys'].append([at, payload(call).decode()])
         elif call.startswith('exit_group'):
             ctl['end'] = at
-    plant = {'waits': [], 'sends': [], 'reads': [], 'end': None}
+    plant = {'waits': [], 'sends': [], 'reads': [], 'prints': [], 'end': None}
     traced = list(calls(run.trace('plant')))
     opened = next(c for c in traced if 'htons(4244)' in c[2])
     socket = re.match(r'bind\((\d+)', opened[2])[1]
@@ -305,6 +312,11 @@ def read(run):
             plant['waits'].append([at, at + took, 'clock', False])
         elif call.startswith(f'sendto({socket},'):
             plant['sends'].append([at, sensor(call)])
+        elif call.startswith('write(2'):  # Rumoca's status line, in several small writes
+            if plant['prints'] and not any(t > plant['prints'][-1][0] for t, _ in plant['reads']):
+                plant['prints'][-1][1] = at + took
+            else:
+                plant['prints'].append([at, at + took])
         elif call.startswith(('exit_group', '+++')) and plant['end'] is None:
             plant['end'] = at
     rows = list(csv.DictReader(open(run.dir + '/controller.csv')))
@@ -337,7 +349,7 @@ def draw(run, begin, end):
             out.append([at, stop, *name_work(last, None)])
         return [[ms(max(a, t0)), ms(min(b, t1)), *rest] for a, b, *rest in out if b > t0 and a < t1]
 
-    slow = run.name == 'slow'
+    slow = run.env.get('TANK_SLOW_MS')
 
     def ctl_wait(w):
         if w[2] == 'plant':
@@ -345,7 +357,7 @@ def draw(run, begin, end):
         if w[2] == 'deadline':
             return 'clock', 'waits for its deadline', 'wait'
         if slow:
-            return 'work', 'takes 120 ms to work out the command', 'slow'
+            return 'work', f'takes {slow} ms to work out the command', 'slow'
         return 'clock', 'waits before sending again', 'resend'
 
     def ctl_work(before, after):
@@ -365,6 +377,16 @@ def draw(run, begin, end):
                       lambda w: ('other', 'waits for a Command', '') if w[2] == 'command'
                       else ('clock', 'sleeps until its next pass', ''),
                       lambda b, a: ('work', 'steps the tank, sends a Sensor' if a else 'exits without answering', ''))
+    # The status line is work too, but not a step of the tank. It lasts until the plant reads
+    # its next Command, or begins to wait for one.
+    for begun, _ in plant['prints']:
+        a = ms(begun)
+        i = next((i for i, s in enumerate(plant_lane) if s[2] == 'work' and s[0] < a < s[1]), None)
+        if i is None or not plant['sends'] or begun < plant['sends'][0][0]:
+            continue
+        start, stop, *rest = plant_lane[i]
+        b = min([ms(t) for t, _ in plant['reads'] if t > begun] + [stop])
+        plant_lane[i:i + 1] = [[start, a, *rest], [a, b, 'work', PRINTS, '']] + ([[b, stop, *rest]] if b < stop else [])
     ice = [ms(t) for t, who, what in events if who == 'plant' and what in ('frozen', 'resumed')]
     if ice:
         a, b = ice[0], ice[1] if len(ice) > 1 else ms(t1)
@@ -569,7 +591,8 @@ class Story:
             done = [n for t, n in self.sensors if t <= at]
             return f'The plant waits for {f"C{done[-1]}" if done else "the first Command"}.'
         doing = {'frozen': 'The plant is frozen', 'clock': 'The plant sleeps until its next pass',
-                 'work': 'The plant is still busy with its step'}[s[2]]
+                 'work': 'The plant is still printing its status line' if s[3] == PRINTS else
+                         'The plant is still busy with its step'}[s[2]]
         return f'{doing}, and {lies}.' if left else doing + '.'
 
     def add(self, name, at, line, says, skip=(), also=None):
@@ -713,7 +736,7 @@ class Story:
     def plant_in_lockstep(self):
         labels = {self.ms(t): what for t, who, what in self.run.events if who == 'plant'}
         woken = None
-        for a, b, kind, _, _ in self.plant_lane:
+        for a, b, kind, says, _ in self.plant_lane:
             if a <= 0 or a < self.opened - 0.5:
                 continue
             done = [n for t, n in self.sensors if t <= a]
@@ -725,7 +748,10 @@ class Story:
             elif a == woken:
                 self.add('plant-resumes', a, self.where(a), f'SIGCONT lets the plant run again. {c} is already in its socket, so it has '
                          f'nothing to wait for. {self.controller_now(a)}')
-            elif kind == 'other' and b - a > 1:  # a shorter wait is not there in every run, so it gets no name
+            elif says == PRINTS:
+                self.add(f'plant-prints-after-S{done[-1]}', a, self.where(a), 'Every 10 passes Rumoca prints a line about its progress, and '
+                         f'only then looks for {c}. {self.controller_now(a)}')
+            elif kind == 'other' and b - a > 0.5:  # a shorter wait is not there in every run, so it gets no name
                 if done:
                     self.add(f'plant-waits-after-S{done[-1]}', a, self.where(a), f'The plant has finished its step. Only {c} can end its '
                              f'wait. {self.controller_now(a)}')
@@ -886,6 +912,12 @@ def send(n, before=0.0):
     return lambda ctl, plant: ctl['sends'][n][0] - before
 
 
+def waits_after(n):
+    """Where the controller begins to wait, once its n-th Command has gone: a picture that began
+    inside a wait, or inside the work, would tell only the rest of it."""
+    return lambda ctl, plant: next(w[0] for w in ctl['waits'] if w[2] == 'plant' and w[0] > ctl['sends'][n][0])
+
+
 def gone(after):
     return lambda ctl, plant: ctl['end'] + after
 
@@ -902,7 +934,8 @@ def before_heard(n, lead):
 
 
 WINDOWS = {
-    'unpaced': (send(20, 5e-5), send(23, -5e-5)),
+    'unpaced': (waits_after(19), send(23, -5e-5)),
+    'working': (waits_after(20), send(23, -5e-5)),
     'paced': (send(5, 0.02), send(9, -0.02)),
     'first': (before_heard(4, 0.002), first_heard(2)),
     'first2': (before_heard(2, 0.01), first_heard(2)),
@@ -929,6 +962,8 @@ COUNTED = {
     'manual': ((SENT, 11), (SENT, 18)), 'keeping': ((SENT, 8), (SENT, 13)), 'misses': (None, (SENT, 8)),
     'slow': (None, (SENT, 10)),
 }
+
+BRIEF = ('unpaced', 'working')
 
 
 def block(page, name):
@@ -970,8 +1005,64 @@ def look_up(link):
     print('before:', known[i - 1]['name'] if i else None, ' after:', known[i + 1]['name'] if i + 1 < len(known) else None)
 
 
+# strace slows both programs, and that decides who waits when nothing else does. This times the
+# plant's receives from inside its own process instead, which costs it two reads of the clock.
+TIMER = r"""
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <time.h>
+static struct { long ns, slept; } took[20000];
+static int n;
+static long now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000000L + t.tv_nsec; }
+static long sleeps(void) { struct rusage u; getrusage(RUSAGE_THREAD, &u); return u.ru_nvcsw; }
+static void tell(void) {
+    FILE* f = fopen(getenv("TIMER_OUT"), "w");
+    for (int i = 0; i < n; i++) fprintf(f, "%ld %ld\n", took[i].ns, took[i].slept);
+    fclose(f);
+}
+ssize_t recvfrom(int s, void* b, size_t l, int f, struct sockaddr* a, socklen_t* al) {
+    static ssize_t (*real)(int, void*, size_t, int, struct sockaddr*, socklen_t*);
+    if (!real) { real = dlsym(RTLD_NEXT, "recvfrom"); atexit(tell); }
+    const long slept = sleeps(), began = now();
+    const ssize_t got = real(s, b, l, f, a, al);
+    const long ended = now();
+    if (got > 0 && n < 20000) { took[n].ns = ended - began; took[n++].slept = sleeps() - slept; }
+    return got;
+}
+"""
+
+
+def untraced():
+    """How long the plant waits in the first picture's scenario, over whole runs without strace."""
+    open(OUT + '/timer.c', 'w').write(TIMER)
+    subprocess.run(['gcc', '-std=gnu11', '-O2', '-shared', '-fPIC', OUT + '/timer.c', '-o', OUT + '/timer.so'], check=True)
+    for i in range(3):
+        run = Untraced('untraced', env={'TIMER_OUT': f'{OUT}/took', 'TANK_DURATION': '60'}).end()
+        rows = [[int(v) for v in line.split()] for line in open(f'{OUT}/took')][1:]  # the first waited for the controller
+        us = sorted(ns / 1e3 for ns, _ in rows)
+        print(f'  {len(rows)} receives; the plant slept in {sum(s > 0 for _, s in rows)}; median {us[len(us) // 2]:.1f} us, '
+              f'longest {us[-1]:.0f} us, over 20 us: {sum(v > 20 for v in us)}')
+
+
+class Untraced(Run):
+    def strace(self, who, command, stdin, *more):
+        env = dict(self.env, LD_PRELOAD=OUT + '/timer.so') if who == 'plant' else self.env
+        # A shell is the parent, as strace is, so that the program is a child here too.
+        return subprocess.Popen(['sh', '-c', '"$@"; exit $?', 'sh', *command], cwd=self.dir, env=env, stdin=stdin,
+                                stdout=open(f'{self.dir}/{who}.log', 'w'), stderr=subprocess.STDOUT)
+
+    def trace(self, who):  # nothing was traced; say that the port is open once the kernel does
+        return 'htons(4244)' if ':1094 ' in open('/proc/net/udp').read() else ''
+
+
 def main():
     asked = sys.argv[1:]
+    if asked == ['--untraced']:
+        return untraced()
     if asked[:1] == ['--at']:
         return look_up(asked[1])
     page = open(PAGE).read()
@@ -980,9 +1071,10 @@ def main():
     first, lines = the_loop()
     if '--loop' in asked or not asked or loop.get('lines') != lines:
         loop = {'picture': {n: count_lines(n, *COUNTED[n]) for n in COUNTED},
-                'run': {n: count_lines(n, None, None) for n in (*COUNTED, 'unpaced')}}
+                'run': {n: count_lines(n, None, None) for n in (*COUNTED, *BRIEF)}}
         # Too short to mark its beginning and end: what ran in every cycle ran in the picture.
-        loop['picture']['unpaced'] = [c and (c if c > 5 else 0) for c in loop['run']['unpaced']]
+        for n in BRIEF:
+            loop['picture'][n] = [c and (c if c > 5 else 0) for c in loop['run'][n]]
     loop = {'first': first, 'lines': lines, 'parts': the_parts(lines), 'picture': loop['picture'], 'run': loop['run']}
     if '--loop' not in asked:
         for name in asked or WINDOWS:
