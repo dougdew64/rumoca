@@ -1,4 +1,4 @@
-//! **The walk column's contents** (Doug, 2027-01-01): a model's walks, films and pages, grouped
+//! **The Explanations column's contents** (Doug, 2027-01-01): a model's walks, films and pages, grouped
 //! by subject in the order suggested for taking them (`hrw::contents`). They fill the column
 //! when no walk is open, and cover the open walk when its **Contents** button is pressed; the
 //! walk stays open behind them, at its stop.
@@ -55,7 +55,7 @@ impl HrwWindow {
             .collect()
     }
 
-    /// Whether the contents are what the walk column shows.
+    /// Whether the contents are what the Explanations column shows.
     fn contents_shown(&self) -> bool {
         self.contents.is_some() && (self.contents_open || self.walking.is_none())
     }
@@ -105,33 +105,32 @@ impl HrwWindow {
             .filter_map(|entry| entry.walk.as_ref())
     }
 
-    /// **The open walk's title row**: **Contents**, the title, whole however long it is, and
+    /// **The open walk's head**: the way back to Contents, the title, whole however long it is, and
     /// \u{2715}, which closes the walk and deletes nothing.
     pub(super) fn walk_title_row(named: String, cx: &mut Context<Self>) -> gpui::Div {
-        div()
+        // The way back has a line of its own and says where it goes: as one word beside the
+        // title, it did not look like a way back (Doug, 2027-01-01).
+        let ways_out = div()
             .flex()
-            .items_start()
-            .gap_2()
+            .items_center()
+            .justify_between()
             .child(
-                button("walk-contents", "Contents", true)
+                button("walk-contents", "\u{2190} Back to Contents", true)
                     .tooltip(tip("All the walks, films and pages for this model"))
                     .on_click(cx.listener(|this, _, _, cx| this.turn_to_contents(true, cx))),
             )
             .child(
-                div()
-                    .debug_selector(|| "walk-title".into())
-                    .flex_1()
-                    .min_w_0()
-                    .py_0p5()
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .child(named),
-            )
-            .child(
                 // Closing, not deleting (Doug asked, 2026-12-23).
                 button("walk-close", "\u{2715}", true)
-                    .tooltip(tip("Close this walk (it stays in the contents)"))
+                    .tooltip(tip("Close this walk (it stays in Contents)"))
                     .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx))),
-            )
+            );
+        div().flex().flex_col().gap_2().child(ways_out).child(
+            div()
+                .debug_selector(|| "walk-title".into())
+                .font_weight(gpui::FontWeight::BOLD)
+                .child(named),
+        )
     }
 
     /// A page or a film of an entry, by a name that says what it is.
@@ -233,14 +232,14 @@ impl HrwWindow {
             }))
     }
 
-    /// The contents, filling the walk column.
+    /// The contents, filling the Explanations column.
     pub(super) fn contents_panel(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let Some(contents) = &self.contents else {
             // The column is there before a model is: say what it is for.
             return div()
                 .debug_selector(|| "contents".into())
                 .p_3()
-                .child(weak("Walks and films: open a model to see what there is."))
+                .child(weak("Explanations: open a model to see what there is."))
                 .into_any_element();
         };
         let (mut walks, mut pages) = (0, 0);
@@ -269,9 +268,12 @@ impl HrwWindow {
                     .children(entries),
             );
         }
-        let title = contents.title.clone().unwrap_or_else(|| "Walks".to_owned());
+        let title = contents
+            .title
+            .clone()
+            .unwrap_or_else(|| "Explanations".to_owned());
         let back = self.walking.is_some().then(|| {
-            button("walk-back", "Back to the walk", true)
+            button("walk-back", "Resume walk", true)
                 .on_click(cx.listener(|this, _, _, cx| this.turn_to_contents(false, cx)))
         });
         div()

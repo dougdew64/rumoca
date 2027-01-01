@@ -36,19 +36,19 @@ pub struct Settings {
 
 /// **The window's three columns** (Doug, 2026-12-24): the chat on the left, the walk in the
 /// middle (they changed places on 2026-12-29), the
-/// source and the stages on the right. The first two can be hidden (View → Walk, View → Chat); each one's width is its share of the window, set by dragging the
+/// source and the stages on the right. The first two can be hidden (View → Explanations, View → Chat); each one's width is its share of the window, set by dragging the
 /// divider after it. The right side takes what is left.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layout {
     pub show_walk: bool,
     pub show_chat: bool,
-    /// The walk column's share of the window's width, from 0 to 1.
+    /// The Explanations column's share of the window's width, from 0 to 1.
     pub walk_split: f32,
     /// The chat column's share.
     pub chat_split: f32,
 }
 
-/// The walk column's share of the window when nothing has been dragged.
+/// The Explanations column's share of the window when nothing has been dragged.
 pub const OPENING_WALK_SPLIT: f32 = 0.28;
 /// The chat column's share when nothing has been dragged.
 pub const OPENING_CHAT_SPLIT: f32 = 0.30;

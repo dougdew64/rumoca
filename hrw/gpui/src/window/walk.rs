@@ -873,7 +873,7 @@ impl HrwWindow {
         self.show_walk_stop(at, cx);
     }
 
-    /// The walk's column: the contents, or the open walk: its title, ◀ ▶, where the stop is, and its prose, filling the
+    /// The Explanations column: the contents, or the open walk: its title, ◀ ▶, where the stop is, and its prose, filling the
     /// column (Doug, 2026-12-24: a column of its own).
     pub(super) fn walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let walking = match self.walking.as_ref() {

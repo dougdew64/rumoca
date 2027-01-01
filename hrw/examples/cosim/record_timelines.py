@@ -7,7 +7,7 @@
     python3 record_timelines.py --untraced # time the first scenario's waits without strace (prints only)
     python3 record_timelines.py --at LINK  # print the moment a copied link names (reads the page)
 
-Needs Linux, strace, g++ with gcov, both controllers built, and target/release/rumoca. Each scenario runs the
+Needs Linux, strace, g++ with gcov, the tank controller built, and target/release/rumoca. Each scenario runs the
 real controller and the real Rumoca, both under strace, which writes down when each system call
 began and ended, on one clock. From the calls:
 
@@ -40,7 +40,8 @@ RUMOCA = os.path.join(HERE, '../../../target/release/rumoca')
 PAGE = os.path.join(HERE, 'timelines.html')
 OUT = tempfile.mkdtemp(prefix='timelines-')
 CALLS = 'trace=recvfrom,sendto,clock_nanosleep,read,write,bind,exit_group'
-CONTROLLER = os.path.join(HERE, 'tank-level/controller')
+TANK = os.path.join(HERE, 'tank-level')
+CONTROLLER = TANK + '/controller'
 COUNTING = None  # while lines are counted: the program that counts, and where to start and stop
 P100 = {'TANK_PERIOD_MS': '100'}
 PRINTS = 'prints its status line'
@@ -57,16 +58,16 @@ def child_of(pid):
 
 
 class Run:
-    def __init__(self, name, mode='lockstep', first='plant', env={}, tank='tank-level', keys=False):
-        self.name, self.tank, self.mode, self.events, self.terminal = name, tank, mode, [], None
+    def __init__(self, name, mode='lockstep', first='plant', env={}, keys=False):
+        self.name, self.mode, self.events, self.terminal = name, mode, [], None
         self.dir = tempfile.mkdtemp(prefix=name + '-', dir=OUT)
         self.epoch = time.time() - time.monotonic()  # the timer's clock, on strace's
         self.env = dict(os.environ, **env)
         os.makedirs(self.dir + '/build')
-        for f in os.listdir(f'{HERE}/{tank}'):
+        for f in os.listdir(TANK):
             if f.endswith(('.toml', '.mo', '.fbs')):
-                shutil.copy(f'{HERE}/{tank}/{f}', self.dir)
-        shutil.copy(f'{HERE}/{tank}/build/tank.bfbs', self.dir + '/build')
+                shutil.copy(f'{TANK}/{f}', self.dir)
+        shutil.copy(TANK + '/build/tank.bfbs', self.dir + '/build')
         scenario = self.dir + '/rumoca-scenario.toml'
         text = open(scenario).read()
         assert text.count('mode = "lockstep"') == 1
@@ -79,7 +80,7 @@ class Run:
             self.start_controller(keys)
         else:
             self.start_controller(keys)
-            self.after_send(2 if tank == 'tank-level-2' else 6, 0.005)  # Rumoca comes late
+            self.after_send(6, 0.005)  # Rumoca comes late
             self.start_plant()
 
     def trace(self, who):
@@ -102,7 +103,7 @@ class Run:
         stdin = subprocess.DEVNULL
         if keys:
             self.terminal, stdin = pty.openpty()
-        program = COUNTING[0] if COUNTING else f'{HERE}/{self.tank}/build/tank_controller'
+        program = COUNTING[0] if COUNTING else TANK + '/build/tank_controller'
         self.ctl = self.strace('ctl', [program], stdin)
         self.ctl_pid = child_of(self.ctl.pid)
         if COUNTING:
@@ -163,10 +164,6 @@ def paced():
 
 def first():
     return Run('first', first='controller', env=dict(P100, TANK_DURATION='1')).end()
-
-
-def first2():
-    return Run('first2', first='controller', env=dict(P100, TANK_DURATION='1'), tank='tank-level-2').end()
 
 
 def frozen():
@@ -458,15 +455,14 @@ int main() {  // reads "setpoint level t keys" per cycle, as the loop did, and c
 """
 
 
-def replay(tank, cycles):
+def replay(cycles):
     """error, P, I, inflow and manual for each (setpoint, level, t, keys), from the real code."""
-    folder = f'{HERE}/{tank}/controller'
-    text = open(folder + '/main.cpp').read()
+    text = open(CONTROLLER + '/main.cpp').read()
     pieces = [re.search(p, text, re.M | re.S)[0] for p in (
         r'^constexpr PiController::Gains kGains.*?;$', r'^struct Operator \{.*?^\};', r'^std::string apply_key\(.*?^\}')]
     source = OUT + '/replay.cpp'
     open(source, 'w').write(REPLAY.replace('FROM_MAIN', '\n'.join(pieces)))
-    subprocess.run(['g++', '-std=c++20', '-O2', '-I', folder, source, '-o', OUT + '/replay'], check=True)
+    subprocess.run(['g++', '-std=c++20', '-O2', '-I', CONTROLLER, source, '-o', OUT + '/replay'], check=True)
     told = '\n'.join(' '.join(float(v).hex() for v in c[:3]) + ' ' + (c[3] or '-') for c in cycles)
     out = subprocess.run([OUT + '/replay'], input=told, capture_output=True, text=True, check=True).stdout
     known = lambda v: None if v == 'nan' or v == '-nan' else float.fromhex(v)
@@ -494,7 +490,7 @@ class Story:
             assert int(row['step']) == got[0] and abs(float(row['level']) - got[2]) < 1e-5, (row, got)
         ends = self.reads[1:] + [float('inf')]
         self.keys = [[(ms(t), k) for t, k in ctl['keys'] if a <= ms(t) < b] for a, b in zip(self.reads, ends)]
-        self.cycles = replay(run.tank, [(float(row['setpoint']), level, t, ''.join(k for _, k in keys))
+        self.cycles = replay([(float(row['setpoint']), level, t, ''.join(k for _, k in keys))
                                         for row, (_, t, level), keys in zip(rows, self.readings, self.keys)])
         sent = [v for t, v in ctl['sends'] if ms(t) > self.reads[0]]
         wrong = [(got[0], c[3], v) for got, c, v in zip(self.readings, self.cycles, sent) if c[3] != v]
@@ -676,7 +672,7 @@ class Story:
                 self.add(f'try-{tries}-is-refused', a, line, 'Nothing was received, and heard_from_plant is false, so nobody was there '
                          f'yet: the controller pauses, then sends again. {self.plant_now(a)}')
             elif line == 'resend':
-                self.add(f'pause-before-try-{tries + 1}', a, line, f'The controller sleeps {self.pause()} before it tries again. '
+                self.add(f'pause-before-try-{tries + 1}', a, line, f'The controller sleeps 20 ms before it tries again. '
                          f'Nothing that Rumoca does can end this pause early. {self.plant_now(a)}')
             elif line == 'refused':
                 self.add('learns-the-plant-is-gone', a, line, 'Nothing was received, but heard_from_plant is true, so this is not a '
@@ -689,9 +685,6 @@ class Story:
                          f'so main returns. {self.plant_now(a)}')
         if self.ctl['end'] and self.ms(self.ctl['end']) < self.end:
             self.add('controller-exits', self.ms(self.ctl['end']), '', 'The controller has ended; controller.csv is written.')
-
-    def pause(self):
-        return '20 ms' if self.run.tank == 'tank-level' else '1 s'
 
     def burst(self, a, b, before):
         """From receive()'s return to the next stop: a reading, perhaps keys, perhaps the send."""
@@ -892,7 +885,7 @@ def count_lines(name, begin, end):
     global COUNTING
     build = tempfile.mkdtemp(prefix='count-', dir=OUT)
     open(build + '/switch.cpp', 'w').write(SWITCH)
-    subprocess.run(['g++', '-std=c++20', '-O0', '--coverage', '-I', f'{HERE}/tank-level/build', CONTROLLER + '/main.cpp',
+    subprocess.run(['g++', '-std=c++20', '-O0', '--coverage', '-I', TANK + '/build', CONTROLLER + '/main.cpp',
                     'switch.cpp', '-lflatbuffers', '-o', 'counting'], cwd=build, check=True)
     COUNTING = (build + '/counting', begin, end)
     globals()[name]()
@@ -938,7 +931,6 @@ WINDOWS = {
     'working': (waits_after(20), send(23, -5e-5)),
     'paced': (send(5, 0.02), send(9, -0.02)),
     'first': (before_heard(4, 0.002), first_heard(2)),
-    'first2': (before_heard(2, 0.01), first_heard(2)),
     'frozen': (send(7, 0.02), send(12, -0.03)),
     'crash': (send(6, 0.02), gone(0.01)),
     'asked': (send(6, 0.02), gone(0.01)),

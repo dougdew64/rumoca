@@ -289,7 +289,7 @@ impl HrwWindow {
             ),
             Self::entry(
                 "walk-column",
-                ticked(layout.show_walk, "Walk"),
+                ticked(layout.show_walk, "Explanations"),
                 Some("Ctrl+J"),
                 true,
                 |this, _, cx| this.toggle_walk_column(cx),

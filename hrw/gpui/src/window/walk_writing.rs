@@ -567,7 +567,7 @@ impl HrwWindow {
                 } else {
                     self.notice = Some(format!(
                         "The walk for {name} is ready: open {name}, and choose it in the \
-                         contents in the walk\u{2019}s column."
+                         contents in the Explanations column."
                     ));
                 }
             }

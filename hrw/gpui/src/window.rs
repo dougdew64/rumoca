@@ -1,6 +1,6 @@
 //! The window: three columns (Doug, 2026-12-24): the chat on the left, the walk
 //! in the middle (they changed places on 2026-12-29), the model's source and what the compiler made of it on the right. The
-//! first two can be hidden (View → Walk, View → Chat); `crate::settings::Layout` keeps what is shown and how wide.
+//! first two can be hidden (View → Explanations, View → Chat); `crate::settings::Layout` keeps what is shown and how wide.
 //!
 //! **How GPUI draws**, for a reader who knows Qt. `render` is called when the
 //! state changed (`cx.notify()`), and returns a *description* of the whole window. GPUI
@@ -110,7 +110,7 @@ actions!(
         Simulate,
         /// Show or hide the chat's column.
         ToggleChat,
-        /// Show or hide the walk's column.
+        /// Show or hide the Explanations column.
         ToggleWalk,
         /// Larger text.
         Larger,
@@ -189,7 +189,7 @@ pub struct HrwWindow {
     stay_on_log: bool,
     /// The sub-tab chosen on each stage, by its slug.
     views: HashMap<StageKind, String>,
-    /// The divider being dragged, if one is: the walk column's or the chat column's.
+    /// The divider being dragged, if one is: the Explanations column's or the chat column's.
     /// What is shown and how wide is `settings.layout`.
     dragging: Option<Divider>,
     /// The Source tab's sub-tab.
@@ -339,7 +339,7 @@ impl Files {
     }
 }
 
-/// The two dividers: the one after the chat column, and the one after the walk column.
+/// The two dividers: the one after the chat column, and the one after the Explanations column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Divider {
     Chat,
@@ -355,18 +355,18 @@ fn fit(want: f32, room: f32) -> f32 {
 }
 
 /// One column's width in a window `window` wide, alone before the stages: the reader's
-/// share, kept inside the two minimums. The walk column's when the chat's is hidden.
+/// share, kept inside the two minimums. The Explanations column's when the chat's is hidden.
 pub fn left_width(split: f32, window: f32) -> f32 {
     fit(split * window, window)
 }
 
-/// **The chat and walk columns' widths**, left to right, in a window `total` wide, each `None` when
+/// **The chat and Explanations columns' widths**, left to right, in a window `total` wide, each `None` when
 /// hidden: each the reader's share of the window, kept so that every shown column and the
 /// stages keep [`MIN_PANEL`] while the window allows. Computed every time and never
 /// stored, so a narrow window cannot overwrite the reader's own shares (the egui window's
 /// defect of 2026-08-16).
 pub fn column_widths(layout: &crate::settings::Layout, total: f32) -> (Option<f32>, Option<f32>) {
-    // The chat column leaves room for the walk column, when it is shown, as well as the
+    // The chat column leaves room for the Explanations column, when it is shown, as well as the
     // stages: its divider and its narrowest.
     let after_chat = if layout.show_walk {
         DIVIDER + MIN_PANEL
@@ -1183,7 +1183,7 @@ impl HrwWindow {
         let layout = &mut self.settings.layout;
         match divider {
             Divider::Chat => layout.chat_split = (x / total).clamp(0.0, 1.0),
-            // The walk column starts after the chat column and its divider.
+            // The Explanations column starts after the chat column and its divider.
             Divider::Walk => {
                 let (chat, _) = column_widths(layout, total);
                 let start = chat.map_or(0.0, |w| w + DIVIDER);
@@ -1201,7 +1201,7 @@ impl HrwWindow {
         cx.notify();
     }
 
-    /// **Show or hide the walk's column** (View → Walk, Ctrl+J). The contents are part of
+    /// **Show or hide the Explanations column** (View → Explanations, Ctrl+J). The contents are part of
     /// it, so hiding it hides them too (Doug, 2026-12-24).
     pub fn toggle_walk_column(&mut self, cx: &mut Context<Self>) {
         self.settings.layout.show_walk = !self.settings.layout.show_walk;
@@ -1224,7 +1224,7 @@ impl HrwWindow {
         }
     }
 
-    /// Show the walk's column, for a walk that has just been opened.
+    /// Show the Explanations column, for a walk that has just been opened.
     pub(super) fn reveal_walk(&mut self) {
         if !self.settings.layout.show_walk {
             self.settings.layout.show_walk = true;
@@ -1345,7 +1345,7 @@ impl Render for HrwWindow {
                 .flex()
                 .flex_col()
         };
-        // The walk's column: the contents, or the open walk, the whole height, so a stop's
+        // The Explanations column: the contents, or the open walk, the whole height, so a stop's
         // text and diagram have room.
         let walk_column =
             walk_width.map(|width| column("walk-column", width).children(self.walk_panel(cx)));

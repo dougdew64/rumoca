@@ -270,19 +270,19 @@ whole window; GPUI lays it out with flexbox rules and only then draws. Durable s
 
 ### Panel layout
 
-HRW has **three columns** since 2026-12-24 (`DECISIONS.md`): the **chat**, the **walk** (the contents,
+HRW has **three columns** since 2026-12-24 (`DECISIONS.md`): the **chat**, **Explanations** (the contents,
 or the open walk, the whole height), and the tabs: the
 model's **Source**, the Log, and the stages. Source has two sub-tabs: **Summary** (the model's
 description, the file's classes, its project and its purpose note; `src/source_summary.rs`) and
-**Modelica**, the text. **View → Walk** (Ctrl+J) and **View → Chat** (Ctrl+B) hide the first two; the contents
-are part of the walk's column, and opening a walk shows it. What is shown and each column's
+**Modelica**, the text. **View → Explanations** (Ctrl+J) and **View → Chat** (Ctrl+B) hide the first two; the contents
+are part of the Explanations column, and opening a walk shows it. What is shown and each column's
 width are kept with the settings (`gpui/src/settings.rs`, `Layout`). Models are opened from
 **File → Open…**, **File → Open Recent ▸** and **File → Open library model…**; **File →
 Reload** recompiles.
 
 ```
 ┌──────────────────┬──────────────────┬──────────────────────────────┐
-│ Chat ● listening │ [Contents] …   ✕ │ Find variable [      ] ← → ✕ │
+│ Chat ● listening │ [← Contents]   ✕ │ Find variable [      ] ← → ✕ │
 │ (questions and   │ ◀ ▶  stop 5 of 9 ├──────────────────────────────┤
 │  answers)        │ (the stop's      │ Source│Log│Parse│...│▶ Sim.  │
 ├──────────────────┤  prose, its      │ Summary│Tree│... (sub-views) │
@@ -292,7 +292,7 @@ Reload** recompiles.
 
 **Walks** (`gpui/src/window/walk.rs`, `src/walk_writer.rs`, `src/walk_marks.rs`,
 `compile_report::check_walk`) are stops Claude writes through a compile and run, each checked
-before it is shown. They are HRW's data: the walk column's
+before it is shown. They are HRW's data: the Explanations column's
 **contents** (`src/contents.rs`, `gpui/src/window/walk/contents.rs`) list a model's walks, films and pages,
 grouped by its `walks/<project>/<Model>/contents.json` if it has one, and buttons beside what each walk is about write new ones (*Write a model walk* on
 the Source tab's Summary, *Write a walk for the run* beside the run's settings, *Write a walk of Parse* on its

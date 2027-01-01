@@ -3492,10 +3492,10 @@ mod tests_orphaned_docs {
         }
     }
 
-    /// **The timelines page quotes lines that are in the tank controllers.** Its pictures are
+    /// **The timelines page quotes lines that are in the tank controller.** Its pictures are
     /// recorded, but the code beside them is copied, so a changed loop must fail here. `…`
-    /// stands for what a quotation leaves out; spaces do not count, since Doug's copy is
-    /// spaced his way. Only `tank-level` can be slowed (`TANK_SLOW_MS`).
+    /// stands for what a quotation leaves out; spaces do not count. The page is about
+    /// `tank-level` only (Doug, 2027-01-01).
     #[test]
     fn the_timelines_quote_the_controller() {
         let cosim = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/cosim");
@@ -3503,19 +3503,17 @@ mod tests_orphaned_docs {
             serde_json::from_value(timelines("code")).unwrap();
         assert!(quoted.len() > 10, "{}", quoted.len());
         let bare = |text: &str| text.split_whitespace().collect::<String>();
-        for tank in ["tank-level", "tank-level-2"] {
-            let source = cosim.join(tank).join("controller/main.cpp");
-            let source = bare(&std::fs::read_to_string(source).unwrap());
-            assert!(source.contains("timelines.html"), "{tank} links the page");
-            for (name, [line, _]) in &quoted {
-                if name == "slow" && tank == "tank-level-2" {
-                    continue;
-                }
-                let mut from = 0;
-                for piece in line.split('…').map(bare) {
-                    let at = source[from..].find(&piece);
-                    from += at.unwrap_or_else(|| panic!("{tank} has no {name}: {piece}"));
-                }
+        let source = cosim.join("tank-level/controller/main.cpp");
+        let source = bare(&std::fs::read_to_string(source).unwrap());
+        assert!(
+            source.contains("timelines.html"),
+            "the controller links the page"
+        );
+        for (name, [line, _]) in &quoted {
+            let mut from = 0;
+            for piece in line.split('…').map(bare) {
+                let at = source[from..].find(&piece);
+                from += at.unwrap_or_else(|| panic!("the controller has no {name}: {piece}"));
             }
         }
     }

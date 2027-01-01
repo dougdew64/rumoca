@@ -5,7 +5,7 @@
 //! while the film plays, and paints. The report's page plays the same frames.
 //!
 //! **Scaling a picture to its room.** The figure's shapes are placed in units, 560 across.
-//! The canvas is as wide as the walk's column and keeps the figure's proportions
+//! The canvas is as wide as the Explanations column and keeps the figure's proportions
 //! (`aspect_ratio`), so one number, the canvas's width over 560, turns units into pixels.
 //!
 //! **Playing** is a task that waits, moves to the next frame, and asks to be drawn again, as
@@ -26,7 +26,7 @@ use crate::widgets::{SliderState, button, slider};
 /// Room kept for a film's words, so the picture below does not jump as they change. Words
 /// that need more push the picture down rather than being cut off.
 const WORDS_HEIGHT: f32 = 92.0;
-/// A figure is no wider than this, however wide the walk's column is made.
+/// A figure is no wider than this, however wide the Explanations column is made.
 const MOST_WIDTH: f32 = 760.0;
 /// A film's slider goes from 0 to 1 whatever its length, in steps this small.
 const SLIDER_STEP: f64 = 0.001;

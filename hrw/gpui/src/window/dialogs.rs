@@ -476,9 +476,10 @@ const USING_HRW: [(&str, &str); 8] = [
          type ? in the VS Code chat.",
     ),
     (
-        "Take a walk",
-        "The Walk row, at the top of the walk\u{2019}s column, lists the walks written for this model. A \
-         new one is written from the button beside what it is about: the Source tab, Parse\u{2019}s Summary, \
+        "Explanations",
+        "The middle column has this model\u{2019}s walks, films and pages. Contents lists them, and Back to Contents, above a walk, returns to it; \
+         a film or a page opens in VS Code. View \u{2192} Explanations shows or hides the column. A \
+         new walk is written from the button beside what it is about: the Source tab, Parse\u{2019}s Summary, \
          or a run on the Simulation tab. A model walk opens by itself when the model is opened. \u{25c0} \
          and \u{25b6} step through a walk, and its links light what it talks about.",
     ),

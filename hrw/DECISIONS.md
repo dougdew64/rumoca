@@ -8800,3 +8800,10 @@ increase?'"* (`ideas.md` #90.)
   already chosen, a metaphor never stands unlabelled under *In Rumoca*, and it may explain a walk's own
   central idea even where books cover it. The compare-with-Rust rule (2026-12-24) now covers programming
   constructs only.
+- **2027-01-01: the walk column is now *Explanations*** (Doug), in View and in the documents: it holds
+  films and pages as well as walks. A walk is still called a walk. Older entries and the code's own
+  names (`show_walk`, `toggle_walk_column`) keep the old word, so saved settings still work.
+- **2027-01-01: the film, the tank's walks and the code pages are about `tank-level` only** (Doug).
+  `tank-level-2` is his own copy, modified to learn from, and is left for later. The timelines page no
+  longer compares the two, and the test no longer checks its quotations against the copy. The copy and the
+  walk of its own run stay as they are.

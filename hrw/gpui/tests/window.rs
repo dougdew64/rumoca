@@ -40,7 +40,7 @@ fn app(seed: u64) -> TestAppContext {
     cx
 }
 
-/// A window to drive, **with the walk's column hidden**: most tests are about the source
+/// A window to drive, **with the Explanations column hidden**: most tests are about the source
 /// and the stages, and were laid out with those two columns. A walk a test opens shows the
 /// column, as it does for Doug; [`show_walk_column`] shows it for a test about the three.
 fn window(cx: &mut TestAppContext) -> (Entity<HrwWindow>, &mut VisualTestContext) {
@@ -101,7 +101,7 @@ fn said(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> String {
     view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
 }
 
-/// Show the walk's column, as the window does by default.
+/// Show the Explanations column, as the window does by default.
 fn show_walk_column(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) {
     view.update(cx, |w, cx| {
         let mut layout = w.settings().layout;
@@ -4944,7 +4944,7 @@ fn menus_open_act_and_close() {
     cx.run_until_parked();
     assert!(find(cx, "menu").is_none());
 
-    // View → Walk and View → Chat hide their columns, and the stages take it all.
+    // View → Explanations and View → Chat hide their columns, and the stages take it all.
     show_walk_column(&view, cx);
     click(cx, "menu:View");
     click(cx, "menu-item:walk-column");
@@ -5745,7 +5745,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
 
 /// **The contents group a model's walks, films and pages** (Doug, 2027-01-01): its file's
 /// titles and questions are shown, a walk opens from them, **Contents** covers the open walk
-/// and **Back to the walk** returns to the stop it was at, and a page is asked of VS Code.
+/// and **Resume walk** returns to the stop it was at, and a page is asked of VS Code.
 #[test]
 fn the_contents_lead_to_walks_and_pages_and_back() {
     let mut app = app(93);

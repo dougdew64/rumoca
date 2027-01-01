@@ -424,8 +424,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
 > VS Code tab. **The GPUI window shows the same walks** (a walk Claude writes in the
 > chat opens by `hrw://walk/<name.json>`, or `cargo run -- <Model.mo> --walk <walk.json>`), checked by the same
-> `compile_report::check_walk`, in the walk's column; `WALK=<file>` makes `shot`
-> draw each stop. **Since 2026-12-18 Doug gets walks with one click**: the walk
+> `compile_report::check_walk`, in the Explanations column; `WALK=<file>` makes `shot`
+> draw each stop. **Since 2026-12-18 Doug gets walks with one click**: that
 > column's **contents** are the one place for walks (since 2027-01-01, `src/contents.rs`: films and pages
 > too, grouped by the model's `contents.json`; **add every new walk, film or page there**). The model's
 > own walk opens by itself, and each walk is written
