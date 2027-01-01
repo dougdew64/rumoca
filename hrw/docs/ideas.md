@@ -3446,6 +3446,25 @@ linked with Matching ▶. Stop after each for his reaction.
 - The notes disagree on which model is the smallest that backs up: count on the matching the real
   compile runs.
 
+## 109. Follow-on films, starting with a loop that has no phase margin left — RAISED 2027-01-01 by Doug
+
+After `examples/cosim/lateness_film.html`, Doug wants more films of the tank and its controller, *"to
+depict circumstances such as using up all phase margin"*. Made one at a time, when he asks for it.
+
+**The first**: the delay grows from run to run until the swings no longer die away. It follows one
+thing through time, the reserve as it is used up. Draw it from recorded runs, as the first film is.
+
+- **Phase margin belongs to a linear loop.** The pump has a maximum and the outflow is not linear, so the
+  film must say which swings it speaks of, and must compute the margin from the recorded settings
+  rather than quote one.
+- **It comes after the walk** *Late, and it doesn't matter*, whose question is how late is too late.
+
+**Every symbol shows the kind of quantity it stands for**: a flow is a dial and never a glass, which
+reads as a level (Doug, 2027-01-01, on the first film). Checking the numbers does not find this.
+
+**Every film says how it relates to the timelines page**, and the page says it too: which scenario it
+is like, and what it shows that the page does not. Doug asked for that after the first film, which did not.
+
 ---
 
 # Delivered and closed

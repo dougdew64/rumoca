@@ -34,9 +34,9 @@ h1 { font-size: 20px; }
 {"film": {"moments": [
 {"name": "tank", "moves": 2, "say": "Water runs out of this tank all the time, through a hole at the bottom. A pump puts water back in."},
 {"name": "reading", "moves": 5, "say": "Ten times a second, a small computer reads the water level. It is called the controller."},
-{"name": "order", "moves": 5, "say": "After each reading, the controller sends the pump an order: how much water to give. The little glass is the order. The fuller the glass, the more water."},
-{"name": "wanted", "moves": 1.5, "say": "The dashed line is the level we want. In a moment we will raise it."},
-{"name": "rise", "moves": 8, "say": "Now we want more water. The controller orders all that the pump can give, and then less and less, until the water rests near the line."},
+{"name": "order", "moves": 5, "say": "After each reading, the controller sends the pump an order: how fast to let water in. The little dial is the order. The further the needle turns, the faster the water flows."},
+{"name": "wanted", "moves": 1.5, "say": "The dashed line is the level we want. The controller cannot order a level, only a flow. In a moment we will raise the line."},
+{"name": "rise", "moves": 8, "say": "Now we want the water higher. The controller orders the fastest flow the pump can give, and then slower and slower flows, until the water rests near the line."},
 {"name": "ticks", "moves": 2.5, "say": "Let us look at the orders themselves. A clock ticks ten times a second, and an order is due at each tick."},
 {"name": "closer", "moves": 5, "say": "The orders seem to leave exactly on the tick. But look at one of them more closely."},
 {"name": "waiting", "moves": 5, "say": "The tick has come. The order has not left yet."},
@@ -44,9 +44,9 @@ h1 { font-size: 20px; }
 {"name": "busy", "moves": 15, "say": "That computer had almost nothing else to do. In another run, we gave it more work than it could keep up with. Here is every order of one minute, each with its own red line."},
 {"name": "longest", "moves": 4, "say": "About three in four left almost at once: they make the thin strip beside the tick. The others had to wait, and this one waited longest: about 5 thousandths of a second."},
 {"name": "held-back", "moves": 4, "say": "What that does to the tank is a question for the walk. In this film we make the orders late on purpose: now each one reaches the pump half a second late, a hundred times the longest wait."},
-{"name": "half-second", "moves": 10, "say": "The red gap is that half second, and the orders in it are still on their way. The grey line is the first run. Now we ask for more water again."},
+{"name": "half-second", "moves": 10, "say": "The red gap is that half second, and the orders in it are still on their way. The grey line is the first run. Now we raise the line again."},
 {"name": "one-second", "moves": 4, "say": "The water rose later, and then it came to rest near the line. Now later still: one whole second."},
-{"name": "one-second-rise", "moves": 3.6, "say": "Once more, we ask for more water. (It starts a little higher here, because the very first orders came late too.)"},
+{"name": "one-second-rise", "moves": 3.6, "say": "Once more, we raise the line. (It starts a little higher here, because the very first orders came late too.)"},
 {"name": "over", "moves": 1.7, "say": "The water has reached the line. It doesn’t stop there."},
 {"name": "under", "moves": 3.4, "say": "Now it falls, and it doesn’t stop at the line this time either."},
 {"name": "waves", "moves": 7, "say": "Up again, and down again. Each wave is smaller than the one before, and after a while the water is calm."},
@@ -82,8 +82,8 @@ const later = { view: [4, 14], ghost: true };
 const clock = f => u => ({ run: 'quiet', t: 13, view: [0, 14], gap: 0, ruler: f(u) });
 const SHOWS = {
   'tank': tank('quiet', 0, 2, { plain: true }),
-  'reading': tank('quiet', 2, 2.8, { plain: true, slow: true, speed: 'Slowed 6 times. On their way, the dot and the glass are really too fast to see.' }),
-  'order': tank('quiet', 2.8, 3.6, { plain: true, slow: true, speed: 'Slowed 6 times. On their way, the dot and the glass are really too fast to see.' }),
+  'reading': tank('quiet', 2, 2.8, { plain: true, slow: true, speed: 'Slowed 6 times. On their way, the dot and the dial are really too fast to see.' }),
+  'order': tank('quiet', 2.8, 3.6, { plain: true, slow: true, speed: 'Slowed 6 times. On their way, the dot and the dial are really too fast to see.' }),
   'wanted': tank('quiet', 3.6, 5.1),
   'rise': tank('quiet', 5.1, 13.1),
   // The ruler: `post` is where the tick stands, `px` how many pixels a microsecond takes, `now` the clock in microseconds after the tick.
@@ -114,7 +114,15 @@ function draw(act, u) {
   const s = SHOWS[act.name](u), r = DATA[s.run]; STAGE.textContent = '';
   const put = (tag, at, text, to = STAGE) => svgEl(tag, at, text, to), box = (x, y, w, h, at, to) => put('rect', { x, y, width: Math.max(0, w), height: Math.max(0, h), ...at }, undefined, to);
   const line = (x1, y1, x2, y2, at, to) => put('line', { x1, y1, x2, y2, ...at }, undefined, to);
-  const glass = (x, y, full, to = STAGE, at = {}) => { const g = put('g', at, undefined, to); box(x - 11, y - 18, 22, 36, { rx: 3, fill: 'var(--card)' }, g); box(x - 11, y + 18 - 36 * full, 22, 36 * full, { fill: 'var(--ctl)' }, g); box(x - 11, y - 18, 22, 36, { rx: 3, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.6 }, g); };
+  // An order is a flow, so it is a dial, as on a pump: the needle turns from none to all the pump can give. Never a level.
+  const dial = (x, y, flow, to = STAGE, at = {}) => {
+    const g = put('g', at, undefined, to), p = (f, r) => { const a = (135 + 270 * f) * Math.PI / 180; return `${(x + r * Math.cos(a)).toFixed(2)} ${(y + r * Math.sin(a)).toFixed(2)}`; };
+    const arc = f => `M${p(0, 13)}A13 13 0 ${f > 2 / 3 ? 1 : 0} 1 ${p(f, 13)}`, f = Math.max(0, Math.min(1, flow));
+    put('circle', { cx: x, cy: y, r: 18, fill: 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 1.6 }, undefined, g);
+    put('path', { d: arc(1), fill: 'none', stroke: 'var(--line)', 'stroke-width': 5 }, undefined, g);
+    if (f > .004) put('path', { d: arc(f), fill: 'none', stroke: 'var(--ctl)', 'stroke-width': 5 }, undefined, g);
+    put('path', { d: `M${x} ${y}L${p(f, 14)}`, stroke: 'var(--ink)', 'stroke-width': 2.6, 'stroke-linecap': 'round' }, undefined, g); put('circle', { cx: x, cy: y, r: 2.6, fill: 'var(--ink)' }, undefined, g);
+  };
   put('text', { x: LEFT, y: 166 }, s.ruler?.speed ?? s.speed);
 
   const all = put('g', { opacity: s.ruler ? .28 : 1 }), h = level(r, s.t), n = pass(s.t), flow = r.q[Math.min(n, r.q.length - 1)], W = TANK[1] - TANK[0];
@@ -138,14 +146,14 @@ function draw(act, u) {
     const a = part(phase, 0, .4), legs = [y(h) - 136, float - up, 136 - ROW - 82], far = a * (legs[0] + legs[1] + legs[2]);
     const [cx, cy] = far < legs[0] ? [float, y(h) - far] : far < legs[0] + legs[1] ? [float - (far - legs[0]), 136] : [up, 136 - (far - legs[0] - legs[1])];
     if (a < 1) put('circle', { cx, cy, r: 8, fill: 'var(--plant)' }, undefined, all);
-    glass(to, mid, phase < .85 ? r.q[n - 1] : flow, all); const b = ease(part(phase, .5, .85)); glass(from, mid, phase < .4 ? answer(n - 2) : answer(n - 1), all); if (b > 0 && b < 1) glass(mix(from, to, b), mid, answer(n - 1), all);
+    dial(to, mid, phase < .85 ? r.q[n - 1] : flow, all); const b = ease(part(phase, .5, .85)); dial(from, mid, phase < .4 ? answer(n - 2) : answer(n - 1), all); if (b > 0 && b < 1) dial(mix(from, to, b), mid, answer(n - 1), all);
   } else {
-    glass(from, mid, answer(n - 1), all); const late = r.held / 10;
-    if (s.gap) for (let k = n - 1; k >= 0; k--) { const age = s.t - (k + 1) / 10; if (age >= late - 1e-6) break; glass(mix(from, to, Math.max(0, age) / late), mid, answer(k), all); }
-    box(to - 14, mid - 21, 28, 42, { fill: 'var(--card)' }, all); glass(to, mid, flow, all);
+    dial(from, mid, answer(n - 1), all); const late = r.held / 10;
+    if (s.gap) for (let k = n - 1; k >= 0; k--) { const age = s.t - (k + 1) / 10; if (age >= late - 1e-6) break; dial(mix(from, to, Math.max(0, age) / late), mid, answer(k), all); }
+    box(to - 20, mid - 20, 40, 40, { fill: 'var(--card)' }, all); dial(to, mid, flow, all);
   }
 
-  if (s.ruler) return ruler(s.ruler, put, line, box, glass);
+  if (s.ruler) return ruler(s.ruler, put, line, box, dial);
   // the level over time, at the tank's own height, drawn up to now
   const [t0, t1] = s.view, x = t => LEFT + (t - t0) / (t1 - t0) * CHART, curve = (run, to) => { let d = `M${x(t0)} ${y(level(run, t0))}`; for (let i = pass(t0) + 1; i / 10 < to; i++) d += `L${x(i / 10).toFixed(1)} ${y(level(run, i / 10)).toFixed(1)}`; return d + `L${x(to)} ${y(level(run, to))}`; };
   line(LEFT, FOOT, LEFT + CHART, FOOT, { stroke: 'var(--line)', 'stroke-width': 2 });
@@ -160,14 +168,14 @@ function draw(act, u) {
 }
 
 /** The clock's own picture: the tick, the order, and the red between them. */
-function ruler(r, put, line, box, glass) {
+function ruler(r, put, line, box, dial) {
   const base = 500, x = us => r.post + us * r.px, right = LEFT + CHART, inside = v => v >= LEFT - 1 && v <= right, rows = r.rows !== undefined;
   line(LEFT, base, right, base, { stroke: 'var(--ink)', 'stroke-width': 2 });
   for (let k = -3; k <= 3; k++) if (inside(x(k * 1e5))) { line(x(k * 1e5), 215, x(k * 1e5), base + 10, { stroke: 'var(--ink)', 'stroke-width': 2 }); put('text', { x: x(k * 1e5), y: 205, 'text-anchor': 'middle' }, 'tick'); }
   const full = DATA.quiet.answers[CLOSE] ?? .4;
   if (!rows) {
     // earlier orders, each leaving at its tick as far as this scale can show
-    for (let k = -2; k <= 1; k++) { const late = DATA.quiet.late[CLOSE + k], gone = k > 0 ? 0 : k ? part(r.now, k * 1e5 + late, k * 1e5 + late + 60000) : r.off ?? 0, at = k * 1e5 + (k ? late : Math.max(0, Math.min(r.now, late))); if (inside(x(at))) glass(x(at), 400 - 130 * ease(gone), full, undefined, { opacity: k ? 1 - .6 * gone : 1 }); }
+    for (let k = -2; k <= 1; k++) { const late = DATA.quiet.late[CLOSE + k], gone = k > 0 ? 0 : k ? part(r.now, k * 1e5 + late, k * 1e5 + late + 60000) : r.off ?? 0, at = k * 1e5 + (k ? late : Math.max(0, Math.min(r.now, late))); if (inside(x(at))) dial(x(at), 400 - 130 * ease(gone), full, undefined, { opacity: k ? 1 - .6 * gone : 1 }); }
     if (r.now > 0) box(x(0), 440, r.now * r.px, 26, { fill: 'var(--warn)' });
     if (r.off) put('text', { x: x(0) + 10, y: 492, class: 'late', opacity: r.off }, '65 millionths of a second');
   } else {
@@ -175,7 +183,7 @@ function ruler(r, put, line, box, glass) {
     let d = ''; for (let i = 0; i < Math.floor(r.rows); i++) { const v = 225 + i * .36; d += `M${r.post} ${v.toFixed(1)}h${(DATA.busy.late[i] * r.px).toFixed(1)}`; }
     put('path', { d: d || 'M0 0', stroke: 'var(--warn)', 'stroke-width': 1.3, opacity: r.worst ? .45 : 1 });
     if (r.rows > 0) { put('text', { x: r.post - 12, y: 236, 'text-anchor': 'end', class: 'small' }, 'first'); if (r.rows >= DATA.busy.late.length) put('text', { x: r.post - 12, y: 443, 'text-anchor': 'end', class: 'small' }, 'last'); }
-    if (r.worst) { box(r.post, 459, r.now * r.px, 24, { fill: 'var(--warn)' }); line(r.post, 225 + WORST * .36, r.post + DATA.busy.late[WORST] * r.px, 225 + WORST * .36, { stroke: 'var(--warn)', 'stroke-width': 3 }); glass(x(r.now) + 18, 471, full); }
+    if (r.worst) { box(r.post, 459, r.now * r.px, 24, { fill: 'var(--warn)' }); line(r.post, 225 + WORST * .36, r.post + DATA.busy.late[WORST] * r.px, 225 + WORST * .36, { stroke: 'var(--warn)', 'stroke-width': 3 }); dial(x(r.now) + 18, 471, full); }
   }
   if (r.now !== null) { line(x(r.now), 225, x(r.now), base, { stroke: 'var(--plant)', 'stroke-width': 3 }); if (!rows) put('text', { x: x(r.now) + 8, y: 240 }, 'now'); }
   // how long a stretch of the picture is, in time

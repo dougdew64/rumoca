@@ -29,6 +29,9 @@ def main():
     worst = busy.late.index(max(busy.late))
     assert abs(sum(v < 200 for v in busy.late) / len(busy.late) - .75) < .04 and 4750 < busy.late[worst] < 5250
     print('busy: under 200 us', sum(v < 200 for v in busy.late), 'of', len(busy.late), 'middle', median(busy.late))
+    # "the fastest flow the pump can give, and then slower and slower flows": PiController's u_max is 1
+    after = quiet.q[50:131]
+    assert after[0] == 1 and after[-1] < .5 and all(a >= b for a, b in zip(after, after[1:]))
     # "rests near the line", by the end of that moment
     assert .98 < at(quiet, 13) < 1
     # "a hundred times the longest wait", "starts a little higher here"
