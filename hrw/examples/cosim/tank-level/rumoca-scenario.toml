@@ -31,6 +31,7 @@
 #   TANK_SLOW_MS=120 ./build/tank_controller     takes 120 ms over each command, longer than
 #                                                a pass, to watch commands miss passes in
 #                                                realtime pacing
+#   TANK_DELAY_PASSES=5 ./build/tank_controller  sends every command 5 passes (0.5 s) late
 #   TANK_DURATION=0 ./build/tank_controller      runs until q; in a terminal, the keys
 #                                                + - a m u d q act as an operator's panel
 #   TANK_TIMEOUT_MS=0 ./build/tank_controller    waits for ever for the plant, so the plant's

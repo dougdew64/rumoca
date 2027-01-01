@@ -8729,3 +8729,9 @@ increase?'"* (`ideas.md` #90.)
   never shown as one**. What the pages share is in `code_page.js` and `code_page.css`; each draws its
   own picture. `record_wakeup.py` needs sudo for `perf` alone, and the raw recording is ignored by
   git, since it names every program on the machine.
+- **2026-12-31: a lesson that compares runs has a page of its own, `lateness.html`** (Doug's walk
+  *Late, and it doesn't matter*). A walk keeps one run and HRW plots only that one, so runs laid
+  over each other are drawn on a page the walk opens, one step per picture. `record_lateness.py`
+  computes every number in its sentences, and stops if the runs no longer bear the story out. The
+  delay is a setting of the tank's controller, `TANK_DELAY_PASSES` (`delay_line.hpp`), and not
+  `TANK_SLOW_MS`, which is a different effect.

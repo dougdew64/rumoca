@@ -2,7 +2,7 @@
 #
 #   cmake -S controller -B build
 #   cmake --build build
-#   ctest --test-dir build        # the PI controller's and the socket's tests
+#   ctest --test-dir build        # the PI controller's, the socket's and the delay's tests
 #
 # Needs a C++20 compiler and FlatBuffers (Fedora: flatbuffers-compiler flatbuffers-devel).
 
@@ -56,3 +56,6 @@ add_test(NAME pi_controller COMMAND test_pi_controller)
 add_executable(test_udp_socket test_udp_socket.cpp)
 target_compile_options(test_udp_socket PRIVATE ${WARNINGS})
 add_test(NAME udp_socket COMMAND test_udp_socket)
+add_executable(test_delay_line test_delay_line.cpp)
+target_compile_options(test_delay_line PRIVATE ${WARNINGS})
+add_test(NAME delay_line COMMAND test_delay_line)

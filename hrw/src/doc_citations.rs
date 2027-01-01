@@ -3402,8 +3402,9 @@ mod tests_orphaned_docs {
             .collect()
     }
 
-    /// **A link to a moment of the timelines page, or of a block it opens, leads there**, in
-    /// every document, walk and example. A new recording that lost a moment fails here, with the link that named it.
+    /// **A link to a moment of the timelines page, or of a block it opens, or of the
+    /// lateness page, leads there**, in every document, walk and example. A new recording that
+    /// lost a moment fails here, with the link that named it.
     #[test]
     fn links_to_a_moment_of_the_timelines_resolve() {
         let page = cosim_page("timelines.html");
@@ -3420,7 +3421,8 @@ mod tests_orphaned_docs {
             for entry in std::fs::read_dir(dir).unwrap().flatten() {
                 let path = entry.path();
                 if path.is_dir() {
-                    if path.file_name().is_some_and(|name| name != "build") {
+                    // Neither is source, and a kernel recording is a gigabyte of text.
+                    if !path.ends_with("build") && !path.ends_with("recordings") {
                         check(&path, pages, lost);
                     }
                 } else if let Ok(text) = std::fs::read_to_string(&path) {
@@ -3432,7 +3434,8 @@ mod tests_orphaned_docs {
             }
         }
         let mut lost = Vec::new();
-        let pages = ["timelines.html", "deadline_wait.html"].map(|name| (name, cosim_page(name)));
+        let pages = ["timelines.html", "deadline_wait.html", "lateness.html"]
+            .map(|name| (name, cosim_page(name)));
         for dir in ["docs", "walks", "examples"] {
             check(
                 &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(dir),

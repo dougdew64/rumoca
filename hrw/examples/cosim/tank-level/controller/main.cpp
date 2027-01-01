@@ -40,6 +40,10 @@
 //                    command, as a controller with too much to compute would. It is for
 //                    watching what a late command does under Rumoca's realtime pacing, where
 //                    the plant does not wait. Leave TANK_PERIOD_MS at 0 with it.
+//   TANK_DELAY_PASSES
+//                    0 (default). Otherwise every command leaves this many cycles after the
+//                    one that worked it out (delay_line.hpp). One cycle is one pass of the
+//                    plant, 0.1 s of plant time. For seeing how much delay the loop survives.
 //   TANK_DURATION    seconds of plant time to run (default 60); 0 runs until q is pressed.
 //   TANK_TIMEOUT_MS  how long to wait for a sensor packet before giving up, once the plant
 //                    has answered (default 1000); 0 waits for ever. Use 0 when the plant's
@@ -67,6 +71,7 @@
 #include <string>
 #include <thread>
 
+#include "delay_line.hpp"
 #include "flatbuffers/flatbuffers.h"
 #include "operator_console.hpp"
 #include "periodic_timer.hpp"
@@ -197,6 +202,7 @@ void catch_ctrl_c() {
 int main() try {
     const double period_ms = setting("TANK_PERIOD_MS", 0.0);
     const double slow_ms = std::max(0.0, setting("TANK_SLOW_MS", 0.0));
+    const long delay_passes = std::max(0L, static_cast<long>(setting("TANK_DELAY_PASSES", 0.0)));
     const double duration = setting("TANK_DURATION", 60.0);
     // Never negative: the socket would refuse it.
     const std::chrono::milliseconds patience(
@@ -220,12 +226,16 @@ int main() try {
     if (slow_ms > 0.0) {
         std::cout << "Taking " << slow_ms << " ms to work out each command.\n";
     }
+    if (delay_passes > 0) {
+        std::cout << "Sending each command " << delay_passes << " passes late.\n";
+    }
 
     // Received datagrams land here. alignas(8): FlatBuffers reads fields in place, so the
     // buffer must be aligned at least as strictly as the widest field.
     alignas(8) std::array<std::uint8_t, 512> buffer{};
 
     float inflow = 0.0f;  // the first command: nothing measured yet, so the pump is off
+    DelayLine delay(static_cast<std::size_t>(delay_passes), inflow);
     auto command = pack_command(inflow);
     std::cout << "Command packets are " << command.size()
               << " bytes (Rumoca prints the size it expects as it starts).\n";
@@ -328,7 +338,7 @@ int main() try {
         } else {
             inflow = static_cast<float>(controller.update(setpoint, level, dt));
         }
-        command = pack_command(inflow);
+        command = pack_command(delay.through(inflow));
 
         // Slow on purpose: the command is worked out, and leaves this much later.
         if (slow_ms > 0.0) {
