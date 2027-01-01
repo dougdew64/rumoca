@@ -156,9 +156,17 @@ fn pictures() {
                 }
             })
             .expect("the window is open");
-        // The contents first, as they cover the open walk.
-        for (open, name) in [(true, "contents"), (false, "walk-0")] {
-            let _ = window.update(&mut cx, |w, _, cx| w.turn_to_contents(open, cx));
+        // The contents first, as they cover the open walk; then a topic, over them.
+        let topic = Some("talking-and-waiting".to_owned());
+        for (open, topic, name) in [
+            (true, None, "contents"),
+            (true, topic, "topic"),
+            (false, None, "walk-0"),
+        ] {
+            let _ = window.update(&mut cx, |w, _, cx| {
+                w.turn_to_contents(open, cx);
+                w.turn_to_topic(topic, cx);
+            });
             cx.run_until_parked();
             save(&mut cx, window, folder, name);
         }

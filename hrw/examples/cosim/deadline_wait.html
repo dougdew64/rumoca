@@ -43,7 +43,7 @@ the program this is one line, <code>late_us = timer-&gt;wait();</code>. This pag
 </script>
 
 <!-- The code, copied by record_wakeup.py from tank-level/controller. A test (doc_citations:
-     the_deadline_wait_shows_the_code_as_it_is) compares it. -->
+     a_page_shows_the_code_as_it_is) compares it. -->
 <script type="application/json" id="code">
 [{"file":"main.cpp","first":348,"lines":["        // Paced: hold the command until this cycle's deadline, so in lockstep the plant","        // advances one step per period.","        if (timer) {","            late_us = timer->wait();","            worst_late_us = std::max(worst_late_us, late_us);","        }","        socket.send({command.data(), command.size()});"],"parts":[null,null,null,"call","send",null,"send"]},{"file":"periodic_timer.hpp","first":26,"lines":["    // Sleep until the next deadline. Returns how late the wake-up was, in microseconds.","    std::int64_t wait() {","        advance(deadline_, period_);","        // clock_nanosleep returns EINTR if a signal interrupts it; the deadline is absolute,","        // so sleeping again to the same deadline is correct.","        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &deadline_, nullptr) == EINTR) {","        }","        timespec now{};","        clock_gettime(CLOCK_MONOTONIC, &now);","        return (to_ns(now) - to_ns(deadline_)) / 1000;","    }"],"parts":[null,null,"advance",null,null,"sleep",null,"clock","clock","clock",null]}]
 </script>

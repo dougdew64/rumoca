@@ -248,6 +248,9 @@ pub struct HrwWindow {
     /// The contents of the model's walks, films and pages, read from disk
     /// (`walk/contents.rs`); `None` before the model has compiled.
     contents: Option<hrw::contents::Contents>,
+    /// The subjects many plants share, read with the contents, and the one open over them.
+    topics: Vec<hrw::contents::Topic>,
+    topic: Option<String>,
     /// Whether the contents are shown over the open walk. With no walk open they always are.
     contents_open: bool,
     /// What the contents were read from, to see when it has changed.
@@ -481,6 +484,8 @@ impl HrwWindow {
             showing: Default::default(),
             walking: None,
             contents: None,
+            topics: Vec::new(),
+            topic: None,
             contents_open: false,
             contents_seen: Default::default(),
             model_choices_open: false,
@@ -577,6 +582,7 @@ impl HrwWindow {
         // Read for the model as it was: its text may have changed, or another opened
         // (sweep, 2026-12-23: the walk list and a name's menu outlived their model).
         self.contents = None;
+        self.topic = None;
         self.contents_open = false;
         self.model_choices_open = false;
         self.identifier_menu = None;

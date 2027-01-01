@@ -198,5 +198,13 @@
     "part": "udp(7): messages that are sent without a promise of arrival",
     "url": "https://man7.org/linux/man-pages/man7/udp.7.html",
     "verified": "2026-12-30"
+  },
+  {
+    "id": "linux-ss",
+    "title": "Linux manual pages",
+    "author": "the iproute2 project",
+    "part": "ss(8): listing sockets, and what waits in them",
+    "url": "https://man7.org/linux/man-pages/man8/ss.8.html",
+    "verified": "2027-01-01"
   }
 ]

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A message crosses</title>
+<!-- One message between the controller and Rumoca, with the code of both programs side by side.
+     record_crossing.py records the run, writes each moment's sentences, and copies the code. The
+     words beside them are written by hand. -->
+<link rel="stylesheet" href="code_page.css">
+<style>
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.street { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; margin: 10px 0; }
+.program, .linux { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 124px; }
+.program { border-top: 4px solid var(--who); } .program.absent { border-style: dashed; color: var(--soft); }
+.street h3 { font-size: 14.5px; margin: 0 0 4px; } .street p { margin: 0; font-size: 14px; }
+.linux .box { display: grid; grid-template-columns: 138px 1fr; gap: 8px; align-items: center; min-height: 36px; margin-top: 4px; font-size: 13.5px; }
+.linux .hold { border: 1px solid var(--dash); border-radius: 5px; min-height: 30px; padding: 3px 8px; } .linux .none { border-style: dashed; color: var(--soft); }
+.linux .hold b { color: var(--who); }
+.letters { border-left: 3px solid var(--dash); padding: 2px 0 2px 12px; margin: 10px 0; font-size: 14.5px; min-height: 1.6em; } .letters b { color: var(--soft); font-weight: 600; }
+.said { min-height: 4.7em; margin: 0; } .seen { min-height: 92px; font-size: 13.5px; } .seen pre { font: 12px/1.5 ui-monospace, monospace; background: var(--rest); border-radius: 6px; padding: 6px 10px; margin: 4px 0; overflow-x: auto; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 10px; }
+.pair h3 { font-size: 14.5px; margin: 0 0 4px; } .src { max-height: none; } .src s { width: 40px; }
+.src div { white-space: pre-wrap; min-width: 0; } .src s { text-indent: 0; } .src div { overflow-wrap: anywhere; } .src h4 { font: 600 12.5px system-ui, sans-serif; color: var(--soft); margin: 0; padding: 5px 12px; cursor: pointer; } .src h4:hover { background: var(--rest); }
+.src .block { border: 0; border-radius: 0; padding: 0 0 6px; margin: 0; } .src .folded { padding: 0; } .src .folded div { display: none; } .src .folded h4 { font-weight: 400; } .src .idle { margin: 0; padding: 2px 12px; } .src .idle:empty { display: none; }
+.map td { vertical-align: top; } .map td + td { min-width: 180px; }
+@media (max-width: 620px) { .pair, .street { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>A message crosses</h1>
+<p>The controller is a C++ program, and the plant is Rumoca, written in Rust. They share no memory. Everything that one knows of the other came in
+a message. This page follows three messages through both programs at once.</p>
+<p><b>Before this page:</b> <a href="talking_film.html">Letters between two houses</a>, a film of five minutes. This page uses its letters, always marked as such.</p>
+<section>
+<div class="tabs" id="tabs"></div>
+<div id="scene"></div>
+</section>
+
+<section>
+<h2>The letters, and the code they stand for</h2>
+<table class="map">
+<tr><th>In the film</th><th>In Linux</th><th>In the controller</th><th>In Rumoca</th></tr>
+<tr><td>a letter</td><td>one message (a <i>datagram</i>)</td><td><code>command</code>, 20 bytes</td><td><code>bytes</code>, 32 bytes</td></tr>
+<tr><td>the address</td><td>an address and a port</td><td>fixed once, by <code>::connect</code></td><td><code>self.send_addr</code>, given each time</td></tr>
+<tr><td>putting up a letterbox</td><td>a socket gets a port</td><td><code>::bind</code></td><td><code>UdpSocket::bind</code></td></tr>
+<tr><td>the letterbox</td><td>the queue of that socket</td><td>port 4242</td><td>port 4244</td></tr>
+<tr><td>posting</td><td>Linux copies the bytes</td><td><code>::send</code></td><td><code>send_to</code></td></tr>
+<tr><td>sleeping by the door</td><td>the thread sleeps until a message comes, or a limit passes</td><td><code>::recv</code></td><td><code>recv_from</code></td></tr>
+<tr><td>the note “nobody is here”</td><td><code>ECONNREFUSED</code></td><td><code>refused_ = true</code></td><td>never told</td></tr>
+</table>
+<p><b>Where the letters mislead here:</b></p>
+<ul>
+<li>A letter moves, and then the sender doesn't have it. Linux copies: after <code>::send</code> the controller still has its <code>command</code>, which is how it can send the same one again.</li>
+<li>In the film a letter passes the sender's own letterbox on its way out. A message never enters the queue of the socket that sends it.</li>
+<li>Rumoca's socket is not tied to one address, so Linux doesn't tell it when a reading reaches nobody. Rumoca would ignore an error anyway: that is the <code>let _ =</code> in its <code>send</code>.</li>
+</ul>
+</section>
+<p class="how">One run, recorded on <span id="date"></span>: lockstep, <code>TANK_PERIOD_MS=100</code>, the controller started first, and the plant stopped once for more than a third of a second.
+Both programs ran under <code>strace</code>, which lists their calls to Linux and slows each of them, so every time in µs is longer than it is without it. The recording does
+not show when a message reaches the queue. Here a message is drawn in the queue from the moment its send begins until the receive that takes it out returns. Lines between two calls light together, because they
+have no time of their own.</p>
+</main>
+
+<!-- The run, written by record_crossing.py: times in ms from the scene's own message. -->
+<script type="application/json" id="runs">
+{
+"crosses": {"moments":[{"name":"both-asleep","at":-1.0,"say":"Both programs are asleep, each inside a call to Linux. The controller waits for a time, its next deadline. The plant waits for a message.","letters":"The controller sleeps by its alarm clock. The plant sleeps by its door.","ctl":"clock","plant":"message","lit":{"ctl":["wait"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[]},{"name":"order-leaves","at":0.0,"say":"The controller hands Linux an order of 20 bytes. The address on it was fixed earlier, by connect(): port 4244. Linux puts a copy in the queue of the socket that has that port.","letters":"The controller posts a letter. The port is part of the address on it, and the letterbox is the plant's.","ctl":"works","plant":"message","lit":{"ctl":["main-send","send"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[{"from":"ctl","value":"0.055 m³/s"}],"message":{"bytes":"0c 00 00 00 00 00 06 00 08 00 04 00 06 00 00 00 51 6a 5f 3d","words":"The order, as it was sent. The last four bytes are the flow, as a 32-bit number."}},{"name":"plant-wakes","at":0.151,"say":"151 µs after the controller's call began, the plant's call returns. Linux has copied the order into the plant's own memory, and taken it out of the queue.","letters":"The bell wakes the plant. It takes the letter out, and the letterbox is empty again.","ctl":"message","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[],"message":{"bytes":"0c 00 00 00 00 00 06 00 08 00 04 00 06 00 00 00 51 6a 5f 3d","words":"The same bytes, as the plant received them."}},{"name":"plant-works","at":0.291,"say":"No message moves now. Rumoca checks the size, unpacks the flow, 0.055 m³/s, gives it to the model as q_in, and advances the tank by 0.1 s.","letters":"The plant is at its desk. The controller has gone to sleep by its own door.","ctl":"message","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["unpack","step"]},"sockets":{"ctl":true,"plant":true},"queue":[]},{"name":"reading-leaves","at":0.431,"say":"The plant hands Linux a reading of 32 bytes: the step's number, the tank's time 0.3 s and the level 0.4626 m. It goes to port 4242, the controller's.","letters":"The plant posts a letter of its own, to the other house.","ctl":"message","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["loop-send","send"]},"sockets":{"ctl":true,"plant":true},"queue":[{"from":"plant","value":"0.4626 m"}],"message":{"bytes":"10 00 00 00 0a 00 10 00 04 00 08 00 0c 00 00 00 0c 00 00 00 02 00 00 00 9a 99 99 3e 95 d7 ec 3e","words":"The reading. Its last twelve bytes are the step, the time and the level."}},{"name":"controller-wakes","at":0.538,"say":"107 µs after the plant's call began, the controller's call returns with the reading. The round trip took 538 µs.","letters":"The bell wakes the controller.","ctl":"works","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["loop-send","send"]},"sockets":{"ctl":true,"plant":true},"queue":[]},{"name":"both-asleep-again","at":0.576,"say":"The controller has worked out the next order, and holds it until the next deadline. The plant is back in its call. Both are asleep, and both queues are empty.","letters":"The controller is by its alarm clock, with a letter ready. The plant is by its door.","ctl":"clock","plant":"message","lit":{"ctl":["wait"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[]}],"date":"2027-01-01"},
+"nobody": {"moments":[{"name":"controller-opens","at":-0.064,"say":"The controller starts first. It asks Linux for a socket, and for port 4242. Then it names the address it will send to. Nothing has been sent, and nobody has checked that address.","letters":"The controller puts up its letterbox, and writes down the other house's address.","ctl":"works","plant":"starting","lit":{"ctl":["open","connect"],"plant":[]},"sockets":{"ctl":true,"plant":false},"queue":[]},{"name":"order-to-nobody","at":0.0,"say":"It sends its first order. No socket has port 4244, so there is no queue to put it in, and Linux throws it away. The call still returns 20, as if all were well.","letters":"The letter goes to an address with no letterbox. Linux throws it away.","ctl":"works","plant":"starting","lit":{"ctl":["main-send","send"],"plant":[]},"sockets":{"ctl":true,"plant":false},"queue":[],"message":{"bytes":"0c 00 00 00 00 00 06 00 08 00 04 00 06 00 00 00 00 00 00 00","words":"The first order: a flow of zero. These 20 bytes reach no one."}},{"name":"the-note","at":0.09,"say":"The next receive returns at once, with an error: ECONNREFUSED. Linux kept the error for the controller's socket, because connect() had tied that socket to one address.","letters":"A note waits for the sender: nobody is here.","ctl":"works","plant":"starting","lit":{"ctl":["main-receive","recv","refused"],"plant":[]},"sockets":{"ctl":true,"plant":false},"queue":[]},{"name":"a-pause","at":5.14,"say":"The controller sleeps for 20 ms, and will send the same order again. It does this each time the error comes back.","letters":"The controller sleeps a little by its alarm clock.","ctl":"clock","plant":"starting","lit":{"ctl":["pause"],"plant":[]},"sockets":{"ctl":true,"plant":false},"queue":[]},{"name":"one-socket","at":123.289,"say":"This is what ss listed while the controller went round this loop. There is one socket, port 4242. Nobody has port 4244.","letters":"There is one letterbox in the street.","ctl":"clock","plant":"starting","lit":{"ctl":["pause"],"plant":[]},"sockets":{"ctl":true,"plant":false},"queue":[],"ss":"State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess\nESTAB 0      0          127.0.0.1:4242    127.0.0.1:4244 users:((\"tank_controller\",pid=4028504,fd=3))"},{"name":"plant-opens","at":144.645,"say":"Rumoca opens its socket, and gets port 4244. From now on there is a queue. 8 orders were thrown away before this, and nothing brings them back.","letters":"The plant puts up its letterbox.","ctl":"clock","plant":"works","lit":{"ctl":["pause"],"plant":["open","timeout"]},"sockets":{"ctl":true,"plant":true},"queue":[]},{"name":"order-kept","at":161.887,"say":"The controller sends the same order once more. This time Linux finds a socket with port 4244.","letters":"The same words, in a new letter. This one is kept.","ctl":"works","plant":"message","lit":{"ctl":["send-again","send"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[{"from":"ctl","value":"0.000 m³/s"}]},{"name":"plant-takes-it","at":162.019,"say":"The plant's first receive returns with it. The two can begin to take turns.","letters":"The plant takes out its first letter.","ctl":"message","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[]},{"name":"first-reading","at":162.441,"say":"The first reading comes back. The controller has now heard from the plant, and never sends an order twice again.","letters":"The controller gets its first letter.","ctl":"works","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["loop-send","send"]},"sockets":{"ctl":true,"plant":true},"queue":[]}]},
+"waits": {"moments":[{"name":"plant-stopped","at":-67.379,"say":"The plant is stopped, as kill -STOP does it. Linux gives the program no processor time at all. Its socket belongs to Linux, and is still there.","letters":"The plant can't be woken, not even by the bell. Its letterbox is still up.","ctl":"clock","plant":"stopped","lit":{"ctl":["wait"],"plant":[]},"sockets":{"ctl":true,"plant":true},"queue":[]},{"name":"empty-queue","at":-49.759,"say":"ss lists both sockets. Recv-Q is what waits in each queue, and it is 0 for both.","letters":"Both letterboxes are empty.","ctl":"clock","plant":"stopped","lit":{"ctl":["wait"],"plant":[]},"sockets":{"ctl":true,"plant":true},"queue":[],"ss":"State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess\nESTAB  0      0          127.0.0.1:4242    127.0.0.1:4244 users:((\"tank_controller\",pid=4028504,fd=3))\nUNCONN 0      0          127.0.0.1:4244      0.0.0.0:*    users:((\"rumoca\",pid=4028507,fd=7))"},{"name":"order-sent","at":0.0,"say":"The controller sends its order at the deadline. The call returns 20 after 42 µs. It can't tell the controller that the plant is stopped.","letters":"The controller posts its letter, and knows nothing of the other house.","ctl":"works","plant":"stopped","lit":{"ctl":["main-send","send"],"plant":[]},"sockets":{"ctl":true,"plant":true},"queue":[{"from":"ctl","value":"0.118 m³/s"}],"message":{"bytes":"0c 00 00 00 00 00 06 00 08 00 04 00 06 00 00 00 fd 15 f2 3d","words":"The order, as it was sent. The last four bytes are the flow, as a 32-bit number."}},{"name":"order-waits","at":29.436,"say":"Now Recv-Q is 960 for port 4244. One order is waiting. Linux counts the memory that the message takes up, with its own bookkeeping, so 20 bytes of order count as 960.","letters":"The letter lies in the letterbox.","ctl":"message","plant":"stopped","lit":{"ctl":["main-receive","recv"],"plant":[]},"sockets":{"ctl":true,"plant":true},"queue":[{"from":"ctl","value":"0.118 m³/s"}],"ss":"State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess\nESTAB  0      0          127.0.0.1:4242    127.0.0.1:4244 users:((\"tank_controller\",pid=4028504,fd=3))\nUNCONN 960    0          127.0.0.1:4244      0.0.0.0:*    users:((\"rumoca\",pid=4028507,fd=7))"},{"name":"plant-goes-on","at":317.856,"say":"The plant may run again. The order has been in the queue for 318 ms, and nothing has happened to it.","letters":"The plant can be woken again.","ctl":"message","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[{"from":"ctl","value":"0.118 m³/s"}]},{"name":"taken-at-last","at":318.168,"say":"The plant's call returns at once, with the order that was waiting. The order is 318 ms old, but in lockstep the tank's time stood still meanwhile, so it still answers the newest reading.","letters":"The plant takes the letter out.","ctl":"message","plant":"works","lit":{"ctl":["main-receive","recv"],"plant":["loop-wait","recv"]},"sockets":{"ctl":true,"plant":true},"queue":[],"message":{"bytes":"0c 00 00 00 00 00 06 00 08 00 04 00 06 00 00 00 fd 15 f2 3d","words":"The same bytes, unchanged by the wait."}}]}
+}
+</script>
+
+<!-- The code of both programs, copied by record_crossing.py. A test (doc_citations:
+     a_page_shows_the_code_as_it_is) compares it. -->
+<script type="application/json" id="code">
+[
+{"who":"ctl","file":"hrw/examples/cosim/tank-level/controller/main.cpp","first":254,"lines":["        const auto received =","            socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(0),","                           stop_requested);"],"parts":["main-receive","main-receive","main-receive"]},
+{"who":"ctl","file":"hrw/examples/cosim/tank-level/controller/main.cpp","first":276,"lines":["                std::this_thread::sleep_for(std::chrono::milliseconds(20));","                socket.send({command.data(), command.size()});","                continue;"],"parts":["pause","send-again",null]},
+{"who":"ctl","file":"hrw/examples/cosim/tank-level/controller/main.cpp","first":348,"lines":["        // Paced: hold the command until this cycle's deadline, so in lockstep the plant","        // advances one step per period.","        if (timer) {","            late_us = timer->wait();","            worst_late_us = std::max(worst_late_us, late_us);","        }","        socket.send({command.data(), command.size()});"],"parts":[null,null,null,"wait",null,null,"main-send"]},
+{"who":"ctl","file":"hrw/examples/cosim/tank-level/controller/udp_socket.hpp","first":32,"lines":["        fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);","        if (fd_ < 0) {","            fail(\"socket\");","        }","        if (::bind(fd_, reinterpret_cast<const sockaddr*>(&local), sizeof local) < 0) {","            const int bind_errno = errno;  // read it before close() can overwrite it","            ::close(fd_);","            throw std::runtime_error(\"bind \" + listen_ip + \":\" + std::to_string(listen_port) +","                                     \": \" + std::strerror(bind_errno));","        }","        if (::connect(fd_, reinterpret_cast<const sockaddr*>(&destination), sizeof destination) < 0) {"],"parts":["open",null,null,null,"open",null,null,null,null,null,"connect"]},
+{"who":"ctl","file":"hrw/examples/cosim/tank-level/controller/udp_socket.hpp","first":60,"lines":["    void send(std::span<const std::uint8_t> bytes) {","        refused_ = false;","        if (::send(fd_, bytes.data(), bytes.size(), 0) < 0) {","            if (errno != ECONNREFUSED) {","                fail(\"send\");","            }","            refused_ = true;"],"parts":[null,null,"send",null,null,null,null]},
+{"who":"ctl","file":"hrw/examples/cosim/tank-level/controller/udp_socket.hpp","first":95,"lines":["        ssize_t n = 0;","        do {","            n = ::recv(fd_, buffer.data(), buffer.size(), 0);","        } while (n < 0 && errno == EINTR && stop == 0);","        if (n < 0) {","            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {","                return std::nullopt;","            }","            if (errno == ECONNREFUSED) {","                refused_ = true;","                return std::nullopt;","            }","            fail(\"recv\");"],"parts":[null,null,"recv",null,null,null,null,null,"refused","refused","refused",null,null]},
+{"who":"plant","file":"crates/rumoca-sim/src/scheduled_sim/executor.rs","first":964,"lines":["            SimPacingMode::Lockstep => {","                let transport_packet = self.wait_for_command(state, session, engine)?;","                if !viewer_packet && !transport_packet {","                    let poll = |e: &mut InputEngine| input_runtime.poll(e, 0.0);","                    return self.idle_without_packet(session, engine, poll);"],"parts":[null,"loop-wait",null,null,null]},
+{"who":"plant","file":"crates/rumoca-sim/src/scheduled_sim/executor.rs","first":990,"lines":["        self.apply_model_inputs(state, session, engine, input_runtime)?;","        let mut advances_done = 0_u64;","        for _ in 0..steps_this_frame {","            let target = session.time() + self.dt;","            advance_session_to(session, target)?;","            advances_done += 1;","        }","","        self.emit_payloads(state, session, engine, input_runtime)?;"],"parts":["step",null,null,null,"step",null,null,null,"loop-send"]},
+{"who":"plant","file":"crates/rumoca-sim/src/scheduled_sim/executor.rs","first":1270,"lines":["        let Some(n) = udp.recv_blocking(&mut state.recv_buf) else {","            return Ok(false);","        };","        state.pkt_count += 1;","        let datagram = &state.recv_buf[..n];","        if let (Some(zenoh), Some(message)) = (&fb.zenoh, &fb.receive_publish) {","            zenoh.publish(message, datagram)?;","        }","        apply_fb_datagram(fb, datagram, session, engine, &mut state.pass_received)?;","        Ok(true)"],"parts":["loop-wait",null,null,null,null,null,null,null,"unpack",null]},
+{"who":"plant","file":"crates/rumoca-sim/src/scheduled_sim/executor.rs","first":1180,"lines":["            let bytes = fb.pack.pack(&frame);","            if let Some(udp) = &fb.udp {","                udp.send(&bytes);"],"parts":["loop-send",null,"loop-send"]},
+{"who":"plant","file":"crates/rumoca-transport-udp/src/lib.rs","first":29,"lines":["    pub fn bind(cfg: &UdpConfig) -> Result<Self> {","        let socket =","            UdpSocket::bind(&cfg.listen).with_context(|| format!(\"Bind UDP {}\", cfg.listen))?;","        socket.set_read_timeout(Some(Duration::from_millis(100)))?;"],"parts":[null,null,"open","timeout"]},
+{"who":"plant","file":"crates/rumoca-transport-udp/src/lib.rs","first":52,"lines":["    pub fn recv_blocking(&self, buf: &mut [u8]) -> Option<usize> {","        self.socket.recv_from(buf).ok().map(|(n, _)| n)"],"parts":[null,"recv"]},
+{"who":"plant","file":"crates/rumoca-transport-udp/src/lib.rs","first":58,"lines":["    pub fn send(&self, data: &[u8]) {","        let _ = self.socket.send_to(data, &self.send_addr);"],"parts":[null,"send"]}
+]
+</script>
+
+<script src="code_page.js"></script>
+<script>
+const RUNS = JSON.parse(document.getElementById('runs').textContent), CODE = JSON.parse(document.getElementById('code').textContent);
+document.getElementById('date').textContent = RUNS.crosses.date;
+const SCENES = [
+  { id: 'crosses', name: '1. A message crosses', about: 'One order, and the reading that answers it.' },
+  { id: 'nobody', name: '2. Nobody is there', about: 'The controller starts before the plant.' },
+  { id: 'waits', name: '3. A message waits', about: 'The plant is stopped when the order comes.' }];
+const DOES = { clock: 'Asleep, waiting for a time', message: 'Asleep, waiting for a message', works: 'Running', stopped: 'Stopped: it gets no processor', starting: 'Still starting: it has no socket yet' };
+const WHO = { ctl: 'Controller', plant: 'Plant (Rumoca)' }, COLOUR = { ctl: 'var(--ctl)', plant: 'var(--plant)' };
+const clock = ms => Math.abs(ms) < 1 ? `${Math.round(Math.abs(ms) * 1000)} µs` : `${Math.abs(ms).toFixed(1)} ms`;
+const when = ms => ms === 0 ? 'as it is sent' : `${clock(ms)} ${ms < 0 ? 'before' : 'after'}`;
+
+const HINT = 'Only the code that runs at this moment is open. Click a line, or the name of a folded piece, to go to the next moment it runs.';
+const FIGURES = {};
+function card(scene) {
+  const all = RUNS[scene.id].moments, box = el('div', { id: scene.id });
+  const bar = el('div', { className: 'bar' }), back = el('button', { type: 'button', ariaLabel: 'Previous moment' }, '←'), next = el('button', { type: 'button', ariaLabel: 'Next moment' }, '→'), copy = el('button', { type: 'button' }, 'Copy link');
+  const slide = el('input', { type: 'range', min: 0, max: all.length - 1, step: 1, value: 0, ariaLabel: 'Moment' }); bar.append(back, next, slide, copy, ...addMoment()); copyLink(copy, () => `${scene.id}/${all[here].name}`);
+  const title = el('div', { className: 'now' }), at = el('span', { className: 't' }), said = el('p', { className: 'said' }); title.append(el('b', {}, 'Moment'), at);
+  const letters = el('p', { className: 'letters' }), street = el('div', { className: 'street' }), seen = el('div', { className: 'seen' });
+
+  const houses = {}, holds = {};
+  for (const who of ['ctl', 'plant']) { const h = el('div', { className: 'program' }), does = el('p'); h.style.setProperty('--who', COLOUR[who]); h.append(el('h3', {}, WHO[who]), does); houses[who] = [h, does]; }
+  const linux = el('div', { className: 'linux' }); linux.append(el('h3', {}, 'Linux: the queue of each socket'));
+  for (const [who, port] of [['ctl', 4242], ['plant', 4244]]) { const row = el('div', { className: 'box' }), hold = el('div', { className: 'hold' }); row.append(el('span', {}, `port ${port}, ${who === 'ctl' ? 'controller' : 'plant'}`), hold); linux.append(row); holds[who] = hold; }
+  street.append(houses.ctl[0], linux, houses.plant[0]);
+
+  // The code of both programs, side by side.
+  const pair = el('div', { className: 'pair' }), told = el('p', { className: 'aside' }, HINT), rows = { ctl: [], plant: [] }, folds = { ctl: [], plant: [] }, boxes = {}, nothing = {};
+  for (const who of ['ctl', 'plant']) {
+    const side = el('div'), src = boxes[who] = el('div', { className: 'src' }), none = nothing[who] = el('p', { className: 'aside idle' }); side.append(el('h3', {}, who === 'ctl' ? 'The controller, in C++' : 'Rumoca, in Rust'), src); pair.append(side); src.append(none);
+    for (const block of CODE.filter(b => b.who === who)) {
+      // A block is open while one of its lines is marked; folded, it is its name alone, and a click goes to where it runs.
+      const fold = el('section', { className: 'block' }), name = block.file.split('/').pop(), runs = m => m.lit[who].some(p => block.parts.includes(p)), least = Math.min(...block.lines.filter(t => t.trim()).map(t => t.search(/\S/)));
+      const top = el('h4', { title: block.file }, `${name === 'lib.rs' ? 'rumoca-transport-udp/src/lib.rs' : name}, lines ${block.first} to ${block.first + block.lines.length - 1}`); top.onclick = () => goWhere(runs, 'This code'); fold.append(top); src.append(fold); folds[who].push([fold, runs]);
+      block.lines.forEach((raw, i) => {
+        const text = raw.slice(least), d = el('div'), deep = `(40px + ${Math.max(0, text.search(/\S|$/)) + 4}ch)`, n = block.first + i, part = block.parts[i]; d.style.paddingLeft = `calc(12px + ${deep})`; d.style.textIndent = `calc(-1 * ${deep})`;
+        d.append(el('s', {}, String(n)), text || ' '); fold.append(d); rows[who].push([d, part]); d.onclick = () => goWhere(m => part && m.lit[who].includes(part), `Line ${n}`);
+      });
+    }
+  }
+  function goWhere(ran, what) {
+    const [j, again] = nextMoment(all, here, ran); told.textContent = j < 0 ? `${what} is marked at no moment of this picture.` : again ? `${what} does not begin again in this picture; back to where it did.` : HINT; if (j >= 0) go(j);
+  }
+
+  let here = 0;
+  const go = i => {
+    here = Math.min(all.length - 1, Math.max(0, i)); const m = all[here]; slide.value = here; back.disabled = !here; next.disabled = here === all.length - 1;
+    at.replaceChildren(`${here + 1} of ${all.length}`, el('span', { className: 'what' }, `${m.name.replaceAll('-', ' ')}; ${m.at === 0 ? 'the order is sent' : `${when(m.at)} the order is sent`}`)); said.textContent = m.say;
+    letters.replaceChildren(el('b', {}, 'In the film\'s letters: '), m.letters);
+    for (const who of ['ctl', 'plant']) {
+      houses[who][1].textContent = DOES[m[who]]; houses[who][0].classList.toggle('absent', m[who] === 'starting');
+      const hold = holds[who], mine = m.queue.filter(q => q.from !== who); hold.className = m.sockets[who] ? 'hold' : 'hold none'; hold.replaceChildren();
+      if (!m.sockets[who]) hold.textContent = 'no socket, so no queue'; else if (!mine.length) hold.textContent = 'empty';
+      for (const q of mine) { const b = el('b', {}, q.from === 'ctl' ? 'order' : 'reading'); hold.style.setProperty('--who', COLOUR[q.from]); hold.append(b, ` ${q.value}`); }
+      for (const [fold, runs] of folds[who]) fold.classList.toggle('folded', !runs(m));
+      nothing[who].textContent = m.lit[who].length ? '' : m[who] === 'stopped' ? 'No line runs: the program is stopped.' : 'None of the code below runs now.';
+      lightRows(boxes[who], rows[who].map(r => r[0]), i => m.lit[who].includes(rows[who][i][1]));
+    }
+    seen.replaceChildren(...(m.ss ? [el('span', {}, 'What ss -uanp listed then, for these two ports:'), el('pre', {}, m.ss)] : m.message ? [el('span', {}, m.message.words), el('pre', {}, m.message.bytes)] : []));
+  };
+  next.onclick = () => go(here + 1); back.onclick = () => go(here - 1); slide.oninput = () => go(+slide.value);
+  box.append(el('p', {}, scene.about), bar, title, said, letters, street, seen, pair, told);
+  FIGURES[scene.id] = { box, place: () => `${scene.id}/${all[here].name}`, step: d => go(here + d), open: name => { const i = all.findIndex(m => m.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : inSight(box),
+    tells: () => { const m = all[here]; return `${m.say} [Controller: ${DOES[m.ctl]}. Plant: ${DOES[m.plant]}. ${m.queue.length ? m.queue.map(q => `${q.from === 'ctl' ? 'An order' : 'A reading'} of ${q.value} is in the queue or on its way.`).join(' ') : 'The queues are empty.'}${m.ss ? ` ss: ${m.ss}` : ''}]`; }, go, now: () => here };
+  return box;
+}
+
+const place = document.getElementById('scene'), tabs = document.getElementById('tabs'), buttons = {};
+// The code boxes can only scroll to their lines once they are in sight.
+const choose = id => { for (const s of SCENES) { document.getElementById(s.id).hidden = s.id !== id; buttons[s.id].ariaPressed = String(s.id === id); } FIGURES[id].go(FIGURES[id].now()); };
+for (const s of SCENES) { place.append(card(s)); tabs.append(buttons[s.id] = el('button', { type: 'button' }, s.name)); buttons[s.id].onclick = () => choose(s.id); }
+function follow() {
+  const to = linkedTo(), [id, name] = to.split(/\/(.*)/s); if (!to) return choose('crosses');
+  if (!RUNS[id]) { choose('crosses'); return lostLink(`no picture "${id}"`); }
+  choose(id); if (name !== undefined && !FIGURES[id].open(name)) lostLink(`no moment "${name}" in "${id}"`);
+}
+addEventListener('hashchange', follow); follow(); arrowKeys(() => Object.values(FIGURES)); inATab(FIGURES);
+</script>
+</body>
+</html>

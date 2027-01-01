@@ -5822,6 +5822,113 @@ fn the_contents_lead_to_walks_and_pages_and_back() {
     let _ = std::fs::remove_dir_all(&bridge);
 }
 
+/// **Topics are there with no model open, and a plant's contents begin with those it builds
+/// on** (Doug, 2027-01-01). A topic opens over the contents, and there is a way back.
+#[test]
+fn topics_come_before_a_plant_and_without_one() {
+    let mut app = app(94);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    let bridge = std::env::temp_dir().join(format!("hrw-topics-window-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bridge);
+    let store = bridge.join("walks-store");
+    let write = |at: &str, contents: serde_json::Value| {
+        let dir = store.join(at);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("contents.json"), contents.to_string()).unwrap();
+    };
+    let page = "examples/cosim/lateness_film.html";
+    for name in ["other", "waiting"] {
+        let entry = serde_json::json!({ "title": "E", "asks": "Why?", "film": { "text": "Film", "page": page } });
+        write(
+            &format!("topics/{name}"),
+            serde_json::json!({ "title": name, "asks": "What?", "groups": [{ "title": "Start here", "entries": [entry] }] }),
+        );
+    }
+    write(
+        "plain/BouncingBall",
+        serde_json::json!({ "title": "The ball", "builds_on": ["waiting"], "groups": [] }),
+    );
+    view.update(cx, |w, cx| {
+        w.use_walk_writer(
+            hrw::walk_writer::Writer::Stand(bridge.join("none")),
+            bridge.clone(),
+        );
+        w.turn_to_contents(true, cx);
+    });
+    show_walk_column(&view, cx);
+    let way_through = |cx: &mut VisualTestContext| {
+        inside(cx, "contents", "contents-topic:other", "a topic");
+        click(cx, "contents-topic:waiting");
+        assert!(find(cx, "contents-topic:other").is_none(), "one topic");
+        inside(cx, "contents", "contents-page:0", "its film");
+        click(cx, "contents-page:0");
+        let said = view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned());
+        assert!(said.contains("lateness_film.html"), "{said}");
+        click(cx, "button:topic-back");
+        assert!(find(cx, "contents-page:0").is_none(), "back");
+    };
+    way_through(cx);
+    open(&view, "BouncingBall", cx);
+    let top = |cx: &mut VisualTestContext, name: &str| find(cx, name).unwrap().top();
+    assert!(
+        top(cx, "contents-topic:waiting") < top(cx, "contents-topic:other"),
+        "what it builds on comes first"
+    );
+    way_through(cx);
+    let _ = std::fs::remove_dir_all(&bridge);
+}
+
+/// **A topic's walk opens what it is about**, with no model open or with another, and the way
+/// back from the walk is to the topic (Doug, 2027-01-01).
+#[test]
+fn a_topics_walk_opens_its_example() {
+    let mut app = app(95);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    let bridge = std::env::temp_dir().join(format!("hrw-topic-walk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bridge);
+    let store = bridge.join("walks-store");
+    let write = |at: &str, what: serde_json::Value| {
+        let file = store.join(at);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, what.to_string()).unwrap();
+    };
+    let entry = serde_json::json!({ "walk": "plain/BouncingBall/w", "example": "test-models/BouncingBall.mo", "asks": "Why?" });
+    write(
+        "topics/waiting/contents.json",
+        serde_json::json!({ "title": "Waiting", "groups": [{ "title": "One", "entries": [entry] }] }),
+    );
+    write(
+        "plain/BouncingBall/w/job.json",
+        serde_json::json!({ "model": "BouncingBall", "kind": "model" }),
+    );
+    write(
+        "plain/BouncingBall/w/walk.json",
+        serde_json::json!({ "title": "The ball's walk", "question": "Why?", "stops": [{ "stage": "dae", "path": [], "text": "T", "why": "W" }] }),
+    );
+    view.update(cx, |w, cx| {
+        let none = hrw::walk_writer::Writer::Stand(bridge.join("none"));
+        w.use_walk_writer(none, bridge.clone());
+        w.turn_to_contents(true, cx);
+    });
+    show_walk_column(&view, cx);
+    click(cx, "contents-topic:waiting");
+    click(cx, "contents-walk:0");
+    let asked = view.read_with(cx, |w, _| w.session.asked.as_ref().map(Asked::id));
+    let asked = asked.expect("the example is opened");
+    assert!(asked.ends_with("test-models/BouncingBall.mo"), "{asked:?}");
+    inside(cx, "walk", "walk-title", "its walk is open");
+    click(cx, "button:walk-contents");
+    inside(
+        cx,
+        "contents",
+        "button:topic-back",
+        "the way back is to the topic",
+    );
+    let _ = std::fs::remove_dir_all(&bridge);
+}
+
 /// The plot legend's names are text that can be selected (to paste into a question), and
 /// selecting one does not hide its curve; its dot does. What `session.json` records says
 /// which curves are shown, and which walk stop is on screen.

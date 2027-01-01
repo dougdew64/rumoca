@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letters between two houses</title>
+<!-- The film of the topic "How the plant and the controller talk and wait". Its metaphor is letters, and its
+     mapping is the table under the film (docs/metaphors.md). The events are recorded runs of
+     timelines.html, in their own order; talking_film.py copies them here and checks what the
+     sentences say. Each moment names its run and the recorded milliseconds it goes through: `path`, in
+     equal parts of its `moves` seconds. It plays as lateness_film.html does. A link is #film/moment. -->
+<link rel="stylesheet" href="code_page.css">
+<style>
+main { max-width: 1120px; padding: 18px 24px 40px; }
+h1 { font-size: 20px; }
+#say { font-size: 23px; line-height: 1.4; max-width: none; margin: 0 0 6px; min-height: 2.8em; text-wrap: pretty; }
+#stage { display: block; width: 100%; max-height: calc(100vh - 275px); min-height: 300px; }
+#stage text { font-size: 17px; } #stage .small { font-size: 15.5px; fill: var(--soft); } #stage .big { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.play { display: flex; gap: 10px; align-items: center; margin: 10px 0 8px; } .play button { min-width: 92px; padding: 6px 12px; font-size: 15px; }
+#pieces { width: 100%; font-size: 14.5px; } #pieces td, #pieces th { padding: 6px 16px 6px 0; vertical-align: top; }
+</style>
+</head>
+<body>
+<main>
+<h1>Letters between two houses: how the plant and the controller talk and wait</h1>
+<div id="film">
+<p id="say" aria-live="polite"></p>
+<svg id="stage" viewBox="0 0 1080 590" role="img" aria-label="Two houses. In each, a person sleeps by the door, sleeps by an alarm clock, or works at a desk. Letters pass between them."></svg>
+<div class="play"><button type="button" id="go">Play</button><button type="button" id="back">Back</button><input type="range" id="at" min="0" step="0.01" value="0" aria-label="Place in the film"></div>
+</div>
+<p class="how" id="how"></p>
+
+<h2 style="margin-top:26px">What each piece stands for</h2>
+<table id="pieces">
+<tr><th>In the film</th><th>In the computer</th><th>Controller's code</th><th>Rumoca's code</th></tr>
+<tr><td>A person in a house</td><td>A running program</td><td><code>main.cpp</code></td><td><code>run_one_frame</code></td></tr>
+<tr><td>A letter</td><td>One UDP message, carried by Linux</td><td>sends a <code>Command</code></td><td>sends a <code>Sensor</code></td></tr>
+<tr><td>The letterbox</td><td>The queue that Linux keeps for the program's socket</td><td>port 4242</td><td>port 4244</td></tr>
+<tr><td>Asleep by the door; the bell</td><td>Waiting for a message; Linux wakes the program when one arrives</td><td><code>socket.receive()</code></td><td><code>recv_blocking()</code>, in lockstep only</td></tr>
+<tr><td>Looking in the letterbox</td><td>Taking what is there, without waiting</td><td></td><td><code>drain()</code>, in realtime only</td></tr>
+<tr><td>Asleep by the alarm clock</td><td>Waiting for a time; Linux wakes the program when it comes</td><td><code>timer->wait()</code>, and a pause of 20 ms before it tries again</td><td><code>thread::sleep()</code>, in realtime only</td></tr>
+<tr><td>At the desk</td><td>Running</td><td>works out the order</td><td>moves the tank by 0.1 s</td></tr>
+<tr><td>The note "nobody is here"</td><td>The error "connection refused", which Linux keeps for the sender's socket</td><td><code>refused()</code></td><td>is never told: its socket is not connected to one address</td></tr>
+</table>
+<p>The houses, the bed and the desk are only scenery.</p>
+<h2 style="margin-top:22px">Where the letters mislead</h2>
+<p><b>Speed.</b> The film slows each crossing thousands of times, and the words at the top say by how much. When a letter reaches the box is
+drawn, not recorded: the recordings have only when it was posted and when it was taken out.</p>
+<p><b>Sleeping by the door.</b> It always has a limit, except for the controller before its first reading. The plant's is 0.1 s, and then it waits again. The controller's is 1 s, and then it gives up.</p>
+<p><b>Lost letters.</b> A letterbox can be full, and then Linux throws the new letter away and tells nobody. That did not happen in these runs.</p>
+<p>To see the same runs as bars on a clock, beside the controller's code, open <a href="timelines.html">the controller's loop, on a clock</a>.</p>
+</main>
+
+<!-- The film's moments: the run, its recorded milliseconds, how many seconds each moves, and its sentence. -->
+<script type="application/json" id="runs">
+{"film": {"moments": [
+{"name": "two-programs", "run": "paced", "path": [-20, -20], "moves": 1.5, "mark": "people", "say": "Two programs run side by side: a controller, and a plant. Here the plant is Rumoca, simulating a tank. Picture the programs as two people, each alone in a house."},
+{"name": "letters", "run": "paced", "path": [-20, -20], "moves": 1.5, "mark": "", "say": "They cannot see into each other's house. All they can do is send letters. A letter is a message, and Linux carries it."},
+{"name": "letterbox", "run": "paced", "path": [-20, -20], "moves": 1.5, "mark": "box", "say": "Each house has a letterbox. It is the queue of messages that Linux keeps for that program's socket. A letter lies there until the program takes it out."},
+{"name": "two-kinds", "run": "paced", "path": [-20, -20], "moves": 1.5, "mark": "kinds", "say": "Only two kinds of letter are sent. The controller sends orders: let water in this fast. The plant sends readings: the water level is now this high."},
+{"name": "asleep", "run": "paced", "path": [-20, -20], "moves": 1.5, "mark": "people", "say": "Just now both people are asleep. A program that waits is asleep too: Linux stops running it until there is something to wake it."},
+{"name": "by-the-door", "run": "paced", "path": [-20, -20], "moves": 1.5, "mark": "door", "say": "The plant sleeps by its door, because it waits for a letter. When one arrives, the doorbell wakes it. The bell is Linux."},
+{"name": "by-the-clock", "run": "paced", "path": [-20, -20], "moves": 1.5, "mark": "bed", "say": "The controller sleeps by its alarm clock, because it waits for a time. The clock is Linux too. Where a program sleeps tells you what it is waiting for."},
+{"name": "order-leaves", "run": "paced", "path": [-20, -0.05, 0.03], "moves": 5, "mark": "", "say": "Now a real run, in the pacing called lockstep. The controller's alarm rings, and it posts an order. Nobody will send a receipt."},
+{"name": "bell", "run": "paced", "path": [0.03, 0.105, 0.15], "moves": 5, "mark": "", "say": "The bell wakes the plant. It takes out the letter, and sets the pump to the flow that was ordered."},
+{"name": "step", "run": "paced", "path": [0.15, 0.43, 0.47], "moves": 5, "mark": "", "say": "Then it moves the tank forward by a tenth of a second, and posts the new water level. Meanwhile the controller has gone to sleep by its own door."},
+{"name": "reading", "run": "paced", "path": [0.47, 0.491, 0.53], "moves": 5, "mark": "", "say": "The reading wakes the controller. At once it works out the next order from the new level. But it does not post it yet."},
+{"name": "hold", "run": "paced", "path": [0.53, 0.56, 99.9], "moves": 6, "mark": "", "say": "It sets its alarm for the next deadline, and sleeps. The plant is back by its door. It will not move the tank until that order comes."},
+{"name": "again", "run": "paced", "path": [99.9, 100.125, 100.45, 100.9], "moves": 8, "mark": "tank", "say": "Here is the whole round trip again. This time, watch the tank's time."},
+{"name": "lockstep", "run": "paced", "path": [100.9, 199.9, 200.13, 200.56], "moves": 8, "mark": "tank", "say": "In lockstep, the tank's time moves only when an order comes. However long the controller sleeps, the tank stands still and waits."},
+{"name": "realtime", "run": "misses", "path": [42.1, 141.6], "moves": 5, "mark": "bed", "say": "Rumoca can also run in a pacing called realtime. Now the plant never sleeps by its door. It has an alarm clock of its own."},
+{"name": "empty", "run": "misses", "path": [141.6, 141.724, 141.9, 142.04], "moves": 6, "mark": "", "say": "The plant's alarm rings. It looks in its letterbox, and finds nothing. It does not wait: it leaves the pump as it was, and moves the tank on."},
+{"name": "too-late", "run": "misses", "path": [142.04, 142.126, 142.25], "moves": 5, "mark": "", "say": "A moment later the order is posted. No bell rings, because nobody is asleep by that door."},
+{"name": "lies-there", "run": "misses", "path": [142.25, 241.8, 242, 242.25], "moves": 7, "mark": "", "say": "The order lies in the letterbox until the plant's next alarm, a tenth of a second later. Only then does the plant follow it."},
+{"name": "two-orders", "run": "misses", "path": [342.05, 342.5, 442.1, 442.24, 442.4], "moves": 9, "mark": "", "say": "A little later in the run, one order has just missed the plant, and a second one comes before the plant looks again. It takes out both, and follows the newer one."},
+{"name": "with-the-clock", "run": "misses", "path": [442.4, 542.2, 542.95, 642.3, 643], "moves": 8, "mark": "tank", "say": "In realtime, the tank's time moves with the clock, whether an order has come or not."},
+{"name": "nobody", "run": "first", "path": [-2, -0.03, 0.05], "moves": 4, "mark": "", "say": "One thing is left. What if the controller starts first? It posts its first order, and there is no letterbox at that address."},
+{"name": "note", "run": "first", "path": [0.05, 0.1, 20.2, 20.4], "moves": 8, "mark": "", "say": "Linux throws the letter away, and leaves a note for the sender: nobody is here. The controller sleeps a little by its alarm clock, and tries again."},
+{"name": "found", "run": "first", "path": [40.69, 48.9, 49.9, 60.74, 60.85, 61.2], "moves": 10, "mark": "", "say": "Then the plant puts up its letterbox. The next order is kept, the bell rings, and the two begin to take turns."},
+{"name": "wrong-speed", "run": "paced", "path": [0.56, 0.56], "moves": 1.5, "mark": "", "say": "The letters mislead you about one thing: speed. A real letter takes days. In the lockstep run, every order was in the plant's hands within two tenths of a thousandth of a second."},
+{"name": "not-for-ever", "run": "paced", "path": [0.56, 0.56], "moves": 1.5, "mark": "door", "say": "And nobody sleeps by a door for ever. The plant gets up every tenth of a second, to see whether you asked it to stop. Once they are talking, the controller gives up after one second."},
+{"name": "question", "run": "paced", "path": [0.56, 50], "moves": 4, "mark": "", "say": "So when a program waits, ask one question. Is it asleep by the door, or by the alarm clock?"}
+]}}
+</script>
+<!-- The recorded runs, copied from timelines.html by talking_film.py. Times are ms after the first order of the picture. -->
+<script type="application/json" id="data">
+{
+"paced": {"ctl":[[-20.0,-0.05,"clock"],[-0.05,0.127,"work"],[0.127,0.491,"other"],[0.491,0.548,"work"],[0.548,99.973,"clock"],[99.973,100.28,"work"],[100.28,100.841,"other"],[100.841,100.886,"work"],[100.886,199.947,"clock"],[199.947,200.126,"work"],[200.126,200.497,"other"],[200.497,200.549,"work"],[200.549,299.996,"clock"],[299.996,300.134,"work"],[300.134,300.379,"other"],[300.379,300.412,"work"],[300.412,399.995,"clock"],[399.995,400.141,"work"],[400.141,400.384,"other"],[400.384,400.418,"work"],[400.418,420.048,"clock"]],"plant":[[-20.0,0.105,"other"],[0.105,0.547,"work"],[0.547,100.29,"other"],[100.29,100.88,"work"],[100.88,200.106,"other"],[200.106,200.552,"work"],[200.552,300.126,"other"],[300.126,300.415,"work"],[300.415,400.135,"other"],[400.135,400.427,"work"],[400.427,420.048,"other"]],"messages":[{"from":"ctl","at":0.0,"read":0.105,"lost":false,"inflow":0.1182},{"from":"plant","at":0.437,"read":0.491,"lost":false,"step":5,"t":0.6,"level":0.4371},{"from":"ctl","at":100.125,"read":100.29,"lost":false,"inflow":0.1355},{"from":"plant","at":100.764,"read":100.841,"lost":false,"step":6,"t":0.7,"level":0.4307},{"from":"ctl","at":199.994,"read":200.106,"lost":false,"inflow":0.151},{"from":"plant","at":200.443,"read":200.497,"lost":false,"step":7,"t":0.8,"level":0.4252},{"from":"ctl","at":300.037,"read":300.126,"lost":false,"inflow":0.1651},{"from":"plant","at":300.342,"read":300.379,"lost":false,"step":8,"t":0.9,"level":0.4205},{"from":"ctl","at":400.048,"read":400.135,"lost":false,"inflow":0.1778},{"from":"plant","at":400.351,"read":400.384,"lost":false,"step":9,"t":1.0,"level":0.4164}],"tank":0.5},
+"misses": {"ctl":[[0.089,41.971,"other"],[41.971,42.063,"work"],[42.063,142.081,"clock"],[142.081,142.2,"work"],[142.2,142.205,"other"],[142.205,142.254,"work"],[142.254,242.156,"clock"],[242.156,242.282,"work"],[242.282,242.514,"other"],[242.514,242.554,"work"],[242.554,342.131,"clock"],[342.131,342.232,"work"],[342.232,342.424,"other"],[342.424,342.458,"work"],[342.458,442.156,"clock"],[442.156,442.331,"work"],[442.331,442.71,"other"],[442.71,442.781,"work"],[442.781,542.16,"clock"],[542.16,542.334,"work"],[542.334,542.881,"other"],[542.881,542.924,"work"],[542.924,642.143,"clock"],[642.143,642.253,"work"],[642.253,642.876,"other"],[642.876,642.924,"work"],[642.924,742.098,"clock"],[742.098,742.262,"work"],[742.262,742.905,"other"],[742.905,742.949,"work"],[742.949,772.14,"clock"]],"plant":[[-30.0,41.505,"clock"],[41.505,41.933,"work"],[41.933,141.724,"clock"],[141.724,142.036,"work"],[142.036,241.875,"clock"],[241.875,242.584,"work"],[242.584,342.079,"clock"],[342.079,342.466,"work"],[342.466,442.223,"clock"],[442.223,442.734,"work"],[442.734,542.357,"clock"],[542.357,542.89,"work"],[542.89,642.453,"clock"],[642.453,642.994,"work"],[642.994,742.582,"clock"],[742.582,742.917,"work"],[742.917,772.14,"clock"]],"messages":[{"from":"ctl","at":0.0,"read":41.581,"lost":false,"inflow":0.0},{"from":"plant","at":41.823,"read":41.971,"lost":false,"step":4,"t":0.5,"level":0.4318},{"from":"plant","at":141.912,"read":142.205,"lost":false,"step":5,"t":0.6,"level":0.4187},{"from":"ctl","at":142.126,"read":241.974,"lost":false,"inflow":0.1501},{"from":"ctl","at":242.185,"read":342.141,"lost":false,"inflow":0.1794},{"from":"plant","at":242.441,"read":242.514,"lost":false,"step":6,"t":0.7,"level":0.4134},{"from":"ctl","at":342.156,"read":442.285,"lost":false,"inflow":0.1937},{"from":"plant","at":342.389,"read":342.424,"lost":false,"step":7,"t":0.8,"level":0.4095},{"from":"ctl","at":442.211,"read":442.351,"lost":false,"inflow":0.205},{"from":"plant","at":442.623,"read":442.71,"lost":false,"step":8,"t":0.9,"level":0.407},{"from":"ctl","at":542.205,"read":542.416,"lost":false,"inflow":0.2138},{"from":"plant","at":542.752,"read":542.881,"lost":false,"step":9,"t":1.0,"level":0.4049},{"from":"ctl","at":642.174,"read":642.539,"lost":false,"inflow":0.2217},{"from":"plant","at":642.831,"read":642.876,"lost":false,"step":10,"t":1.1,"level":0.4033},{"from":"ctl","at":742.14,"read":742.622,"lost":false,"inflow":0.2288},{"from":"plant","at":742.839,"read":742.905,"lost":false,"step":11,"t":1.2,"level":0.402}],"tank":0.4},
+"first": {"ctl":[[-2.0,-0.03,"clock"],[-0.03,0.086,"work"],[0.086,0.09,"other"],[0.09,0.103,"work"],[0.103,20.232,"clock"],[20.232,20.383,"work"],[20.383,20.388,"other"],[20.388,20.404,"work"],[20.404,40.469,"clock"],[40.469,40.642,"work"],[40.642,40.649,"other"],[40.649,40.681,"work"],[40.681,60.745,"clock"],[60.745,60.859,"work"],[60.859,61.092,"other"],[61.092,61.143,"work"],[61.143,161.247,"clock"],[161.247,161.437,"work"],[161.437,162.058,"other"],[162.058,162.137,"work"],[162.137,261.213,"clock"],[261.213,261.349,"work"],[261.349,261.775,"other"],[261.775,261.811,"work"],[261.811,266.092,"clock"]],"plant":[[49.907,60.832,"other"],[60.832,61.2,"work"],[61.2,161.487,"other"],[161.487,162.249,"work"],[162.249,261.363,"other"],[261.363,261.828,"work"],[261.828,266.092,"other"]],"messages":[{"from":"ctl","at":0.0,"read":null,"lost":true,"inflow":0.0},{"from":"ctl","at":20.263,"read":null,"lost":true,"inflow":0.0},{"from":"ctl","at":40.497,"read":null,"lost":true,"inflow":0.0},{"from":"ctl","at":60.776,"read":60.832,"lost":false,"inflow":0.0},{"from":"plant","at":61.065,"read":61.092,"lost":false,"step":0,"t":0.1,"level":0.486},{"from":"ctl","at":161.292,"read":161.487,"lost":false,"inflow":0.0286},{"from":"plant","at":161.883,"read":162.058,"lost":false,"step":1,"t":0.2,"level":0.4735},{"from":"ctl","at":261.254,"read":261.363,"lost":false,"inflow":0.0545},{"from":"plant","at":261.726,"read":261.775,"lost":false,"step":2,"t":0.3,"level":0.4626}],"tank":0.0,"opens":49.033}
+}
+</script>
+
+<script src="code_page.js"></script>
+<script>
+const ACTS = JSON.parse(document.getElementById('runs').textContent).film.moments, DATA = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id), STAGE = $('stage');
+let end = 0; for (const a of ACTS) { a.from = end; end += a.moves; }
+const LENGTH = end;
+
+// ---- What the record says at one instant ----
+const mix = (a, b, u) => a + (b - a) * u, ease = u => u * u * (3 - 2 * u), part = (u, a, b) => Math.max(0, Math.min(1, (u - a) / (b - a)));
+/** The recorded time at `u` through a moment, and how many times slower than life it is shown there. */
+function timeAt(act, u) {
+  const n = act.path.length - 1, k = Math.min(n - 1, Math.floor(u * n)), a = act.path[k], b = act.path[k + 1];
+  return { t: mix(a, b, u * n - k), slowed: b > a ? act.moves * 1000 / n / (b - a) : 0 };
+}
+/** What a program is at: 'other', waiting for a letter; 'clock', waiting for a time; 'work'; or null, not running. */
+const during = (spans, t) => spans.findLast(s => s[0] <= t && t < s[1]);
+/** A letter is in the box soon after it is posted. Only the posting and the taking out are recorded. */
+const lands = m => m.at + (m.read === null ? .05 : Math.min(.06, .7 * (m.read - m.at)));
+
+// ---- The picture. Each house is drawn from its far wall (0) to its door (400); the plant's is the mirror image. ----
+const FLOOR = 470, ROOF = 205, BED = 75, DESK = 200, DOOR = 325, BOX = 418;
+const GUESTS = { ctl: { x: d => 20 + d, turn: 1, colour: 'var(--ctl)', name: 'Controller' }, plant: { x: d => 1060 - d, turn: -1, colour: 'var(--plant)', name: 'Plant (Rumoca)' } };
+const TITLES = { paced: 'Lockstep', misses: 'Realtime', first: 'The controller starts first' };
+
+function draw(act, u) {
+  const run = DATA[act.run], { t, slowed } = timeAt(act, u), mark = act.mark; STAGE.textContent = '';
+  const put = (tag, at, text, to = STAGE) => svgEl(tag, at, text, to);
+  const words = (x, y, text, at = {}) => put('text', { x, y, 'text-anchor': 'middle', ...at }, text);
+  const ink = { fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+  const halo = (x, y, r) => put('circle', { cx: x, cy: y, r, fill: 'var(--hot)' });
+  const envelope = (x, y, colour) => { put('rect', { x: x - 17, y: y - 11, width: 34, height: 22, rx: 2, fill: 'var(--card)', stroke: colour, 'stroke-width': 3 }); put('path', { d: `M${x - 16} ${y - 10}l16 12l16 -12`, fill: 'none', stroke: colour, 'stroke-width': 2.5 }); };
+  const ringing = (x, y, r) => { const shake = 3 * Math.sin(performance.now() / 25); for (const s of [-1, 1]) for (const k of [0, 8]) put('path', { d: `M${x + s * (r + 5 + k) + shake} ${y - 9 - k / 2}q${s * 6} ${9 + k / 2} 0 ${18 + k}`, fill: 'none', stroke: 'var(--warn)', 'stroke-width': 3 }); return shake; };
+
+  // the time of the run, and the tank's own
+  const before = run.messages.filter(m => m.from === 'plant' && m.at <= t).at(-1), tank = before ? before.t : run.tank;
+  const introducing = act.from < ACTS.find(a => a.name === 'order-leaves').from || ['wrong-speed', 'not-for-ever', 'question'].includes(act.name);
+  if (!introducing) {
+    words(540, 34, TITLES[act.run], { style: 'font-weight:600;font-size:20px' });
+    words(540, 60, slowed ? slowed < 1.5 ? 'At true speed' : `Slowed about ${Number(slowed.toPrecision(1)).toLocaleString('en')} times` : 'The clock stands still', { class: 'small' });
+    if (mark === 'tank') put('rect', { x: 560, y: 84, width: 180, height: 66, rx: 8, fill: 'var(--hot)' });
+    words(430, 106, 'Real time', { class: 'small' }); words(430, 138, `${(t / 1000).toFixed(4)} s`, { class: 'big' });
+    words(650, 106, 'The tank\'s time', { class: 'small' }); words(650, 138, `${tank.toFixed(1)} s`, { class: 'big' });
+  }
+
+  for (const who of ['ctl', 'plant']) {
+    const g = GUESTS[who], x = g.x, s = g.turn, span = during(run[who], t), away = who === 'plant' && run.opens !== undefined && t < run.opens, state = away ? null : span?.[2] ?? 'work';
+    // the house
+    put('path', { d: `M${x(0)} ${FLOOR}V${ROOF}H${x(400)}V${FLOOR}Z M${x(-14)} ${ROOF}L${x(200)} ${ROOF - 52}L${x(414)} ${ROOF}Z`, ...ink, fill: 'var(--card)', ...(away ? { 'stroke-dasharray': '7 7', opacity: .55 } : {}) });
+    words(x(200), ROOF - 12, g.name, { style: 'font-weight:600' });
+    if (away) { words(x(200), 340, 'Rumoca is still starting', { class: 'small' }); continue; }
+    if (mark === 'people') halo(x(state === 'clock' ? BED : state === 'other' ? DOOR : DESK), 415, 62);
+    if (mark === 'door') halo(x(DOOR), 395, 82); if (mark === 'bed') halo(x(BED), 395, 82);
+    // the bed and its alarm clock, the desk, the door's bell
+    put('path', { d: `M${x(18)} ${FLOOR}V410 M${x(18)} 448H${x(138)} M${x(138)} ${FLOOR}V436`, ...ink });
+    const rings = run[who].some(p => p[2] === 'clock' && t >= p[1] && t < p[1] + .05), cy = 340, cx = x(BED);
+    const shake = rings ? ringing(cx, cy, 20) : 0; put('circle', { cx: cx + shake, cy, r: 20, ...ink, fill: 'var(--page)' }); put('path', { d: `M${cx + shake} ${cy}V${cy - 12} M${cx + shake} ${cy}l9 5 M${cx + shake - 17} ${cy - 17}l-5 -5 M${cx + shake + 17} ${cy - 17}l5 -5`, ...ink });
+    put('path', { d: `M${x(DESK - 42)} 425H${x(DESK + 42)} M${x(DESK - 34)} 425V${FLOOR} M${x(DESK + 34)} 425V${FLOOR}`, ...ink });
+    const waiting = run.messages.filter(m => m.from !== who && !m.lost && lands(m) <= t && t < m.read), bell = state === 'other' && waiting.length > 0, bx = x(372), by = 262;
+    const swing = bell ? ringing(bx, by, 14) : 0; put('path', { d: `M${bx + swing - 14} ${by + 10}q4 -4 4 -14a10 10 0 0 1 20 0q0 10 4 14Z M${bx + swing - 3} ${by + 15}h6 M${bx} ${by - 16}V${ROOF}`, ...ink, fill: 'var(--page)' });
+    // the letterbox, on the wall beside the door, and what lies in it
+    if (mark === 'box') halo(x(BOX), 340, 58);
+    put('path', { d: `M${x(400)} 312H${x(440)}V372H${x(400)}Z`, ...ink, fill: 'var(--page)' });
+    waiting.forEach((m, i) => envelope(x(420), 358 - 15 * i, GUESTS[m.from].colour));
+    const note = who === 'ctl' && run.messages.some(m => m.lost && t >= m.at + .075 && t < (run.ctl.find(p => p[0] > m.at + .05 && p[2] === 'work')?.[0] ?? 0) + .012);
+    if (note) { put('rect', { x: x(402), y: 322, width: 116, height: 30, rx: 3, fill: 'var(--card)', stroke: 'var(--warn)', 'stroke-width': 2.5 }); words(x(460), 342, 'nobody is here', { class: 'small' }); }
+    // the person
+    const skin = { fill: g.colour, stroke: 'none' }, zs = (px, py) => { const k = performance.now() / 900; for (let i = 0; i < 3; i++) { const f = (k + i / 3) % 1; words(px + s * 16 * f, py - 34 * f, 'z', { opacity: (1 - f) * .9, style: `font-size:${13 + 9 * f}px` }); } };
+    if (state === 'clock') { put('circle', { cx: x(36), cy: 434, r: 13, ...skin }); put('rect', { x: Math.min(x(50), x(132)), y: 424, width: 82, height: 23, rx: 11, ...skin }); zs(x(40), 412); }
+    else if (state === 'other') { put('circle', { cx: x(DOOR), cy: 398, r: 14, ...skin }); put('path', { d: `M${x(DOOR)} 412V460H${x(DOOR + 42)}`, fill: 'none', stroke: g.colour, 'stroke-width': 22, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); if (!bell) zs(x(DOOR), 380); }
+    else { put('circle', { cx: x(DESK), cy: 352, r: 14, ...skin }); put('path', { d: `M${x(DESK)} 377V412`, fill: 'none', stroke: g.colour, 'stroke-width': 24, 'stroke-linecap': 'round' }); put('path', { d: `M${x(DESK - 6)} 430V464 M${x(DESK + 6)} 430V464`, stroke: g.colour, 'stroke-width': 8, 'stroke-linecap': 'round' }); }
+    // the places, and what the program does there
+    const at = state === 'clock' ? BED : state === 'other' ? DOOR : DESK;
+    for (const [d, name, does] of [[BED, 'alarm clock', 'waits for a time'], [DESK, 'desk', 'works'], [DOOR, 'door', 'waits for a letter']]) { const here = d === at ? { style: 'font-weight:600;fill:var(--ink)' } : {}; words(x(d), 494, name, { class: 'small', ...here }); words(x(d), 514, does, { class: 'small', ...here }); }
+    // what it has just read, and the flow that the plant's pump keeps
+    const read = run.messages.filter(m => m.from !== who && m.read !== null && m.read <= t).at(-1), fresh = read && state === 'work' && span && read.read >= span[0] - .01;
+    if (!introducing && fresh) words(x(200), 318, who === 'plant' ? `order: ${read.inflow.toFixed(3)} m³/s` : `reading: ${read.level.toFixed(3)} m`);
+    if (!introducing && who === 'plant' && read) words(x(200), 556, `The pump's flow: ${read.inflow.toFixed(3)} m³/s`);
+    if (!introducing && who === 'ctl') { const next = state === 'clock' && run.messages.find(m => m.from === 'ctl' && m.at > t), until = next && run.ctl.find(p => p[2] === 'clock' && p[0] <= t && t < p[1])[1]; if (next && until <= next.at) words(x(200), 556, `The order it holds: ${next.inflow.toFixed(3)} m³/s`); }
+  }
+
+  // letters on their way
+  for (const m of run.messages) {
+    const a = GUESTS[m.from], b = GUESTS[m.from === 'ctl' ? 'plant' : 'ctl'], f = part(t, m.at, lands(m)); if (t < m.at || f >= 1 && !(m.lost && t < lands(m) + .02)) continue;
+    const e = ease(f), px = mix(a.x(400), b.x(420), e), py = 340 - 95 * Math.sin(Math.PI * e), says = m.from === 'ctl' ? 'order' : 'reading';
+    if (f < 1) { envelope(px, py, a.colour); words(px, py - 20, says); } else { put('path', { d: `M${px - 12} ${py - 12}l24 24m0 -24l-24 24`, stroke: 'var(--warn)', 'stroke-width': 4 }); }
+  }
+  if (mark === 'kinds') { envelope(540, 300, 'var(--ctl)'); words(540, 280, 'order: a flow'); envelope(540, 380, 'var(--plant)'); words(540, 360, 'reading: a level'); }
+}
+
+// Sleepers breathe and bells shake while a sentence is read, so the picture is drawn then too.
+setInterval(() => { if (!document.hidden && on && performance.now() < hold) draw(ACTS[here], Math.min(1, (at - ACTS[here].from) / ACTS[here].moves)); }, 50);
+$('how').textContent = `Where each person and each letter is comes from recorded runs of the real controller and the real Rumoca, both slowed a little by strace, which recorded them. Space pauses the film, and the left arrow key goes back a sentence.`;
+</script>
+<script src="film.js"></script>
+</body>
+</html>

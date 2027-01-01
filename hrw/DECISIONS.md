@@ -8807,3 +8807,21 @@ increase?'"* (`ideas.md` #90.)
   `tank-level-2` is his own copy, modified to learn from, and is left for later. The timelines page no
   longer compares the two, and the test no longer checks its quotations against the copy. The copy and the
   walk of its own run stay as they are.
+- **2027-01-01: what many plants share is a topic, explained once** (Doug). Contents held only a plant's own
+  material, and how the two programs talk and wait belongs to every co-simulation. A topic has contents
+  of its own (`walks/topics/`), listed with or without a model open; a plant names the topics it builds
+  on, and links to them instead of explaining again. The first is *How the plant and the controller talk
+  and wait*; the timelines page and the wake-up page moved into it. Index reduction can be one later.
+  A topic's walk is a walk of one plant's run, kept with that plant's walks; the topic names it and the
+  scenario it is about, and opening it opens that scenario first (`contents::Example`).
+- **2027-01-01: its film is a metaphor, letters between two houses** (Doug chose it over showing the
+  programs directly). Where a person sleeps says what the program waits for. Every event is from the
+  timelines page's recorded runs. The two films share one player, `examples/cosim/film.js`.
+- **2027-01-01: the topic takes one idea at a time, each with a walk and a page of both programs' code**
+  (Doug). The first is *A message crosses*: `examples/cosim/crossing.html`, from one run recorded by
+  `record_crossing.py`, with `ss` reading the queues. Only the code that runs at the moment shown is open,
+  so a call and the function it reaches are seen together. A walk now has a heading for a metaphor,
+  `## In the metaphor`. Explanations include Linux commands that show the mechanism (Doug).
+- **2027-01-01: every stop says how its plot belongs to its words** (Doug, on *A message crosses*, whose plots
+  were only loosely related). Where nothing plotted can show the point, the stop says so. Linux tools are
+  introduced by why they are needed, not only by how to run them.

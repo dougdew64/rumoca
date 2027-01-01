@@ -427,7 +427,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > `compile_report::check_walk`, in the Explanations column; `WALK=<file>` makes `shot`
 > draw each stop. **Since 2026-12-18 Doug gets walks with one click**: that
 > column's **contents** are the one place for walks (since 2027-01-01, `src/contents.rs`: films and pages
-> too, grouped by the model's `contents.json`; **add every new walk, film or page there**). The model's
+> too, grouped by the model's `contents.json`; **add every new walk, film or page there**; a subject that many
+> plants share is a topic, `walks/topics/<topic>/contents.json`, which plants name in `builds_on`). The model's
 > own walk opens by itself, and each walk is written
 > from a button beside what it is about, as Parse's is. *Write a walk for the run* starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
 > a second pass reviews it, and the window opens it (`src/walk_writer.rs`); Export carries

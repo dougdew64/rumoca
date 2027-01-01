@@ -174,6 +174,8 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   - `## In the loop`: what the two do together and neither does alone, such as a swing.
   - `## In Linux`: sleeping, interrupts, the scheduler, the network.
   - `## In Rumoca`: compiling, solving, the co-simulation's passes.
+  - `## In the metaphor`: a picture that explains, such as the letters. Its pieces are tied to the real
+    ones there, and where it misleads is said there (*Metaphors*, below).
 
   *In the system* is the real thing, and only a `story`, which cites its source, stands under it.
 - `story` (optional) is what the system is doing, from the model's project, shown above `text`
@@ -219,6 +221,13 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 4. **Zoom the plots** to the moment each stop is about, with windows written as marks
    (`event(1) - 0.02`), and show only the curves that stop talks about: one y-axis for variables
    of different sizes shows none of them.
+   **Every stop says how its plot belongs to its words** (Doug, 2027-01-01): which point or curve to look
+   at, and what it has to do with the text, in a line that begins **Look at the plot:**. Choose the window so
+   that the thing talked about is in it. Where no plot can show it, say so and why; where the stop is about
+   something else, say that the plot doesn't matter there. A plot nobody mentions makes the reader look for a
+   connection that is not there.
+   Name a place by its time: a curve has no dots to count. Read a pass's value between two passes
+   (`at(q_in, 0.35)` for the pass at 0.3 s), and look at the drawn number: exactly on a pass it can be the one before.
 5. **End a stop with a question** where it helps (*Before the next stop: …*), answered by the
    next stop. **A question marked *Predict, then try it* is the other kind** (Doug, 2026-12-30): it
    asks about a run the walk does not show, the reader's own run answers it, and **the walk never
@@ -513,6 +522,18 @@ Decision 28). It is written when he asks for it, and the rules above hold for it
 - **One set of words** for a film, its walk and the pages they open (Doug, 2027-01-01). On the tank: *order*
   (a flow; the code's command, `Command`), *reading* (`Sensor`), *the level we want* (setpoint), *deadline*
   (drawn as a tick), *pass*, *plant*. Give the code's own word once, where the reader will first meet it.
+- **Explain what many plants share once, in a topic**, and link to it (Doug, 2027-01-01). A topic has its
+  own contents, `walks/topics/<topic>/contents.json`, and a plant's contents name the topics it
+  `builds_on`. The first, `talking-and-waiting`, is how messages cross between any plant and its
+  controller, and what each program waits for; a co-simulation walk, film or page links to its film
+  (`[[hrw://page/examples/cosim/talking_film.html#film/by-the-door | …]]`) and does not explain it again.
+  Its metaphor is letters between two houses, and its mapping is under the film.
+- **Give a Linux command that shows the mechanism** (Doug, 2027-01-01, on `ss -uanp`): it connects the
+  highest level of the stack to the lowest. The first time a tool appears, say what it is, **why it is needed**
+  (what nothing else on screen can show), what each option does, and how to read what it prints. Run it yourself
+  first.
+- **A topic's walk** is a walk of one plant's run, published with that plant's walks. The topic's contents name
+  it by its path from `walks/`, with the `example` (the scenario or model, from `hrw/`) to open for it.
 - **Put it in the contents**: `walks/<project>/<Model>/contents.json` lists each idea with its question,
   film, walk and pages, in the order to take them. A test fails on one left out. When a walk replaces
   another, mark the old one `early` or delete it.
@@ -531,6 +552,7 @@ A second Claude rereads the finished walk, **as a sceptic, not as its author**. 
   Rumoca did something needs Rumoca's source behind it, or a hedge.
 - **Does each place show what the sentence says it shows?** Open the node in `report.json`.
 - **Is every pronoun's referent clear?** If a reader could take it two ways, write the noun.
+- **Does the stop say what its plot has to do with its words?** And is that in the window shown?
 - **Is a word wrong?** "Rises" of a value that falls, "first" of one that is second, "always" of
   something seen three times.
 - **In a stage walk, does each claim about Rumoca's code match the code its link opens?**

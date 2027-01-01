@@ -27,7 +27,9 @@ ol.index { columns: 2; column-gap: 40px; padding-left: 22px; } ol.index li { bre
 <h1>The tank controller's loop, on a clock</h1>
 <p>The <a href="tank-level/controller/main.cpp">controller's loop</a> is the same code every time. What changes is
 <b>which line the controller is waiting at, and who can end the wait</b>. Each picture below is one real run.</p>
-<p><b>This page and the film.</b> <a href="lateness_film.html">A film about lateness</a> shows the same tank from further away: what
+<p><b>Before this page:</b> <a href="talking_film.html">a film of five minutes</a> shows how the two programs talk and wait.
+It draws three of the runs below, as letters between two houses.</p>
+<p><b>This page and the film about lateness.</b> <a href="lateness_film.html">A film about lateness</a> shows the same tank from further away: what
 late orders do to the water over many cycles. This page looks closely at a few cycles, to show which program waits, and for what. The first part of the film is like <a href="#paced"><i>Lockstep, paced</i></a>, in a recording of its own.
 In its second part, each order is held back for five or ten whole steps of the tank. No picture here shows that.</p>
 
@@ -41,7 +43,7 @@ In its second part, each order is held back for five or ten whole steps of the t
   <span><svg width="34" height="14"><rect width="34" height="14" fill="url(#ice)"/></svg>frozen</span>
   <span><svg width="40" height="14"><path d="M0 7H40" stroke="var(--dash)" stroke-width="2" stroke-dasharray="2 3"/></svg>a message that has arrived but is not read yet</span>
 </div>
-<p><b>The words</b> are the film's. A <b>reading</b> is the water level, sent to the controller. An <b>order</b> is the flow that the controller
+<p><b>The words</b> are the films'. A <b>reading</b> is the water level, sent to the controller. An <b>order</b> is the flow that the controller
 wants from the pump. The <b>plant</b> is the program that holds the tank and the pump: here, Rumoca simulating them. A <b>deadline</b> is the
 moment when an order is due (a tick, in the film), and a <b>pass</b> is one step of the tank, 0.1 s.</p>
 <p>In the code, a reading travels in a packet called <code>Sensor</code>, and an order in one called <code>Command</code>. So <b>S7</b> is the

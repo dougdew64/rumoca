@@ -1,0 +1,42 @@
+{
+  "title": "How the plant and the controller talk and wait",
+  "asks": "How does a message cross, and what does each program wait for?",
+  "groups": [
+    {
+      "title": "Start here",
+      "entries": [
+        {
+          "title": "Letters between two houses",
+          "asks": "When a program waits, what will wake it?",
+          "film": { "text": "Film, 5 minutes", "page": "examples/cosim/talking_film.html" }
+        }
+      ]
+    },
+    {
+      "title": "One idea at a time",
+      "entries": [
+        {
+          "walk": "plain/TankLevel/TankLevel-cosim-5e4230ee016bcea9",
+          "example": "examples/cosim/tank-level/rumoca-scenario.toml",
+          "asks": "How does a number get from one program into the other?",
+          "pages": [{ "text": "both programs' code, side by side", "page": "examples/cosim/crossing.html" }]
+        }
+      ]
+    },
+    {
+      "title": "Look closely",
+      "entries": [
+        {
+          "title": "The controller's loop, on a clock",
+          "asks": "At each moment, which program is waiting, and for what?",
+          "pages": [{ "text": "twelve short recordings", "page": "examples/cosim/timelines.html" }]
+        },
+        {
+          "title": "Inside one wait for the clock",
+          "asks": "What does Linux do while the controller sleeps until its deadline?",
+          "pages": [{ "text": "one wake-up, step by step", "page": "examples/cosim/deadline_wait.html" }]
+        }
+      ]
+    }
+  ]
+}

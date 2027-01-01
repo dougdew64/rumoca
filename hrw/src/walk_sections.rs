@@ -32,15 +32,18 @@ pub enum Place {
     Linux,
     /// Compiling, solving, and the co-simulation's passes.
     Rumoca,
+    /// Nowhere real: a picture that explains, whose pieces the walk maps (`docs/metaphors.md`).
+    Metaphor,
 }
 
 impl Place {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Plant,
         Self::Controller,
         Self::Loop,
         Self::Linux,
         Self::Rumoca,
+        Self::Metaphor,
     ];
 
     /// The heading, as a walk writes it and every surface shows it.
@@ -51,6 +54,7 @@ impl Place {
             Self::Loop => "In the loop",
             Self::Linux => "In Linux",
             Self::Rumoca => "In Rumoca",
+            Self::Metaphor => "In the metaphor",
         }
     }
 
@@ -62,6 +66,7 @@ impl Place {
             Self::Loop => "loop",
             Self::Linux => "linux",
             Self::Rumoca => "rumoca",
+            Self::Metaphor => "metaphor",
         }
     }
 }

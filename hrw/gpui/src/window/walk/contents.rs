@@ -3,11 +3,15 @@
 //! when no walk is open, and cover the open walk when its **Contents** button is pressed; the
 //! walk stays open behind them, at its stop.
 //!
+//! **Topics** (Doug, 2027-01-01) are subjects many plants share. A plant's contents begin with the
+//! ones it builds on; the others come last; with no model open they are all there is. A topic opens
+//! over the contents, as a page of its own.
+//!
 //! They replaced a drop-down of titles, which could not say where to start, what belongs
 //! together, or what is out of date.
 
 use super::*;
-use hrw::contents::{Entry, Page};
+use hrw::contents::{Contents, Entry, Example, Page, Topic};
 
 /// What the contents were read from: each folder and file, and when it last changed.
 pub(in crate::window) type ContentsSeen = Vec<(PathBuf, std::time::SystemTime)>;
@@ -38,15 +42,14 @@ impl HrwWindow {
             );
             hrw::contents::list(&bridge, &compiled.name(), walks)
         });
+        self.topics = hrw::contents::topics(&bridge);
         self.contents_seen = self.what_contents_are_read_from();
         cx.notify();
     }
 
     fn what_contents_are_read_from(&self) -> ContentsSeen {
-        let Some(compiled) = &self.session.compiled else {
-            return Vec::new();
-        };
-        hrw::contents::sources(&self.bridge_folder(), &compiled.name())
+        let model = self.session.compiled.as_ref().map(|c| c.name());
+        hrw::contents::sources(&self.bridge_folder(), model.as_deref())
             .into_iter()
             .filter_map(|path| {
                 let when = std::fs::metadata(&path).ok()?.modified().ok()?;
@@ -57,7 +60,7 @@ impl HrwWindow {
 
     /// Whether the contents are what the Explanations column shows.
     fn contents_shown(&self) -> bool {
-        self.contents.is_some() && (self.contents_open || self.walking.is_none())
+        self.contents_open || self.walking.is_none()
     }
 
     /// Read the contents on screen again if a walk or their file has changed since.
@@ -76,9 +79,29 @@ impl HrwWindow {
         cx.notify();
     }
 
-    /// Open an entry's walk. The one already open is gone back to, at its stop.
-    fn choose_walk(&mut self, file: PathBuf, cx: &mut Context<Self>) {
-        if self.walking.as_ref().is_some_and(|w| w.file == file) {
+    /// Show a topic over the contents, or the contents again.
+    pub fn turn_to_topic(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        self.topic = name;
+        cx.notify();
+    }
+
+    /// Open an entry's walk. The one already open is gone back to, at its stop. A topic's walk is
+    /// about its example, which opens first if it is not on screen; the way back is to the topic.
+    fn choose_walk(&mut self, file: PathBuf, example: Option<&Example>, cx: &mut Context<Self>) {
+        let on_screen = |file: &PathBuf| match &self.session.scenario {
+            Some(scenario) => scenario == file,
+            None => self.session.asked.as_ref() == Some(&Asked::File(file.clone())),
+        };
+        if let Some(example) = example.filter(|e| !on_screen(&e.file)) {
+            let topic = self.topic.clone();
+            if example.is_scenario() {
+                self.open_scenario(example.file.clone(), cx);
+            } else {
+                self.open(Asked::File(example.file.clone()), cx);
+            }
+            self.topic = topic;
+            self.open_walk(file, cx);
+        } else if self.walking.as_ref().is_some_and(|w| w.file == file) {
             self.turn_to_contents(false, cx);
         } else {
             self.open_walk(file, cx);
@@ -163,7 +186,7 @@ impl HrwWindow {
         };
         parts.extend(entry.film.as_ref().map(|film| next_page(film, cx)));
         if let Some(walk) = &entry.walk {
-            let file = walk.file.clone();
+            let (file, example) = (walk.file.clone(), entry.example.clone());
             let at = *walks;
             *walks += 1;
             let kind = match walk.kind {
@@ -175,7 +198,9 @@ impl HrwWindow {
             parts.push(
                 opens(("contents-walk", at), words)
                     .debug_selector(move || format!("contents-walk:{at}"))
-                    .on_click(cx.listener(move |this, _, _, cx| this.choose_walk(file.clone(), cx)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.choose_walk(file.clone(), example.as_ref(), cx)
+                    }))
                     .into_any_element(),
             );
         }
@@ -232,29 +257,23 @@ impl HrwWindow {
             }))
     }
 
-    /// The contents, filling the Explanations column.
-    pub(super) fn contents_panel(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let Some(contents) = &self.contents else {
-            // The column is there before a model is: say what it is for.
-            return div()
-                .debug_selector(|| "contents".into())
-                .p_3()
-                .child(weak("Explanations: open a model to see what there is."))
-                .into_any_element();
-        };
+    /// A group's heading, over a line.
+    fn group_heading(title: &str) -> gpui::Div {
+        div()
+            .pb_1()
+            .border_b_1()
+            .border_color(rgb(theme::LINE))
+            .text_size(theme::size(13.0))
+            .font_weight(gpui::FontWeight::BOLD)
+            .text_color(rgb(0xffffff))
+            .child(title.to_uppercase())
+    }
+
+    /// The groups of a plant or of a topic.
+    fn contents_groups(&self, contents: &Contents, cx: &mut Context<Self>) -> Vec<gpui::Div> {
         let (mut walks, mut pages) = (0, 0);
-        let mut groups: Vec<gpui::Div> = Vec::new();
+        let mut groups = Vec::new();
         for group in &contents.groups {
-            let heading = group.title.clone().map(|title| {
-                div()
-                    .pb_1()
-                    .border_b_1()
-                    .border_color(rgb(theme::LINE))
-                    .text_size(theme::size(13.0))
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .text_color(rgb(0xffffff))
-                    .child(title.to_uppercase())
-            });
             let mut entries = Vec::new();
             for entry in &group.entries {
                 entries.push(self.contents_entry(entry, &mut walks, &mut pages, cx));
@@ -264,18 +283,96 @@ impl HrwWindow {
                     .flex()
                     .flex_col()
                     .gap_3()
-                    .children(heading)
+                    .children(group.title.as_deref().map(Self::group_heading))
                     .children(entries),
             );
         }
+        groups
+    }
+
+    /// Topics under a heading, each opened by its title. `None` when there are none.
+    fn topic_group(heading: &str, topics: &[&Topic], cx: &mut Context<Self>) -> Option<gpui::Div> {
+        let mut entries = Vec::new();
+        for topic in topics {
+            let name = topic.name.clone();
+            let title = topic.contents.title.clone().unwrap_or_else(|| name.clone());
+            let selector = format!("contents-topic:{name}");
+            let id = SharedString::from(selector.clone());
+            let asks = topic.contents.asks.clone();
+            entries.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .child(
+                        opens(id, title)
+                            .debug_selector(move || selector.clone())
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.turn_to_topic(Some(name.clone()), cx)
+                            })),
+                    )
+                    .children(asks.map(|asks| div().text_color(rgb(theme::MUTED)).child(asks))),
+            );
+        }
+        (!entries.is_empty()).then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(Self::group_heading(heading))
+                .children(entries)
+        })
+    }
+
+    /// The contents, or the topic open over them, filling the Explanations column.
+    pub(super) fn contents_panel(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let named = |name: &String| self.topics.iter().find(|topic| &topic.name == name);
+        let topic = self.topic.as_ref().and_then(named);
+        let contents = topic.map(|t| &t.contents).or(self.contents.as_ref());
+        let mut groups: Vec<gpui::Div> = Vec::new();
+        if topic.is_none() {
+            let on = contents.map_or(&[][..], |c| &c.builds_on);
+            let first: Vec<&Topic> = on.iter().filter_map(named).collect();
+            let others = self.topics.iter().filter(|t| !on.contains(&t.name));
+            let others: Vec<&Topic> = others.collect();
+            groups.extend(Self::topic_group("Builds on", &first, cx));
+            groups.extend(
+                contents
+                    .into_iter()
+                    .flat_map(|c| self.contents_groups(c, cx)),
+            );
+            let heading = if first.is_empty() {
+                "Topics"
+            } else {
+                "Other topics"
+            };
+            if contents.is_some_and(|c| c.groups.is_empty()) {
+                groups.push(div().child(weak("No walks written for this model yet.")));
+            }
+            groups.extend(Self::topic_group(heading, &others, cx));
+        } else {
+            groups.extend(
+                contents
+                    .into_iter()
+                    .flat_map(|c| self.contents_groups(c, cx)),
+            );
+        }
         let title = contents
-            .title
-            .clone()
+            .and_then(|c| c.title.clone())
             .unwrap_or_else(|| "Explanations".to_owned());
-        let back = self.walking.is_some().then(|| {
+        let resume = self.walking.is_some().then(|| {
             button("walk-back", "Resume walk", true)
                 .on_click(cx.listener(|this, _, _, cx| this.turn_to_contents(false, cx)))
         });
+        // The way back from a topic has a line of its own, as the way back from a walk has.
+        let back = topic.map(|_| {
+            div().flex().child(
+                button("topic-back", "\u{2190} Back to Contents", true)
+                    .on_click(cx.listener(|this, _, _, cx| this.turn_to_topic(None, cx))),
+            )
+        });
+        let problem = contents.and_then(|c| c.problem.clone());
         div()
             .id("contents")
             .debug_selector(|| "contents".into())
@@ -291,24 +388,37 @@ impl HrwWindow {
             .child(
                 div()
                     .flex()
-                    .items_center()
+                    .flex_col()
                     .gap_2()
+                    .children(back)
                     .child(
                         div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_size(theme::size(20.0))
-                            .child(title),
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_size(theme::size(20.0))
+                                    .child(title),
+                            )
+                            .children(resume),
                     )
-                    .children(back),
+                    .children(
+                        contents
+                            .and_then(|c| c.asks.clone())
+                            .map(|asks| div().text_color(rgb(theme::MUTED)).child(asks)),
+                    ),
             )
-            .children(contents.problem.clone().map(|problem| {
+            .children(problem.map(|problem| {
                 Area::new("contents-problem")
                     .words(problem, cx)
                     .text_color(rgb(theme::ERROR))
             }))
-            .when(groups.is_empty(), |d| {
-                d.child(weak("No walks written for this model yet."))
+            .when(contents.is_none(), |d| {
+                // The column is there before a model is: say what it is for.
+                d.child(weak("Open a model to see its own walks, films and pages."))
             })
             .children(groups)
             .into_any_element()

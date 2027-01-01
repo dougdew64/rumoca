@@ -34,8 +34,8 @@ replace the name of the real quantity.
 - **Walk**: give the mapping in full, including where it fails, and how we know that the real thing
   behaves this way.
   - **It never stands unlabelled under a heading such as *In Rumoca***, which says where something
-    really happens. Text with no heading stands there too. Walks have no heading of their own for a
-    metaphor yet; the first walk that needs one adds it.
+    really happens. Text with no heading stands there too. A walk's own heading for it is
+    `## In the metaphor` (`src/walk_sections.rs`).
   - **It may explain the walk's own central idea, even one that books cover.** An idea the walk only
     builds on is still linked to a reading, not taught.
 - **Code page**: the code keeps its own names. Put the metaphor beside the code, and tie each piece

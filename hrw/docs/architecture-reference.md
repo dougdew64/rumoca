@@ -294,7 +294,8 @@ Reload** recompiles.
 `compile_report::check_walk`) are stops Claude writes through a compile and run, each checked
 before it is shown. They are HRW's data: the Explanations column's
 **contents** (`src/contents.rs`, `gpui/src/window/walk/contents.rs`) list a model's walks, films and pages,
-grouped by its `walks/<project>/<Model>/contents.json` if it has one, and buttons beside what each walk is about write new ones (*Write a model walk* on
+grouped by its `walks/<project>/<Model>/contents.json` if it has one, after the **topics** it builds on
+(`walks/topics/<topic>/contents.json`, subjects many plants share, listed even with no model open); and buttons beside what each walk is about write new ones (*Write a model walk* on
 the Source tab's Summary, *Write a walk for the run* beside the run's settings, *Write a walk of Parse* on its
 Summary; a headless Claude following `docs/walk-writing.md`, in a job
 folder under `.hrw-bridge/walks/written/`), and a model's newest model walk opens by itself.

@@ -1,5 +1,6 @@
 {
   "title": "The tank",
+  "builds_on": ["talking-and-waiting"],
   "groups": [
     {
       "title": "Start here",
@@ -7,11 +8,6 @@
         {
           "walk": "TankLevel-cosim-7db7470acb1eeb39",
           "asks": "How do two programs hold a water level together?"
-        },
-        {
-          "title": "The controller's loop, on a clock",
-          "asks": "At each moment, which program is waiting, and for what?",
-          "pages": [{ "text": "twelve short recordings", "page": "examples/cosim/timelines.html" }]
         }
       ]
     },
@@ -22,10 +18,7 @@
           "walk": "TankLevel-cosim-c2f2a781dfdd1cc0",
           "asks": "How late would be too late?",
           "film": { "text": "Film, 4 minutes", "page": "examples/cosim/lateness_film.html" },
-          "pages": [
-            { "text": "late orders", "page": "examples/cosim/lateness.html" },
-            { "text": "one wake-up, step by step", "page": "examples/cosim/deadline_wait.html" }
-          ]
+          "pages": [{ "text": "late orders", "page": "examples/cosim/lateness.html" }]
         },
         {
           "walk": "TankLevel-cosim-3ca6b1bd54661120",

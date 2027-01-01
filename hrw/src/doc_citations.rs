@@ -3434,8 +3434,15 @@ mod tests_orphaned_docs {
             }
         }
         let mut lost = Vec::new();
-        let pages = ["timelines.html", "deadline_wait.html", "lateness.html"]
-            .map(|name| (name, cosim_page(name)));
+        let pages = [
+            "timelines.html",
+            "deadline_wait.html",
+            "lateness.html",
+            "lateness_film.html",
+            "talking_film.html",
+            "crossing.html",
+        ]
+        .map(|name| (name, cosim_page(name)));
         for dir in ["docs", "walks", "examples"] {
             check(
                 &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(dir),
@@ -3467,28 +3474,66 @@ mod tests_orphaned_docs {
         }
     }
 
-    /// **The page inside a wait shows `PeriodicTimer::wait()` and its call as they are**, with
-    /// their line numbers. A line that lights up must still be one the page was told about.
+    /// **The film of the letters draws the runs of the timelines page**: recorded again there,
+    /// they must be copied again.
     #[test]
-    fn the_deadline_wait_shows_the_code_as_it_is() {
-        let blocks = cosim_block("deadline_wait.html", "code");
-        let blocks = blocks.as_array().unwrap();
-        assert_eq!(blocks.len(), 2);
-        for block in blocks {
-            let file = block["file"].as_str().unwrap();
-            let folder = crate::manifest_path!("examples", "cosim", "tank-level", "controller");
-            let source = PathBuf::from(folder).join(file);
-            let source = std::fs::read_to_string(source).unwrap();
-            let first = block["first"].as_u64().unwrap() as usize;
-            let lines = block["lines"].as_array().unwrap();
-            let shown: Vec<&str> = lines.iter().map(|l| l.as_str().unwrap()).collect();
-            let now: Vec<&str> = source.lines().skip(first - 1).take(shown.len()).collect();
-            assert!(shown.len() > 5, "{file}: {shown:?}");
-            assert_eq!(
-                shown, now,
-                "{file} changed; in examples/cosim run `python3 record_wakeup.py`"
-            );
-            assert_eq!(block["parts"].as_array().unwrap().len(), shown.len());
+    fn the_talking_film_draws_the_timelines_runs() {
+        let (film, from) = (cosim_block("talking_film.html", "data"), timelines("runs"));
+        let runs = film.as_object().unwrap();
+        assert_eq!(runs.len(), 3);
+        for (name, run) in runs {
+            let recorded = &from[name];
+            let orders = recorded["messages"].as_array().unwrap();
+            let zero = orders.iter().find(|m| m["from"] == "ctl").unwrap()["at"].as_f64();
+            for who in ["ctl", "plant"] {
+                let (kept, all) = (run[who].as_array(), recorded[who].as_array());
+                let (kept, all) = (kept.unwrap(), all.unwrap());
+                assert_eq!(
+                    kept.len(),
+                    all.len(),
+                    "{name}: run `python3 -B talking_film.py`"
+                );
+                for (a, b) in kept.iter().zip(all) {
+                    let began = b[0].as_f64().unwrap() - zero.unwrap();
+                    let same = (a[0].as_f64().unwrap() - began).abs() < 0.001 && a[2] == b[2];
+                    assert!(same, "{name}: run `python3 -B talking_film.py`");
+                }
+            }
+        }
+    }
+
+    /// **A page that shows code shows it as it is**, with its line numbers: the wait for a deadline,
+    /// and a message crossing between both programs. A line that lights up must still be one the page
+    /// was told about.
+    #[test]
+    fn a_page_shows_the_code_as_it_is() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        for (page, folder, count, again) in [
+            (
+                "deadline_wait.html",
+                "examples/cosim/tank-level/controller",
+                2,
+                "record_wakeup.py",
+            ),
+            ("crossing.html", "..", 13, "-B record_crossing.py --code"),
+        ] {
+            let blocks = cosim_block(page, "code");
+            let blocks = blocks.as_array().unwrap();
+            assert_eq!(blocks.len(), count, "{page}");
+            for block in blocks {
+                let file = block["file"].as_str().unwrap();
+                let source = std::fs::read_to_string(root.join(folder).join(file)).unwrap();
+                let first = block["first"].as_u64().unwrap() as usize;
+                let lines = block["lines"].as_array().unwrap();
+                let shown: Vec<&str> = lines.iter().map(|l| l.as_str().unwrap()).collect();
+                let now: Vec<&str> = source.lines().skip(first - 1).take(shown.len()).collect();
+                assert!(shown.len() > 1, "{file}: {shown:?}");
+                assert_eq!(
+                    shown, now,
+                    "{file} changed; in examples/cosim run `python3 {again}`"
+                );
+                assert_eq!(block["parts"].as_array().unwrap().len(), shown.len());
+            }
         }
     }
 

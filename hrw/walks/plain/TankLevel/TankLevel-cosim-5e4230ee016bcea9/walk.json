@@ -1,0 +1,80 @@
+{
+ "title": "A message crosses",
+ "question": "The controller and the plant share no memory. How does a number get from one program into the other, and what can go wrong on the way?\n\n**To watch first:** [[hrw://page/examples/cosim/talking_film.html | Letters between two houses]], a film of five minutes. It opens in VS Code and plays by itself.",
+ "prerequisites": [
+  {
+   "concept": "UDP",
+   "why": "All five stops are about messages sent with UDP. The walk shows what these two programs do with it, and does not explain all of it.",
+   "read": "linux-udp"
+  },
+  {
+   "concept": "The ss command",
+   "why": "Stops 3 to 5 use ss to look at the sockets of both programs. Stop 3 explains the options it needs, and the manual has the rest.",
+   "read": "linux-ss"
+  }
+ ],
+ "stops": [
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Look at the plot:** two programs made these curves. Rumoca worked out the level `h`. The controller, a C++ program, chose the flow `q_in`. In each pass of 0.1 s, one **order** went to the plant and one **reading** came back.\n\nEvery value of `q_in` was set in one program and used in the other. This walk follows one such value across.\n\n## In the metaphor\n\nThe film's letters go on here:\n\n- a **letter** is a message;\n- the **letterbox** is the queue that Linux keeps for a socket;\n- the **address** is an address and a port: 4244 for the plant, 4242 for the controller;\n- the **doorbell** is Linux waking a program that waits for a message;\n- the **note**, *nobody is here*, is an error that Linux gives the sender.\n\n**Where the letters mislead:** a letter leaves the person who posts it. A message is *copied*, and the sender still has the original.\n\n**Before the next stop:** how many times is an order copied on its way?",
+   "why": "A **socket** is what a program asks Linux for when it wants to send and receive messages. It belongs to Linux, and the program holds only a number that stands for it.\n\nBoth programs run on the same machine, and the address `127.0.0.1` means *this machine*. So no message here ever goes onto a wire. The same two programs could run on two machines, with other addresses."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "0",
+    "to": "0.8"
+   },
+   "text": "## In Linux\n\n**One order, all the way across.** [[hrw://page/examples/cosim/crossing.html#crosses/both-asleep | Open the moment before it is sent]], and press → until both programs are asleep again. The page shows both programs' code side by side. Only the code that runs at that moment is open.\n\nLook for three things:\n\n1. **Two copies.** When the order leaves, Linux copies it out of the controller and into a queue. When the plant's call returns, Linux has copied it from the queue into the plant.\n2. **The bytes.** The plant receives the same 20 bytes that the controller sent. Linux never looks at what they mean.\n3. **Who is asleep.** Before the order leaves, both programs are asleep, for different reasons.\n\n**Look at the plot:** at t = **0.3 s**, `q_in` is {{at(q_in, 0.35):.3}} m³/s. That came in the third order that the plant took. HRW's run is another run, but the order you just followed was also the third, and it carried the same value. The curve has one value for each pass, every 0.1 s, and each came in an order that made this trip. Between them the line is only drawn.\n\n**Before the next stop:** the plant was waiting when that order came. What if it had not been?",
+   "why": "**The controller's side:** [[hrw://src/hrw/examples/cosim/tank-level/controller/udp_socket.hpp#send | UdpSocket::send]] gives Linux the bytes and no address, because `connect` fixed the address when the program started.\n\n**The plant's side:** [[hrw://src/crates/rumoca-transport-udp/src/lib.rs#recv_blocking | recv_blocking]] waits in `recv_from`, and Rumoca's own [[hrw://src/crates/rumoca-transport-udp/src/lib.rs#send | send]] gives the address every time.\n\n**What the bytes mean** is settled by one file that both sides use, [[hrw://src/hrw/examples/cosim/tank-level/tank.fbs#line:tableCommand{ | tank.fbs]]. Rumoca also checks the size, and [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#apply_fb_datagram | ignores what is in a message of any other size]] without saying so.\n\nThe page's run is not the run that HRW shows here. The page's run was recorded with `strace`, which slows each call to Linux that it lists."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "0",
+    "to": "0.8"
+   },
+   "text": "## In Linux\n\n**A message can wait.** In the page's run, not the one plotted here, the plant was stopped for more than a third of a second, and an order was sent meanwhile. [[hrw://page/examples/cosim/crossing.html#waits/plant-stopped | Open the moment the plant is stopped]], and press → again.\n\nThe controller's call returns all the same. Its result says only that Linux took the bytes, and nothing about the plant.\n\n**Look at the plot:** at t = **0.6 s**, `q_in` is {{at(q_in, 0.65):.3}} m³/s. That is the same order in HRW's run, where the plant was not stopped, and it has the same value. The plot runs on the tank's time. In lockstep that time stands still while an order waits, so a plot like this one can't show the wait.\n\n**So where is the order?** The controller has handed it over, and the plant doesn't have it yet. It is in Linux, where neither program can show it to you. You have to ask Linux, and the tool for that is **`ss`**, *socket statistics*. It lists the sockets that Linux keeps, and what waits in each:\n\n`ss -uanp`\n\n- `-u`: only UDP sockets.\n- `-a`: all of them. Without it, `ss` leaves out the plant's socket, because that socket is not connected to one address.\n- `-n`: ports as numbers, not as names.\n- `-p`: which program each socket belongs to. For other users' programs it needs `sudo`.\n\nThe page shows what `ss` printed, before the order and after. `Recv-Q` is what waits in the queue. It is **960** for this one order of 20 bytes, because Linux counts the memory the message takes up, and not the bytes you sent.\n\n## In the metaphor\n\nThe letter lies in the letterbox until someone takes it out.\n\n**Before the next stop:** this queue belongs to the plant's socket. What if the plant has no socket yet?",
+   "why": "**When to reach for `ss`:** two programs should be talking, and they are not. `ss` answers three questions, and needs no change to either program. Does a socket have the port? Which program does it belong to? Is anything waiting in its queue that the program has not taken?\n\n`strace`, which recorded the page's run, answers a different question: what a program asks Linux to do. It can't show a message lying in a queue, because nobody is asking for anything then.\n\n**The queue belongs to the socket, not to the port and not to the program's code.** That is why it could take the order while the plant got no processor time at all.\n\nIn lockstep this wait did no harm. The tank's time stands still until the order is taken out, so the order still answers the newest reading. In realtime the plant doesn't wait for an order, and an order that comes after its pass has begun is late."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "0",
+    "to": "0.8"
+   },
+   "text": "## In Linux\n\n**Nobody there.** [[hrw://page/examples/cosim/crossing.html#nobody/controller-opens | Open the start of the page's run]], where the controller began before the plant, and press →.\n\n- The first order goes to port 4244, and no socket has that port. There is no queue, so Linux throws the order away.\n- The call that sent it still succeeds.\n- The *next* call, which waits for a reading, returns at once with an error: `ECONNREFUSED`.\n\nAt the fifth moment the page shows `ss` again. It lists one socket where there should be two. That is how you would find this fault yourself: **no line with port 4244 under *Local Address* means that no socket has that port.** (The controller's line names 4244 under *Peer Address*: that is only where it sends.)\n\n**Look at the plot:** the curve begins at t = **0.1 s** with {{at(q_in, 0.15):.0}}, the first order that the plant *received*. The orders that were thrown away in the page's run would leave no mark on a plot like this one.\n\n## In the controller\n\nThe controller uses that error. Until its first reading comes, each time the error comes back, the controller pauses for 20 ms and sends the order again.\n\n**Before the next stop:** Rumoca also sends messages. What does Rumoca do when one of them reaches nobody?",
+   "why": "**Why the controller is told:** its socket is connected to one address, and Linux reports this error to a connected socket. By default it does not report it to an unconnected one. Connecting a UDP socket sends nothing.\n\n**Why the order may be sent again:** the plant never had the first one. [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:if(!heard_from_plant){ | Once a reading has come]], the controller never sends an order twice. In lockstep a second copy would make the tank take an extra step."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In Rumoca\n\n**The plot doesn't matter here:** this stop is about the code, and then about your terminal.\n\n**Rumoca doesn't ask.** Its socket is not connected to one address, so Linux doesn't tell it when a reading reaches nobody. And its [[hrw://src/crates/rumoca-transport-udp/src/lib.rs#send | send]] ignores every error: that is what `let _ =` says in Rust.\n\n## In the controller\n\nSo how would the controller know that a reading was lost? Linux doesn't say. But Rumoca numbers its readings, and the controller [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:step!=previous_step+1 | checks that each number follows the last]].\n\n**Predict, then try it.** The answer is not in this walk.\n\nStart a co-simulation in HRW, with the pacing **realtime**. Then, in `hrw/examples/cosim/tank-level`:\n\n`TANK_PERIOD_MS=100 TANK_DURATION=120 ./build/tank_controller < /dev/null &`\n\n`pkill -STOP tank_controller`\n\nNow the controller is stopped and the plant is not. Look at the controller's queue every few seconds, and count the seconds:\n\n`ss -uanpm 'sport = :4242'`\n\n`m` adds a line about memory, in which `rb` is the most that this queue may hold. `'sport = :4242'` is a filter: only sockets whose own port (*source port*) is 4242.\n\nBefore you look, write down three things: what `Recv-Q` will do in the first ten seconds, what it will do in thirty, and what the controller will print after\n\n`pkill -CONT tank_controller`",
+   "why": "UDP makes few promises. A message arrives whole or not at all. It may be lost, and the sender may never hear of it. In realtime that can be enough, by my reasoning, because each message makes the older ones less important: a new reading gives the tank's newest level and time.\n\n`-STOP` and `-CONT` are signals. Linux itself obeys the first one, and the program can't refuse it. `< /dev/null` keeps the controller from taking over the terminal to read the operator's keys, and `&` gives you your prompt back."
+  }
+ ]
+}
