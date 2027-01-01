@@ -72,8 +72,8 @@ pub enum PointOrigin {
     // list. It went with the list on 2026-12-04 (models are opened from the File menu).
     /// The compile log.
     Log,
-    /// A section of the open walk-through: `"In the system"`, `"In Rumoca"` (its *Why*
-    /// included), or
+    /// A section of the open walk-through: `"In the system"`, a place its text names
+    /// ([`crate::walk_sections::Place`]; the *Why* included), or
     /// `"the question"`. Added 2026-12-23: until then a walk's text selected as the
     /// model's purpose note, and was reported as coming from it.
     Walk { section: String },

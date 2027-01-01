@@ -3699,7 +3699,7 @@ fn an_open_walk_redraws_from_its_draft() {
     let edited = stop("h", "The height.\n\nIt falls, and faster.");
     write(&draft, walk(vec![edited.clone(), stop("v", "The speed.")])).unwrap();
     look(cx);
-    assert!(walk_stops(&view, cx)[0].prose.contains("and faster"));
+    assert!(walk_stops(&view, cx)[0].prose().contains("and faster"));
     assert_eq!((at(cx), marked(cx)), (Some(0), vec![1]));
     inside(cx, "walk", "walk-draft", "it says it is a draft");
     // Inside what scrolls, which cuts off anything drawn outside it.
@@ -3714,7 +3714,7 @@ fn an_open_walk_redraws_from_its_draft() {
     write(&draft, walk(vec![stop("nowhere", "Wrong.")])).unwrap();
     look(cx);
     inside(cx, "walk", "walk-edit-refused", "why it is not shown");
-    assert!(walk_stops(&view, cx)[0].prose.contains("and faster"));
+    assert!(walk_stops(&view, cx)[0].prose().contains("and faster"));
 
     // A stop put before it: the reader stays at the same stop, now the second.
     let first = stop("e", "The bounce.");
@@ -3728,7 +3728,7 @@ fn an_open_walk_redraws_from_its_draft() {
     std::fs::remove_file(&draft).unwrap();
     look(cx);
     assert_eq!(walk_stops(&view, cx).len(), 2);
-    assert!(!walk_stops(&view, cx)[0].prose.contains("and faster"));
+    assert!(!walk_stops(&view, cx)[0].prose().contains("and faster"));
     let _ = std::fs::remove_dir_all(&bridge);
 }
 
@@ -3788,9 +3788,9 @@ fn a_walk_steps_through_its_stops() {
     assert_eq!(run["events"][0]["cause"], "StateEvent");
     assert_eq!(run["events"][0]["roots"][0]["text"], "h <= 0");
     assert!(
-        stops[0].prose.contains("BDF order 1."),
+        stops[0].prose().contains("BDF order 1."),
         "{}",
-        stops[0].prose
+        stops[0].prose()
     );
 
     click(cx, "button:walk-next");
@@ -3946,6 +3946,63 @@ fn a_stops_story_is_drawn_above_rumocas_account() {
     view.update(cx, |w, cx| w.show_walk_stop(None, cx));
     cx.run_until_parked();
     assert!(find(cx, "walk-story").is_none() && find(cx, "walk-layer-rumoca").is_none());
+}
+
+/// **A walk may say where each part of its text happens** (Doug, 2026-12-31;
+/// `hrw::walk_sections`): each part is under its own heading, in the walk's order, the *Why*
+/// continues the last, and a heading the stop does not use is not shown. A heading nobody
+/// has defined refuses the walk.
+#[test]
+fn a_stops_text_stands_under_the_places_it_names() {
+    let mut app = app(131);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let walk = |name: &str, text: &str| {
+        let stop = serde_json::json!({
+            "stage": "flatten", "path": ["variables", "h"], "text": text, "why": "It adds up.",
+        });
+        walk_file(
+            name,
+            serde_json::json!({ "title": "Places", "stops": [stop] }),
+        )
+    };
+    let file = walk(
+        "places",
+        "## In the controller\n\nIt holds the command.\n\n## In the loop\n\nIt swings.",
+    );
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    click(cx, "button:walk-next");
+    inside(
+        cx,
+        "walk-controller",
+        "walk-layer-controller",
+        "its heading",
+    );
+    inside(cx, "walk-loop", "walk-layer-loop", "its heading");
+    inside(
+        cx,
+        "walk-loop",
+        "walk-why",
+        "the Why continues the last part",
+    );
+    let (first, second) = (bounds(cx, "walk-controller"), bounds(cx, "walk-loop"));
+    assert!(f(first.bottom()) <= f(second.top()) + 0.5, "in order");
+    for absent in ["walk-story", "walk-layer-system", "walk-layer-rumoca"] {
+        assert!(find(cx, absent).is_none(), "{absent} is not used here");
+    }
+    use hrw_gpui::window::walk_section;
+    assert_eq!(walk_section("walk-controller"), Some("In the controller"));
+    assert_eq!(walk_section("walk-why-loop"), Some("In the loop"));
+
+    let file = walk("no-such-place", "## In Windows\n\nIt sleeps.");
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| match w.walk_state() {
+        Some((WalkState::Refused(why), _)) => assert!(why.contains("In Windows"), "{why}"),
+        other => panic!("not refused: {other:?}"),
+    });
 }
 
 /// **A written walk opens only on its own model, and says so when the model has changed
@@ -5536,9 +5593,9 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     });
     let stops = walk_stops(&view, cx);
     assert!(
-        stops[0].prose.starts_with("The restitution is 0.8"),
+        stops[0].prose().starts_with("The restitution is 0.8"),
         "{}",
-        stops[0].prose
+        stops[0].prose()
     );
     click(cx, "walk-chooser");
     assert_eq!(
@@ -6255,7 +6312,7 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
     assert!(notice(cx).contains("not proven"), "{}", notice(cx));
     let prose = |cx: &mut VisualTestContext| {
         view.read_with(cx, |w, _| match w.walk_state() {
-            Some((WalkState::Ready(stops), _)) => stops[0].prose.clone(),
+            Some((WalkState::Ready(stops), _)) => stops[0].prose(),
             other => panic!("not ready: {other:?}"),
         })
     };

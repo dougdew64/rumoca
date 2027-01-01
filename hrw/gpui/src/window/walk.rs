@@ -20,6 +20,7 @@ use crate::views::film::Film;
 use hrw::compile_report::{
     CheckedMoment, CheckedStop, ProseForm, Walk, check_moments, check_walk, read_walk,
 };
+use hrw::walk_sections::Place;
 use links::Then;
 
 mod draft;
@@ -27,20 +28,27 @@ mod draft;
 /// The selection areas of a walk's text, one per section, so a drag in one section selects
 /// nothing in another (`markdown::Note::named`).
 const WALK_SYSTEM_AREA: &str = "walk-system";
-const WALK_RUMOCA_AREA: &str = "walk-rumoca";
-const WALK_WHY_AREA: &str = "walk-why";
 const WALK_QUESTION_AREA: &str = "walk-question";
+
+/// The area of the text about one place, and of the *Why* when it continues that text.
+fn text_area(place: Place) -> String {
+    format!("walk-{}", place.key())
+}
+fn why_area(place: Place) -> String {
+    format!("walk-why-{}", place.key())
+}
 
 /// **The section a selection in a walk came from**, by its area, for the question's
 /// context: `None` when the area is not a walk's.
 pub fn walk_section(area: &str) -> Option<&'static str> {
     match area {
         WALK_SYSTEM_AREA => Some("In the system"),
-        WALK_RUMOCA_AREA => Some("In Rumoca"),
-        // The *Why* continues Rumoca's account, so its text is that section's.
-        WALK_WHY_AREA => Some("In Rumoca"),
         WALK_QUESTION_AREA => Some("the question"),
-        _ => None,
+        // The *Why* continues the last section, so its text is that section's.
+        _ => Place::ALL
+            .into_iter()
+            .find(|&place| area == text_area(place) || area == why_area(place))
+            .map(Place::heading),
     }
 }
 
@@ -57,8 +65,9 @@ pub(super) struct Walking {
     state: WalkState,
     /// The stop on screen, from 0; `None` before the first, when the question is shown.
     at: Option<usize>,
-    /// The question, or the stop's prose, drawn.
-    prose: Option<Entity<Note>>,
+    /// The question, or the parts of the stop's prose, drawn; each part with the place it
+    /// is about (`hrw::walk_sections`), the question with none.
+    prose: Vec<(Option<Place>, Entity<Note>)>,
     /// The stop's *Why*, drawn.
     why: Option<Entity<Note>>,
     /// The stop's story, what the modelled system is doing (`hrw::compile_report::Story`),
@@ -158,7 +167,7 @@ impl HrwWindow {
             label,
             state: WalkState::Waiting(String::new()),
             at: None,
-            prose: None,
+            prose: Vec::new(),
             why: None,
             story: None,
             film: None,
@@ -590,9 +599,11 @@ impl HrwWindow {
         self.walking.as_ref().map(|w| (&w.state, w.at))
     }
 
-    /// The note drawn for the question or the stop's prose, for tests.
+    /// The note drawn for the question or the first part of the stop's prose, for tests.
     pub fn walk_prose_note(&self) -> Option<Entity<Note>> {
-        self.walking.as_ref().and_then(|w| w.prose.clone())
+        self.walking
+            .as_ref()
+            .and_then(|w| w.prose.first().map(|(_, note)| note.clone()))
     }
 
     /// Whether the open walk is a co-simulation walk, which a new co-simulation would
@@ -875,15 +886,11 @@ impl HrwWindow {
         let Some(walking) = &self.walking else {
             return;
         };
-        let (prose, why) = match stop {
-            Some(stop) => (Some(stop.prose.clone()), stop.why.clone()),
-            // Before the first stop: the question, then what to read first.
-            None => (walking.walk.opening_markdown(), None),
-        };
+        let why = stop.and_then(|stop| stop.why.clone());
         let story = stop.and_then(|stop| stop.story.clone());
         // Each section selects in an area of its own (`WALK_AREAS`), so a drag in one
         // selects nothing in another.
-        let note = |text: Option<String>, area: &'static str, cx: &mut Context<Self>| {
+        let note = |text: Option<String>, area: String, cx: &mut Context<Self>| {
             text.map(|text| {
                 let note = walking.draft.mark(Note::new(&text).fitted().named(area));
                 let note = cx.new(|_| note);
@@ -894,18 +901,29 @@ impl HrwWindow {
                 note
             })
         };
-        let prose_area = if stop.is_some() {
-            WALK_RUMOCA_AREA
-        } else {
-            WALK_QUESTION_AREA
-        };
-        let prose = note(prose, prose_area, cx);
-        let why = note(why, WALK_WHY_AREA, cx);
+        let mut prose = Vec::new();
+        match stop {
+            Some(stop) => {
+                for (place, text) in &stop.sections {
+                    let drawn = note(Some(text.clone()), text_area(*place), cx);
+                    prose.extend(drawn.map(|n| (Some(*place), n)));
+                }
+            }
+            // Before the first stop: the question, then what to read first.
+            None => {
+                let opening = walking.walk.opening_markdown();
+                let drawn = note(opening, WALK_QUESTION_AREA.to_owned(), cx);
+                prose.extend(drawn.map(|n| (None, n)));
+            }
+        }
+        // The *Why* continues the last section.
+        let last = stop.and_then(|stop| stop.sections.last());
+        let last = last.map_or(Place::Rumoca, |(place, _)| *place);
+        let why = note(why, why_area(last), cx);
         // The story's note, and its sources joined into one line to show beneath it.
         let story = match story {
-            Some(story) => {
-                note(Some(story.prose), WALK_SYSTEM_AREA, cx).map(|n| (n, story.from.join("; ")))
-            }
+            Some(story) => note(Some(story.prose), WALK_SYSTEM_AREA.to_owned(), cx)
+                .map(|n| (n, story.from.join("; "))),
             None => None,
         };
         // A new stop's film starts afresh; the last stop's, and its playing, is dropped.
@@ -1080,7 +1098,7 @@ impl HrwWindow {
             .gap_2()
             .child(chooser_row)
             .child(step_row);
-        // **The *Why* is more of Rumoca's account**, not a section of its own (Doug,
+        // **The *Why* is more of the last section**, not one of its own (Doug,
         // 2026-12-23): it is the mathematics behind that section's text, so it simply
         // continues it, a paragraph's space below, with no heading.
         let why = walking.why.clone().map(|note| {
@@ -1094,7 +1112,8 @@ impl HrwWindow {
         // order Doug chose on 2026-12-22. **Every stop has both headings** (Doug,
         // 2026-12-23): a stop with no story says so, because knowing there is nothing
         // to say about the system there is itself information. The question, before the
-        // first stop, has neither.
+        // first stop, has neither. **A walk that names the places its text is about shows
+        // only the headings it uses** (Doug, 2026-12-31; `hrw::walk_sections`).
         //
         // **Headings bright, text muted** (Doug, 2026-12-23): the headings are what the eye
         // finds first, and the text below them is `theme::MUTED`, set once on the box that
@@ -1103,9 +1122,10 @@ impl HrwWindow {
         // **A heading outranks a bold lead-in in the text** (Doug, 2026-12-23: "In Rumoca"
         // read weaker than **The run.** beneath it). So it is white, a little larger than
         // the text, in capitals, with a rule beneath it across the section.
-        let layer = |name: &'static str, selector: &'static str| {
+        let layer = |name: &str, key: &str| {
+            let selector = format!("walk-layer-{key}");
             div()
-                .debug_selector(move || selector.into())
+                .debug_selector(move || selector)
                 .mb_2()
                 .pb_1()
                 .border_b_1()
@@ -1115,12 +1135,12 @@ impl HrwWindow {
                 .text_size(theme::size(13.0))
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_color(rgb(0xffffff))
-                .child(name)
+                .child(name.to_uppercase())
         };
         // **On screen**: where the stop points, under a heading like the others (Doug,
         // 2026-12-23: the line was valuable but said nothing of what it was).
         let place = place.map(|place| {
-            div().child(layer("ON SCREEN", "walk-layer-place")).child(
+            div().child(layer("On screen", "place")).child(
                 div()
                     .debug_selector(|| "walk-place".into())
                     .font_family(theme::MONO)
@@ -1138,10 +1158,11 @@ impl HrwWindow {
                 .child(words)
         };
         // A plain section like Rumoca's: no bar and no tint (Doug, 2026-12-23).
-        let story = stop.is_some().then(|| {
+        let has_band = stop.is_some_and(|stop| stop.story.is_some() || !stop.named);
+        let story = has_band.then(|| {
             let band = div()
                 .debug_selector(|| "walk-story".into())
-                .child(layer("IN THE SYSTEM", "walk-layer-system"));
+                .child(layer("In the system", "system"));
             match walking.story.clone() {
                 Some((note, from)) => band
                     .child(note)
@@ -1152,30 +1173,32 @@ impl HrwWindow {
                 )),
             }
         });
-        // Rumoca's account: its heading, the stop's text and its *Why*, as one section. The
-        // question, before the first stop, is the text alone.
-        let rumoca = div()
-            .debug_selector(|| "walk-rumoca".into())
+        // A diagram drawn from the compile's data, under the text it illustrates, then the
+        // run's figure or film, then the *Why*: all in the last section.
+        let pictures = div()
+            .when(
+                stop.is_some_and(|stop| walking.draft.picture_changed(stop)),
+                crate::markdown::changed_bar,
+            )
             .children(
-                stop.is_some()
-                    .then(|| layer("IN RUMOCA", "walk-layer-rumoca")),
+                stop.and_then(|stop| stop.diagram.as_ref())
+                    .map(crate::views::diagram::draw),
             )
-            .children(walking.prose.clone())
-            // A diagram drawn from the compile's data, under the text it illustrates.
-            // The run's figure or film is beneath it.
-            .child(
+            .children(walking.film.clone());
+        // Each part of the text under the place it is about. The question, before the first
+        // stop, is the text alone.
+        let mut sections: Vec<gpui::Div> = Vec::new();
+        for (place, note) in &walking.prose {
+            let key = place.map_or("question", Place::key);
+            sections.push(
                 div()
-                    .when(
-                        stop.is_some_and(|stop| walking.draft.picture_changed(stop)),
-                        crate::markdown::changed_bar,
-                    )
-                    .children(
-                        stop.and_then(|stop| stop.diagram.as_ref())
-                            .map(crate::views::diagram::draw),
-                    )
-                    .children(walking.film.clone()),
-            )
-            .children(why);
+                    .debug_selector(move || format!("walk-{key}"))
+                    .children(place.map(|place| layer(place.heading(), place.key())))
+                    .child(note.clone()),
+            );
+        }
+        let last = sections.pop().unwrap_or_else(div);
+        sections.push(last.child(pictures).children(why));
         Some(
             div()
                 .debug_selector(|| "walk".into())
@@ -1242,7 +1265,7 @@ impl HrwWindow {
                         .text_color(rgb(theme::MUTED))
                         .children(place)
                         .children(story)
-                        .child(rumoca),
+                        .children(sections),
                 )
                 .into_any_element(),
         )

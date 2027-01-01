@@ -58,6 +58,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::walk_sections::{Place, divide};
 use crate::worker::{FromWorker, Outcome, Provenance, Stage, StageBundle, StageKind, WorkerState};
 
 /// Which model to compile: a file, or a class in the loaded libraries.
@@ -1569,7 +1570,8 @@ pub struct WalkStop {
     /// further marks are resolved against the report before the page is written
     /// ([`crate::walk_marks`]): `{{expression}}` is a number read from the run (its
     /// trajectories, solver steps and events), `[[src: text]]` links the one source line
-    /// holding `text`, and `[[hrw://… | words]]` links a stage or a node of one.
+    /// holding `text`, and `[[hrw://… | words]]` links a stage or a node of one. A line such
+    /// as `## In Linux` says where what follows happens ([`crate::walk_sections`]).
     pub text: String,
     /// The explanation behind the stop — the mathematics or physics of what `text` points
     /// at — shown beneath it, open, and collapsible. The same marks as `text`.
@@ -1866,8 +1868,13 @@ pub struct CheckedStop {
     pub figure: Option<crate::figure::Figure>,
     /// A plot stop's curves and window.
     pub plot: Option<CheckedPlot>,
-    /// The prose, in the form asked for.
-    pub prose: String,
+    /// The prose, in the form asked for: its parts, each under the place it is about.
+    /// Never empty.
+    pub sections: Vec<(Place, String)>,
+    /// The walk names those places itself. When it does not, the one part is Rumoca's, and
+    /// a stop with no story says so ([`NO_STORY`]); when it does, only what it uses is shown.
+    pub named: bool,
+    /// Continues the last section.
     pub why: Option<String>,
     /// The engineering layer, shown above the prose.
     pub story: Option<CheckedStory>,
@@ -1882,6 +1889,12 @@ pub struct CheckedPlot {
 }
 
 impl CheckedStop {
+    /// The whole of the prose, without its headings.
+    pub fn prose(&self) -> String {
+        let parts: Vec<&str> = self.sections.iter().map(|(_, p)| p.as_str()).collect();
+        parts.join("\n\n")
+    }
+
     /// Whether two stops open the same place, whatever they say about it: a walk whose
     /// prose alone was edited need not move the reader's stages or plots.
     pub fn same_place(&self, other: &Self) -> bool {
@@ -2011,7 +2024,10 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
                 "plot": stop.plot.map(|p| serde_json::json!({
                     "show": p.show, "from": p.from, "to": p.to,
                 })),
-                "html": stop.prose,
+                "sections": stop.sections.iter().map(|(place, prose)| serde_json::json!({
+                    "heading": place.heading(), "html": prose,
+                })).collect::<Vec<_>>(),
+                "named": stop.named,
                 "why_html": stop.why,
                 "story": stop.story.map(|s| serde_json::json!({
                     "html": s.prose, "from": s.from,
@@ -2098,6 +2114,18 @@ pub fn check_walk(
                 String::new()
             })
     };
+    // A stop's text, divided at its headings (`walk_sections`), each part's marks resolved.
+    let sections = |text: &str, problems: &mut Vec<String>, n: usize| match divide(text) {
+        Ok(divided) => {
+            let parts = divided.parts.into_iter();
+            let parts = parts.map(|(place, part)| (place, prose(&part, problems, n)));
+            (parts.collect(), divided.named)
+        }
+        Err(problem) => {
+            problems.push(format!("stop {n}: {problem}"));
+            (Vec::new(), false)
+        }
+    };
     // A story's marks resolve like the prose's; one with no source is refused, because
     // the layer is the project's claim and must say where the project got it.
     let story = |stop: &WalkStop, problems: &mut Vec<String>, n: usize| {
@@ -2134,7 +2162,7 @@ pub fn check_walk(
             // plot stop, checked against the run.
             match plot_stop(stop, run.as_ref()) {
                 Ok(plot) => {
-                    let prose_text = prose(&stop.text, &mut problems, i + 1);
+                    let (sections, named) = sections(&stop.text, &mut problems, i + 1);
                     let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
                     let story = story(stop, &mut problems, i + 1);
                     stops.push(CheckedStop {
@@ -2146,7 +2174,8 @@ pub fn check_walk(
                         diagram: None,
                         figure,
                         plot: Some(plot),
-                        prose: prose_text,
+                        sections,
+                        named,
                         why,
                         story,
                     });
@@ -2197,7 +2226,7 @@ pub fn check_walk(
                 problems.push(format!("stop {}: {problem}", i + 1));
                 continue;
             }
-            let prose_text = prose(&stop.text, &mut problems, i + 1);
+            let (sections, named) = sections(&stop.text, &mut problems, i + 1);
             let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
             let story = story(stop, &mut problems, i + 1);
             stops.push(CheckedStop {
@@ -2209,7 +2238,8 @@ pub fn check_walk(
                 diagram,
                 figure,
                 plot: None,
-                prose: prose_text,
+                sections,
+                named,
                 why,
                 story,
             });
@@ -2242,7 +2272,7 @@ pub fn check_walk(
             }
         }
         let stage_name = stage["name"].as_str().unwrap_or(&stop.stage).to_owned();
-        let prose_text = prose(&stop.text, &mut problems, i + 1);
+        let (sections, named) = sections(&stop.text, &mut problems, i + 1);
         let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
         let story = story(stop, &mut problems, i + 1);
         stops.push(CheckedStop {
@@ -2254,7 +2284,8 @@ pub fn check_walk(
             diagram,
             figure,
             plot: None,
-            prose: prose_text,
+            sections,
+            named,
             why,
             story,
         });
@@ -2591,6 +2622,8 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-why { margin-top: 0.5rem; }
 .walk .walk-prose .walk-where { margin-bottom: 1rem; }
 .walk .walk-story { margin-bottom: 1rem; }
+.walk .walk-story:empty { display: none; }
+.walk .walk-text + .walk-layer { margin-top: 1rem; }
 .walk .walk-before { margin-top: 0.75rem; }
 .walk .walk-before ul { margin: 0.25rem 0 0 1.2rem; padding: 0; }
 .walk .walk-before li { margin-bottom: 0.35rem; }
@@ -3708,9 +3741,12 @@ const JS: &str = r#"
           + (stop.path.length ? stop.path.join(' > ') : '(whole stage)'));
       // The stop's own text in its own box, beneath the headings added before it.
       walkView.prose.innerHTML = '';
-      const text = el('div', 'walk-text');
-      text.innerHTML = stop.html;
-      walkView.prose.append(text);
+      // Each part under the place it is about (`walk_sections`).
+      for (const section of stop.sections) {
+        const text = el('div', 'walk-text');
+        text.innerHTML = section.html;
+        walkView.prose.append(el('div', 'walk-layer', section.heading), text);
+      }
       // A diagram drawn from the compile's data (`diagram::Diagram::to_svg`), under the
       // text it illustrates, with what it leaves out.
       if (stop.diagram_svg) {
@@ -3723,19 +3759,20 @@ const JS: &str = r#"
       if (stop.figure) walkView.prose.append(walkFigure(stop.figure));
       // The engineering layer first, in its own band with its sources, then Rumoca's
       // account under its own heading: problem before mechanism (Doug, 2026-12-22).
-      // Both headings on every stop: a stop with no story says so (`NO_STORY`).
+      // A stop with no story says so (`NO_STORY`), unless the walk names its own places:
+      // then only the headings it uses are shown.
       const band = el('div', 'walk-story');
-      band.append(el('div', 'walk-layer', 'In the system'));
+      if (stop.story || !stop.named) band.append(el('div', 'walk-layer', 'In the system'));
       if (stop.story) {
         const body = el('div', 'walk-body');
         body.innerHTML = stop.story.html;
         band.append(body, el('div', 'walk-from', 'from ' + stop.story.from.join('; ')));
-      } else {
+      } else if (!stop.named) {
         band.append(el('div', 'walk-from', walk.no_story));
       }
       // Where the stop points, under a heading like the others (Doug, 2026-12-23).
       walkView.prose.prepend(el('div', 'walk-layer', 'On screen'), walkView.where,
-        band, el('div', 'walk-layer', 'In Rumoca'));
+        band);
       // The Why continues Rumoca's account, a paragraph below it, with no heading of its
       // own (Doug, 2026-12-23).
       if (stop.why_html) {
@@ -4511,7 +4548,7 @@ pub(crate) mod tests {
         ]));
         let stops = check_walk(&data, &serde_json::Value::Null, &walk, ProseForm::Markdown)
             .expect("a parameter needs no run");
-        assert_eq!(stops[0].prose, "beta is 0.0048, read through core.beta.");
+        assert_eq!(stops[0].prose(), "beta is 0.0048, read through core.beta.");
         let bad = walk_of(serde_json::json!([
             { "stage": "flatten", "path": ["variables", "core.beta"],
               "text": "{{param(core.two_beta)}} {{param(core.gone)}} {{max(x)}}" },
@@ -6022,7 +6059,10 @@ pub(crate) mod tests {
             serde_json::json!(["equations", "0", "text"])
         );
         assert_eq!(stops[0]["stage_name"], "Flatten");
-        assert_eq!(stops[0]["html"], "<p>The <strong>equation</strong>.</p>");
+        assert_eq!(
+            stops[0]["sections"][0]["html"],
+            "<p>The <strong>equation</strong>.</p>"
+        );
         assert_eq!(
             data["walk"]["question_html"],
             "<p>Why is <code>x</code> here?</p>"
@@ -6175,7 +6215,8 @@ pub(crate) mod tests {
         let walk = walk_of(serde_json::json!([
             { "stage": "flatten", "path": ["equations", 0, "text"],
               "text": "First, the **equation**. See [[hrw://stage/Flatten/node/variables.x | its variable]]." },
-            { "stage": "flatten", "path": ["variables", "x"], "text": "Then its declaration." },
+            { "stage": "flatten", "path": ["variables", "x"], "text": "## In Linux\n\nIt sleeps.\n\n## In the loop\n\nThen its declaration.",
+              "why": "More of the loop." },
         ]));
         attach_walk(&mut data, &walk).unwrap();
         let page = render_html(&data);
@@ -6207,6 +6248,10 @@ pub(crate) mod tests {
           out.linked = linked.length === 1 ? linked[0].dataset.path : linked.length;
           next.click(); await wait(20);
           out.current2 = document.querySelector('.current').dataset.path;
+          // A stop that names its places shows those and no empty one (`walk_sections`).
+          out.layers2 = [...panel.querySelectorAll('.walk-layer')].map((l) => l.textContent);
+          out.texts2 = [...panel.querySelectorAll('.walk-text, .walk-why')].map((t) => t.textContent);
+          out.band2 = panel.querySelector('.walk-story').offsetHeight;
           const status = () => panel.querySelector('.walk-status').textContent;
           prev.click(); prev.click(); await wait(20);
           out.status3 = status();
@@ -6232,6 +6277,15 @@ pub(crate) mod tests {
             serde_json::json!(["On screen", "In the system", "In Rumoca"])
         );
         assert_eq!(out["no_story1"], NO_STORY);
+        assert_eq!(
+            out["layers2"],
+            serde_json::json!(["On screen", "In Linux", "In the loop"])
+        );
+        assert_eq!(
+            out["texts2"],
+            serde_json::json!(["It sleeps.", "Then its declaration.", "More of the loop."])
+        );
+        assert_eq!(out["band2"], 0, "no empty band");
         assert_eq!(out["where1"], "Flatten: equations > 0 > text");
         assert!(
             out["prose1"].as_str().unwrap().starts_with(
@@ -6459,14 +6513,17 @@ pub(crate) mod tests {
             stop["plot"],
             serde_json::json!({ "show": ["n"], "from": 1.0, "to": 3.0 })
         );
-        assert_eq!(stop["html"], "<p>It crosses 1 at t = 2.</p>");
+        assert_eq!(stop["sections"][0]["html"], "<p>It crosses 1 at t = 2.</p>");
         assert!(
             stop["why_html"]
                 .as_str()
                 .unwrap()
                 .contains("data-line=\"2\"")
         );
-        assert_eq!(data["walk"]["stops"][1]["html"], "<p>Peak 1.5.</p>");
+        assert_eq!(
+            data["walk"]["stops"][1]["sections"][0]["html"],
+            "<p>Peak 1.5.</p>"
+        );
 
         let bad = walk_of(serde_json::json!([
             { "stage": "simulation", "plot": { "show": ["n", "gone"] }, "text": "a" },
@@ -6610,7 +6667,7 @@ pub(crate) mod tests {
         ]));
         let stops = check_walk(&data, &data["simulation"], &walk, ProseForm::Markdown)
             .expect("every stop resolves");
-        assert_eq!(stops[0].prose, "It crosses 1 at t = 2.");
+        assert_eq!(stops[0].prose(), "It crosses 1 at t = 2.");
         assert!(
             stops[0]
                 .why
@@ -6620,7 +6677,7 @@ pub(crate) mod tests {
             stops[0].why
         );
         assert_eq!(stops[0].place(), "Simulation: n, t = 1 to 3");
-        assert_eq!(stops[1].prose, "**Peak** 1.5.");
+        assert_eq!(stops[1].prose(), "**Peak** 1.5.");
         assert!(
             stops[1].place().ends_with(": variables > x"),
             "{}",

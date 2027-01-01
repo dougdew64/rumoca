@@ -83,7 +83,7 @@ use source::PreparedSource;
 pub use source::coloured;
 use source_summary::SourceSummary;
 pub use source_summary::SourceView;
-pub use walk::WalkState;
+pub use walk::{WalkState, walk_section};
 
 /// The chat column's share of the window when nothing has been dragged.
 pub const OPENING_SPLIT: f32 = crate::settings::OPENING_CHAT_SPLIT;

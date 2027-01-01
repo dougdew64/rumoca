@@ -164,6 +164,17 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   item without `read`, drawn as *no reading on HRW's list yet*, is from before that rule.)
 - **No `t_end`.** The walk is about the run in `report.json`.
 - `text` is what to look at; `why` is the mathematics behind it, shown beneath, open.
+- **Headings in `text` say where each part of it happens** (Doug, 2026-12-31). A paragraph of its
+  own, exactly one of these, each at most once in a stop; any other refuses the walk. With no
+  heading the text stands under *In Rumoca*, so use them whenever it is about anything else, as a
+  co-simulation's usually is. Only the headings a stop uses are shown, and `why` continues the last.
+  - `## In the plant`: what the simulated plant does.
+  - `## In the controller`: the controller's program, its schedule, control law and settings.
+  - `## In the loop`: what the two do together and neither does alone, such as a swing.
+  - `## In Linux`: sleeping, interrupts, the scheduler, the network.
+  - `## In Rumoca`: compiling, solving, the co-simulation's passes.
+
+  *In the system* is the real thing, and only a `story`, which cites its source, stands under it.
 - `story` (optional) is what the system is doing, from the model's project, shown above `text`
   in its own band with its `from` beneath it. A story with an empty `from` is refused.
 - `moments` (optional) are the system's instants, marked on the plots. A moment with an empty

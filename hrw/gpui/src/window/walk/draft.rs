@@ -52,7 +52,7 @@ impl Before {
         let opening = walk.opening_markdown();
         let mut blocks: Vec<Block> = opening.iter().flat_map(|text| parse(text)).collect();
         for stop in stops {
-            blocks.extend(parse(&stop.prose));
+            blocks.extend(parse(&stop.prose()));
             blocks.extend(stop.why.iter().flat_map(|text| parse(text)));
             blocks.extend(stop.story.iter().flat_map(|story| parse(&story.prose)));
         }

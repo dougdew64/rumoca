@@ -8762,3 +8762,10 @@ increase?'"* (`ideas.md` #90.)
   been by topic, system questions in HRW's chat and the rest in VS Code's. The pages of recorded runs
   are about the system and open in VS Code, so the split no longer fitted. It is one conversation
   either way.
+- **2026-12-31: a walk's text says where each part of it happens** (Doug, on seeing a lesson about Linux
+  and a controller stand wholly under *In Rumoca*). Five headings, written in the text as `## In Linux`
+  and checked (`walk_sections.rs`): plant, controller, loop, Linux, Rumoca. Doug asked for *plant* in
+  place of *system*: the plant is simulated, the system is real, and validation compares the two, so
+  *In the system* stays what it was, a story with its source cited. A walk with no headings is drawn
+  as before; one with them shows only those it uses, which narrows the 2026-12-23 rule that every
+  stop shows both.
