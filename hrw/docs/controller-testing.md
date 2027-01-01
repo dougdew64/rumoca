@@ -41,11 +41,16 @@ Each skill is learned with HRW, by hand, one test at a time.
 
 ## Where the files live
 
-**In How Controlled Systems Fail (HCSF)**, a separate public project that builds on HRW: the plants,
-the controllers and their tests, healthy or broken. That covers these hand-written ones and, later,
-the systematic ones: plants and controllers produced at scale, including deliberately flawed
-controllers, with the failures they cause shown in HRW's views.
+It depends on what a plant or controller is for (Doug, 2026-12-31), and its tests live with it.
 
-**HRW keeps only what demonstrates or tests a feature of its own**, such as
-`hrw/examples/cosim/tank-level`, the worked example of co-simulation, which HCSF uses at a recorded
-commit. The rule is [`CHARTER.md`](CHARTER.md) §5, *To HCSF*.
+| What it is for | Where it lives |
+|---|---|
+| Investigating a failure | How Controlled Systems Fail (HCSF), a separate public project that builds on HRW |
+| A controller Doug writes from a blank file | HCSF |
+| Explaining an idea | HRW, beside its walk |
+| Demonstrating or testing a feature of HRW | HRW |
+
+HCSF's will later include systematic ones: plants and controllers produced at scale, including
+deliberately flawed controllers, with the failures they cause shown in HRW's views.
+`hrw/examples/cosim/tank-level`, the worked example of co-simulation, is HRW's, and HCSF uses it at a
+recorded commit. The rule is [`CHARTER.md`](CHARTER.md) §5, *To HCSF*.

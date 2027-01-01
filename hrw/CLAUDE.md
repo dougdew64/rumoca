@@ -359,13 +359,17 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >
 > **What IS live: C++ and Linux first, practised by writing controllers** *(Doug, 2026-12-30)*:
 > they are the foundation that controller development, the next destination, and VVUQ stand on. Steps 1 and 3 come as a controller's questions reach them.
-> **Features come from the map's reviews**: the three-part test for each idea, agreed with him a layer
-> at a time (tables in [`docs/stack-map.md`](docs/stack-map.md)). C++ and Linux are reviewed; a
-> walk of a **realtime** run is the first feature to design from them. A question about a
+> **Lessons decide what is built** *(Doug, 2026-12-31)*. The map's reviews wait, and
+> [the map](docs/stack-map.md) changes only when a lesson shows it must. A question about a
 > controller's run may go down the whole stack: control, Modelica, Rumoca, numerical methods, the
 > textbook. Beside it runs his front-to-back foundational study, calculus and differential
 > equations now. **Neither mode is enough alone**: [`docs/working-with-doug.md`](docs/working-with-doug.md),
 > *Two modes of learning*.
+>
+> **Lessons and code pages** *(Doug, 2026-12-31; charter Decisions 27 and 28)*. A lesson is a walk with
+> one idea, and **the next one waits until he says he has finished the last**. Code pages for the
+> **controller and simulation stacks come first**; those for the compiler, starting with matching,
+> wait until he returns to them, with their design kept in [`docs/ideas.md`](docs/ideas.md) #108.
 >
 > **One correction this supersedes.** Claude said on 2026-09-19 that VVUQ Stage A was *"available
 > now"* because it needs no hardware. **Available is not next** — it sits after step 3 at the
@@ -794,8 +798,9 @@ no MSL MultiBody, and the differential-comparison protocol: §4.1 and §4.3, Dec
 - **Every test model carries a one-line `// purpose:` comment**, phenomenon-focused, plus a
   `docs/test-model-notebook/<Model>/` trace and `purpose.md`. **A new test model must also be wired
   into the corpus outcome baseline**, or `the_corpus_outcome_matrix_is_unchanged` fails by name.
-- **A new plant, controller or controller test goes in HCSF, not here**, unless it demonstrates or
-  tests a feature of HRW (charter §5, *To HCSF*).
+- **Where a new plant or controller goes depends on what it is for** (charter §5, *To HCSF*): one that
+  explains an idea goes here, beside its walk; one that investigates a failure goes in HCSF, as do the
+  controllers Doug writes from a blank file. What demonstrates or tests a feature of HRW stays here.
 - **Scratch models live in `.hrw-bridge/scratch-models/`** — written mid-conversation to answer a
   question, opened by name (`hrw://load/<Model>`, `models::ModelFiles`) within a second, and
   **ephemeral by construction**, so they are not held to the

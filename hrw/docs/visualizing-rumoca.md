@@ -3,7 +3,7 @@
 **Purpose:** the lessons learned while building visualizations and animations of Rumoca, so
 later phases (index reduction, BLT, the solver) start from them rather than relearning them.
 **Status:** live, added to as each kind is built and iterated.
-**Read when:** before building a new view or animation of any phase.
+**Read when:** before building a new view or animation of any phase, or a code page.
 
 Doug, 2026-12-03: Flatten is the **proving ground** for what is and is not possible in HRW.
 Two kinds of picture are built there first, each then iterated, and the lessons land here.
@@ -20,6 +20,24 @@ Two kinds of picture are built there first, each then iterated, and the lessons 
    do). An animation scripted from the before and after states is a re-enactment presented
    as the compiler, the fiction HRW spent weeks removing. So an animation of a phase with no
    capture point starts with a `crates/` change.
+
+## A view or a code page
+
+Both are kept, because they answer different questions (charter Decision 27). **A view replays the
+mathematics and has no code**, so do not add code to one. **A code page shows how the program
+carries the algorithm out.** The first code pages are the tank's: `examples/cosim/timelines.html`,
+and the blocks that open from it, such as `examples/cosim/deadline_wait.html`.
+
+Every code page keeps to this design:
+
+- A recorded run, never a scripted one, with each moment named and linkable, and a sentence for it.
+- The code taken from the source, whole, with the lines the run never reached dimmed. The kernel's
+  code is not in this repository, so its functions and events are named, with a sentence each.
+- It says what is recorded and what is recomputed, and which tool made the recording.
+- **Two runs are never joined as if they were one**: each tool slows a program differently.
+
+Only chosen scenarios exist so far. The second kind, *my run*, and the pages for the compiler's
+algorithms are designed but wait ([`ideas.md`](ideas.md) #108).
 
 ## Kind 1: the instance tree beside Flatten's equations (built 2026-12-03)
 

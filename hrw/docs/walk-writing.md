@@ -482,6 +482,22 @@ Stops, top-down: the whole run and what the controller was asked to do; one pass
 numbers or marks); the solver's response to the controller's changes; then where in Rumoca's
 loop and session that behaviour comes from.
 
+## Lessons
+
+A **lesson** is a walk that teaches one idea, at any level of the stack (Doug, 2026-12-31; charter
+Decision 28). It is written when he asks for it, and the rules above hold for it too.
+
+- **One idea**, and it starts from something he already knows.
+- **Every effect has a switch.** Show the effect with its cause on, and again with its cause off.
+  That takes more than one run, and a walk keeps only one, so runs laid over each other go on a page
+  the walk opens (`[[hrw://page/…]]`); `examples/cosim/lateness.html` is the first.
+- **The walk leads; the page is explored.** Say what to look at on the page, then to come back.
+- **Do not size a lesson by the clock.** It takes as long as it takes. Lessons are few and deep, and
+  the next one waits until he says he has finished the last. Deep does not mean long: the depth is
+  in what he can explore and ask.
+
+The first is *Late, and it doesn't matter* (`walks/plain/TankLevel/TankLevel-cosim-c2f2a781dfdd1cc0/`).
+
 ## The review pass
 
 A second Claude rereads the finished walk, **as a sceptic, not as its author**. For every sentence:

@@ -426,7 +426,8 @@ matching/BLT overlay lookups, which cross-reference by name.
 
 Six ▶ views replay an algorithm step by step: Matching ▶, BLT ▶ (Tarjan), Tearing ▶,
 Reduction ▶, Connections ▶ and pre() lowering ▶ (`report_replay.rs` lists them; the
-window draws them in `gpui/src/views/replay.rs`). Their steps are the ones Rumoca took
+window draws them in `gpui/src/views/replay.rs`). They show no code, on purpose (charter
+Decision 27). Their steps are the ones Rumoca took
 in the compile on screen, recorded through Rumoca's observation seams — never a re-run:
 the compile's captured frames, built into each animation
    (`matching_anim::from_captured_frames`, `tarjan_anim::from_captured_frames`,

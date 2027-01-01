@@ -8735,3 +8735,20 @@ increase?'"* (`ideas.md` #90.)
   computes every number in its sentences, and stops if the runs no longer bear the story out. The
   delay is a setting of the tank's controller, `TANK_DELAY_PASSES` (`delay_line.hpp`), and not
   `TANK_SLOW_MS`, which is a different effect.
+- **2026-12-31: views, code pages, lessons, and where a plant lives** (Doug; charter v1.40, Decisions
+  27 and 28 and Section 5).
+  - **The ▶ views and the code pages are both kept**: a view replays the mathematics and has no code; a
+    code page shows how the program does it. Code pages are chosen scenarios kept in git, or *my run*,
+    made on demand; only the first kind exists. The tank's timelines page stays as it is.
+  - **The controller and simulation stacks get code pages first.** The compiler's wait; their design
+    is `docs/ideas.md` #108.
+  - **A plant or controller that explains an idea lives in HRW, beside its walk.** One that investigates
+    a failure, or that Doug writes from a blank file, lives in HCSF. Since v1.35 every new
+    one had gone there, except those that demonstrate or test a feature of HRW, which still stay here.
+  - **Lessons are walks, fewer and deeper.** The first was asked for as fifteen minutes, and Doug judged
+    it worth a day, so a lesson has no set length and the next waits for the last to be finished.
+  - **The map stays as it is**, unless a lesson shows that it needs a change. Its reviews, a layer at a
+    time, wait; lessons decide what is built.
+  - **The pages a walk opens belong in VS Code, not the browser** (charter Decision 20 as it stands), so
+    that text selected on one can go with a question in the chat, as a report's can. They still open in
+    the browser today; the change is not built.

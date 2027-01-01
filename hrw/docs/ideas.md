@@ -3406,6 +3406,46 @@ for someone without HRW.
 
 **S1 is the worked example.** Timing: Doug's call, at his first pull request.
 
+## 108. Code pages for Rumoca's algorithms, starting with matching — RAISED 2026-12-31 by Doug
+
+**Waiting, by his choice**: the controller and simulation stacks come first. The design is kept here.
+What a code page is, and its two kinds, is charter Decision 27; what every code page keeps to is in
+[`visualizing-rumoca.md`](visualizing-rumoca.md), *A view or a code page*.
+
+**What differs from the tank's page.** An algorithm has steps, not milliseconds, so a picture of its
+state takes the timeline's place. For matching: the incidence matrix with the current pairs, the
+edge being explored, and the stack of equations that have been asked to move.
+
+**Chosen scenarios**: a few small models that together reach every important branch. Count the lines
+that really ran.
+
+**My run**: made on demand from the recording Matching ▶ plays, and disposable.
+
+- Its moments are the view's steps, so one click goes from a step to the code that took it, and
+  another comes back.
+- Its sentences come from recorded facts through tested code. Interpretation belongs in walks.
+- Without a special build it cannot count lines, so it lights only what the recorded steps prove,
+  and says so. Clicking a line this run never reached says that, and offers a chosen scenario that
+  does reach it.
+- A large model has thousands of steps, so it jumps to the ones that matter: a pairing undone, an
+  equation that failed, the end.
+
+**Both** name the Rumoca commit they describe, and prefer no change to Rumoca; one that is needed is
+proposed first.
+
+**The order**: the smallest model that backs up, alone; then the other scenarios; then *my run*,
+linked with Matching ▶. Stop after each for his reaction.
+
+**Found in the source on 2026-12-31; check again before building:**
+
+- Each kind of `MatchingStep` is emitted at one place in `matching.rs`, so a step identifies its line.
+- Skipping a variable already visited emits nothing, and the relocation search inside
+  `try_claim_preferred` is not observed.
+- `grow_maximum_matching` takes no observer. Only index reduction's screens call it
+  (`sortability.rs`, `demotion_screen.rs`), so the page must say what it does not show.
+- The notes disagree on which model is the smallest that backs up: count on the matching the real
+  compile runs.
+
 ---
 
 # Delivered and closed
