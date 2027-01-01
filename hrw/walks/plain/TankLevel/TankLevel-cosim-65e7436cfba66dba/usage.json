@@ -1,0 +1,12 @@
+{
+  "review": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 191497,
+    "cache_read_input_tokens": 907196,
+    "output_tokens": 13891,
+    "total_cost_usd": 1.9914604999999999,
+    "num_turns": 48,
+    "duration_ms": 107172,
+    "model": "claude-haiku-5-5, claude-opus-5-6"
+  }
+}

@@ -1,0 +1,20 @@
+/* A page that follows both programs at once, with their code side by side: crossing.html, lockstep_wait.html
+   and realtime_wait.html. It adds to code_page.css. */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.street { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; margin: 10px 0; }
+.program, .linux { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 124px; }
+.program { border-top: 4px solid var(--who); } .program.absent { border-style: dashed; color: var(--soft); }
+.street h3 { font-size: 14.5px; margin: 0 0 4px; } .street p { margin: 0; font-size: 14px; }
+.linux .box { display: grid; grid-template-columns: 138px 1fr; gap: 8px; align-items: center; min-height: 36px; margin-top: 4px; font-size: 13.5px; }
+.linux .hold { border: 1px solid var(--dash); border-radius: 5px; min-height: 30px; padding: 3px 8px; } .linux .none { border-style: dashed; color: var(--soft); }
+.linux .hold b { color: var(--who); }
+.letters { border-left: 3px solid var(--dash); padding: 2px 0 2px 12px; margin: 10px 0; font-size: 14.5px; min-height: 1.6em; } .letters b { color: var(--soft); font-weight: 600; }
+.said { min-height: 4.7em; margin: 0; } .seen { min-height: 92px; font-size: 13.5px; } .seen pre { font: 12px/1.5 ui-monospace, monospace; background: var(--rest); border-radius: 6px; padding: 6px 10px; margin: 4px 0; overflow-x: auto; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 10px; }
+.pair h3 { font-size: 14.5px; margin: 0 0 4px; } .src { max-height: none; } .src s { width: 40px; }
+.src div { white-space: pre-wrap; min-width: 0; } .src s { text-indent: 0; } .src div { overflow-wrap: anywhere; } .src h4 { font: 600 12.5px system-ui, sans-serif; color: var(--soft); margin: 0; padding: 5px 12px; cursor: pointer; } .src h4:hover { background: var(--rest); }
+.src .block { border: 0; border-radius: 0; padding: 0 0 6px; margin: 0; } .src .folded { padding: 0; } .src .folded div { display: none; } .src .folded h4 { font-weight: 400; } .src .idle { margin: 0; padding: 2px 12px; } .src .idle:empty { display: none; }
+.map td { vertical-align: top; } .map td + td { min-width: 180px; }
+@media (max-width: 620px) { .pair, .street { grid-template-columns: 1fr; } }
+.program p + p { margin-top: 4px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.seen pre + span { display: block; margin-top: 6px; }

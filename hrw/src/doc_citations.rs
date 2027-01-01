@@ -3441,6 +3441,8 @@ mod tests_orphaned_docs {
             "lateness_film.html",
             "talking_film.html",
             "crossing.html",
+            "lockstep_wait.html",
+            "realtime_wait.html",
         ]
         .map(|name| (name, cosim_page(name)));
         for dir in ["docs", "walks", "examples"] {
@@ -3503,7 +3505,7 @@ mod tests_orphaned_docs {
     }
 
     /// **A page that shows code shows it as it is**, with its line numbers: the wait for a deadline,
-    /// and a message crossing between both programs. A line that lights up must still be one the page
+    /// a message crossing between both programs, and the two programs' waits. A line that lights up must still be one the page
     /// was told about.
     #[test]
     fn a_page_shows_the_code_as_it_is() {
@@ -3516,6 +3518,8 @@ mod tests_orphaned_docs {
                 "record_wakeup.py",
             ),
             ("crossing.html", "..", 13, "-B record_crossing.py --code"),
+            ("lockstep_wait.html", "..", 12, "-B record_waits.py --code"),
+            ("realtime_wait.html", "..", 10, "-B record_waits.py --code"),
         ] {
             let blocks = cosim_block(page, "code");
             let blocks = blocks.as_array().unwrap();

@@ -12,22 +12,17 @@ SIGSTOP for more than a third of a second and then goes on. Three times `ss` lis
 When a message reaches the queue is not recorded: strace sees the calls, and `ss` what is there when
 it looks. What the page says about a time, a size or a value is from this run.
 """
-import json, os, re, signal, subprocess, sys, time
+import re, signal, subprocess, sys, time
 
 import record_timelines as rt
+import side_by_side as sbs
+from side_by_side import CTL, LOOP, UDP
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PAGE = HERE + '/crossing.html'
-ROOT = os.path.normpath(HERE + '/../../..')
 SS = ['ss', '-uanp', 'sport = :4242 or sport = :4244']
 rt.CALLS = 'trace=socket,bind,connect,recvfrom,sendto,clock_nanosleep,exit_group'
 
 # ── The code ────────────────────────────────────────────────────────────────────────────
-CTL = 'hrw/examples/cosim/tank-level/controller/'
-LOOP = 'crates/rumoca-sim/src/scheduled_sim/executor.rs'
-UDP = 'crates/rumoca-transport-udp/src/lib.rs'
-# (whose, file, the text that the first line and the last line hold, {part: texts its lines hold}).
-# The last line is the first one, from the first line on, that holds its text.
+# What sbs.code() says each entry is.
 BLOCKS = [
     ('ctl', CTL + 'main.cpp', 'const auto received =', 'stop_requested);',
      {'main-receive': ['const auto received =', 'socket.receive(', 'stop_requested);']}),
@@ -58,26 +53,6 @@ BLOCKS = [
 ]
 
 
-def code():
-    out = []
-    for who, file, first, last, parts in BLOCKS:
-        file, _, inside = file.partition(' ')  # for a text found twice, the function that holds it
-        lines = open(f'{ROOT}/{file}').read().split('\n')
-        begin = next(i for i, line in enumerate(lines) if inside in line)
-        at = [i for i, line in enumerate(lines) if first in line and i >= begin]
-        assert len(at) == 1 or inside, (file, first, at)
-        end = next(i for i in range(at[0], len(lines)) if last in lines[i])
-        shown = lines[at[0]:end + 1]
-        named = [next((p for p, texts in parts.items() if any(t in line for t in texts)), None) for line in shown]
-        # In receive(), two returns are of a timeout; only the one after ECONNREFUSED is the note's.
-        if 'refused' in parts:
-            note = next(i for i, line in enumerate(shown) if 'errno == ECONNREFUSED' in line)
-            named = [None if p == 'refused' and i < note else p for i, p in enumerate(named)]
-        assert set(parts) <= set(named), (file, first, parts, named)
-        out.append({'who': who, 'file': file, 'first': at[0] + 1, 'lines': shown, 'parts': named})
-    return out
-
-
 # ── The run ─────────────────────────────────────────────────────────────────────────────
 def record():
     looks = []
@@ -103,25 +78,8 @@ def record():
     return run.end(), looks
 
 
-def read(run):
-    """The calls of each program's main thread: [name, start, end, result, the text of the call]."""
-    out = {}
-    for who in ('ctl', 'plant'):
-        traced = list(rt.calls(run.trace(who)))
-        # The thread that opens the socket of this program's port is the one that uses it.
-        thread, fd = next((t, re.match(r'bind\((\d+)', c)[1]) for t, _, c, _ in traced
-                          if c.startswith('bind(') and ('htons(4242)' if who == 'ctl' else 'htons(4244)') in c)
-        out[who] = []
-        for t, at, call, took in traced:
-            name = call.split('(')[0]
-            if t != thread or not (name == 'clock_nanosleep' or call.startswith((f'{name}({fd},', f'{name}({fd} '))):
-                continue
-            out[who].append([name, at, at + took, call.rsplit(') = ', 1)[-1], call])
-    return out
-
-
 def moments(run, looks):
-    calls = read(run)
+    calls = sbs.read(run)
     ctl, plant = calls['ctl'], calls['plant']
     stop, go = (t for t, _, _ in run.events)
     sends = lambda who: [c for c in calls[who] if c[0] == 'sendto']
@@ -286,14 +244,8 @@ def moments(run, looks):
     return out
 
 
-def fill(page, name, text):
-    m = re.search(rf'(<script type="application/json" id="{name}">)(.*?)(</script>)', page, re.S)
-    return page[:m.start(2)] + '\n' + text + '\n' + page[m.end(2):]
-
-
 def main():
-    line = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
-    page = open(PAGE).read()
+    runs = None
     if '--code' not in sys.argv:
         # Rumoca may open its socket before ss has looked: then the run is made again.
         for _ in range(8):
@@ -301,9 +253,7 @@ def main():
             if looks[0][2].count('\n') == 1:
                 break
         runs = moments(run, looks)
-        page = fill(page, 'runs', '{\n' + ',\n'.join(f'"{k}": {line(v)}' for k, v in runs.items()) + '\n}')
-    page = fill(page, 'code', '[\n' + ',\n'.join(line(b) for b in code()) + '\n]')
-    open(PAGE, 'w').write(page)
+    sbs.write('crossing.html', BLOCKS, runs)
 
 
 if __name__ == '__main__':

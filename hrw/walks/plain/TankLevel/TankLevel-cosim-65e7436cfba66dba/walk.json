@@ -1,0 +1,87 @@
+{
+ "title": "Waiting in realtime",
+ "question": "In realtime both programs wait for the clock, and each aims to take one turn every 100 ms. They ask Linux for that in two different ways. What is the difference, and what does it cost?\n\n**To read first:** the walk *Waiting in lockstep*, which introduces `strace`. The letters come from [[hrw://page/examples/cosim/talking_film.html | the film]].",
+ "prerequisites": [
+  {
+   "concept": "clock_nanosleep",
+   "why": "Stop 3 compares a relative with an absolute sleep. Both programs use this one call for it.",
+   "read": "linux-clock-nanosleep"
+  },
+  {
+   "concept": "The strace command",
+   "why": "Stop 3 uses strace to read what each program asks of Linux.",
+   "read": "linux-strace"
+  },
+  {
+   "concept": "The ss command",
+   "why": "Stop 5 uses ss to see whether an order lies in the queue. The walk \"A message crosses\" explains ss.",
+   "read": "linux-ss"
+  }
+ ],
+ "stops": [
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Now nobody waits for an order.** The plant aims to make a pass every 100 ms by the clock, whether an order has come or not. The controller aims to send an order every 100 ms, by a timer of its own.\n\n**Look at the plot:** the two curves at the top are the level and the flow, as in a lockstep run's plot. What is new is the plot right under them, *Plant behind the clock*: how many milliseconds the plant is behind the clock. At the end it is {{at(clock.behind, 60.05):.0}} ms. HRW measured that; Rumoca doesn't know it.\n\n## In the metaphor\n\nThe film's letters go on here:\n\n- **looking in the letterbox**: the plant takes what is there, and doesn't wait;\n- **asleep by the alarm clock**: a program waits for a time;\n- **an alarm that rings *after* a while** and **an alarm that rings *at* a time**: the two ways to ask.\n\n**Where the letters mislead:** two alarm clocks can run at different speeds. Here both programs sleep by the same clock of Linux. Only what they ask of it differs.\n\n**Before the next stop:** a pass begins, and no order has come. What should the plant do?",
+   "why": "Both pacings are in one function, [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#run_one_frame | run_one_frame]]. In realtime it calls [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#drain_udp | drain_udp]] where lockstep waits, and it sleeps at the end of the pass.\n\nThe controller does wait for a message as well. After each order it waits for the next reading, in this pacing as in the other."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "1.4",
+    "to": "2.2"
+   },
+   "text": "## In Rumoca\n\n**The plant looks, and goes on.** In the page's run [[hrw://page/examples/cosim/realtime_wait.html#looks/plant-asleep | open a pass in which no order has come]], and press →.\n\nRumoca asks Linux for a message, as in lockstep. But it has first told Linux not to let it wait. The queue is empty, and the call returns at once. Rumoca moves the tank with the old flow.\n\nThe order comes a moment later. It wakes nobody. It lies in the queue until the plant looks again, a whole pass later.\n\n**Look at the plot:** in HRW's run the same thing happened once, in the pass after the controller's first order. The plant took the controller's first order, {{at(q_in, 1.65):.0}} m³/s, in the pass to t = **1.6 s**. In the pass to **1.7 s** the plant found nothing new, and `q_in` stayed at {{at(q_in, 1.75):.0}}. In the pass to **1.8 s** the plant found two orders, and the newer one counted: {{at(q_in, 1.85):.3}} m³/s.\n\n**Before the next stop:** the plant sleeps at the end of each pass. For how long?",
+   "why": "[[hrw://src/crates/rumoca-transport-udp/src/lib.rs#drain | drain]] switches the socket to *non-blocking*, which means that a receive returns at once, with a message or with `EAGAIN`. It goes on receiving until nothing is left. If two orders are there, the newer one is used last, and so it counts.\n\nIn the passes before the one to t = 1.6 s no order came. I take it that the controller had not been started yet, because the order that came then was its first, {{at(q_in, 1.65):.0}}. In realtime the tank doesn't wait for the controller to start either."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In Linux\n\n**Two ways to ask for 100 ms.** [[hrw://page/examples/cosim/realtime_wait.html#sleeps/pass-begins | Open a pass of the plant]], and press → until both programs have gone to sleep twice. Compare what `strace` wrote about the two calls:\n\n- **The plant** asks for a *length* of time: what is left of its 100 ms, counted from when this pass began. That is a **relative** sleep.\n- **The controller** asks for a *time*: its last deadline plus 100 ms. That is an **absolute** sleep, and `TIMER_ABSTIME` in the call says so.\n\nUnless a signal interrupts it, no sleep ends early, and hardly any ends exactly on time. So each program wakes a little late, nearly every time. The plant counts its next pass from that late wake-up, and the lateness is carried on. The controller counts from its last deadline, and its lateness isn't.\n\n**Look at the plot:** *Plant behind the clock* is the plant's lateness, added up: {{at(clock.behind, 10.05):.0}} ms at t = **10 s**, {{at(clock.behind, 30.05):.0}} ms at **30 s**, and {{at(clock.behind, 60.05):.0}} ms at **60 s**. That is about {{at(clock.behind, 60.05) / 599:.2}} ms for each pass, on average.\n\n**See it yourself:** start a co-simulation in HRW, with the pacing **realtime**. Then, in `hrw/examples/cosim/tank-level`:\n\n`TANK_PERIOD_MS=100 TANK_DURATION=0 strace -e trace=clock_nanosleep ./build/tank_controller`\n\nCtrl-C ends it. Each line has a time in `tv_sec` and `tv_nsec`. From one line to the next that time grows by exactly 100,000,000 ns, however late the controller woke.\n\n**Before the next stop:** the plant loses about a tenth of a millisecond in each pass. Why should anybody care?",
+   "why": "**The plant's sleep** is [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#line:thread::sleep(target-elapsed) | at the end of its pass]]. `elapsed` is counted from the start of this pass, so nothing remembers that the start was late.\n\n**The controller's sleep** is [[hrw://src/hrw/examples/cosim/tank-level/controller/periodic_timer.hpp#wait | PeriodicTimer::wait]]. `advance(deadline_, period_)` adds the period to the deadline, and never reads the clock for it.\n\nAn absolute sleep doesn't make a single wake-up more punctual. It only keeps the errors from adding up. [[hrw://page/examples/cosim/deadline_wait.html | Inside one wait for the clock]] shows where such an error comes from."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**A small drift, and a big jump.** [[hrw://page/examples/cosim/realtime_wait.html#drift/side-by-side | Open the page's whole run]], and press →. The upper drawing there is how late each program wakes. The lower one is how long each order lay in the queue before the plant took it.\n\n- **At first** the plant looks a moment *before* each order comes. So each order lies there until the next look: about 100 ms.\n- **After a few passes** the plant has drifted by about a millisecond. Now it looks a moment *after* each order comes, and the wait is almost nothing.\n- **Then** the plant goes on drifting, and the wait grows again, slowly.\n\nNobody changed anything in either program during that run. The time from an order to its use was set by where two timers happened to stand.\n\n**Look at the plot:** it can't show this. *Plant behind the clock* gives you the drift in HRW's run, {{at(clock.behind, 60.05):.0}} ms after a minute, but HRW doesn't record how long an order lay in the queue.\n\n## In the controller\n\n**Why a control engineer cares:** an order that lies in the queue for 100 ms answers a reading that is older by a whole pass. And a delay that jumps is harder to plan for than one that stays the same.\n\n**Before the next stop:** what if the controller had no timer at all?",
+   "why": "The walk *The plant does not wait*, on the tank's own page, follows the same kind of drift through a whole minute of another run, and counts the orders that were late. How much lateness a controller can stand is the subject of *Late, and it doesn't matter*.\n\nThe plant falls behind faster in the page's run than in this one. I take `strace` to be the reason, because it slows every call that it lists.\n\n**Two ways out,** and both are only my reasoning about these two programs. One side could take its rhythm from the other's messages, as the plant does in lockstep. Or both could sleep until times on one shared schedule."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In Linux\n\n**The plot doesn't matter here:** the answer is in the plant's queue, and you will look there yourself.\n\n**Predict, then try it.** The answer is not in this walk.\n\nStart a co-simulation in HRW, with the pacing **realtime**. Then start the controller without a timer, in `hrw/examples/cosim/tank-level`:\n\n`./build/tank_controller < /dev/null &`\n\nWhile it runs, look at the plant's queue several times a second:\n\n`watch -n 0.1 \"ss -uan 'sport = :4244'\"`\n\n`watch` runs a command again and again and shows its newest output, here every 0.1 s (`-n 0.1`). Ctrl-C ends it. `ss` alone shows one moment only.\n\nBefore you look, write down three things:\n\n1. What will `Recv-Q` show most of the time?\n2. How old will an order be when the plant takes it?\n3. Whose clock sets the controller's pace now?\n\nThen press *Stop* in HRW, start the co-simulation again, and run the controller's command with `TANK_PERIOD_MS=100` in front of it. Compare. (The new start is needed because the controller ends when the tank reaches 60 s.)",
+   "why": "One order counts as 960 in `Recv-Q`, as in the walk *A message crosses*.\n\nWithout `TANK_PERIOD_MS` the controller makes [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:if(!heard_from_plant&&period_ms>0.0) | no timer]], and sends each order as soon as it has worked it out."
+  }
+ ]
+}

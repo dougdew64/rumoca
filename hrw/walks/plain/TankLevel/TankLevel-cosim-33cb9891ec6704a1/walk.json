@@ -1,0 +1,82 @@
+{
+ "title": "Waiting in lockstep",
+ "question": "In lockstep the plant waits for the controller, and the controller waits for the plant. What does a program do while it waits, and what happens when the other one never answers?\n\n**To read first:** the walk *A message crosses*, which follows one message through the same code. The letters come from [[hrw://page/examples/cosim/talking_film.html | the film]].",
+ "prerequisites": [
+  {
+   "concept": "UDP",
+   "why": "Stops 2 to 4 are about programs that wait for a UDP message. The walk shows what these two do, and does not explain all of UDP.",
+   "read": "linux-udp"
+  },
+  {
+   "concept": "The strace command",
+   "why": "Stop 2 introduces strace, and stop 4 uses it on a program that already runs. They explain the options they need, and the manual has the rest.",
+   "read": "linux-strace"
+  }
+ ],
+ "stops": [
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**The plant makes one pass for each order, and the controller works out one order for each reading.** So neither can go on without the other.\n\nWhile this run was made, I stopped the controller for three seconds and then let it go on. The tank had just reached 6.1 s.\n\n**Look at the plot:** at t = **6.1 s**, both curves are on the move: the tank is filling. Look for three missing seconds there. You won't find them, and stop 3 says why.\n\n## In the metaphor\n\nThe film's letters go on here:\n\n- **asleep by the door**: a program waits for a message, inside one call to Linux;\n- **the bell**: Linux wakes the program, because a message came;\n- **getting up by itself**: a limit has passed, and no message came;\n- **leaving the house for good**: the program ends.\n\n**Where the letters mislead:** you could look across the street and see whether the other person is asleep, stopped or gone. The programs can't. Rumoca can notice only that no message has come. The controller can notice one thing more: Linux tells it when its last order reached no open socket.\n\n**Before the next stop:** how much processor time does a program need for waiting 100 ms?",
+   "why": "The pacing of this run was lockstep. The scenario file asks for it with `mode = \"lockstep\"`, and in HRW the pacing chosen on the Simulation tab takes the place of that line. In lockstep Rumoca calls [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#wait_for_command | wait_for_command]] at the start of each pass, in [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#run_one_frame | run_one_frame]].\n\nA plot like this one runs on the tank's time, which Rumoca counts in passes. No clock on the wall takes part in it."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "0",
+    "to": "0.8"
+   },
+   "text": "## In Linux\n\n**To wait is to be asleep.** [[hrw://page/examples/cosim/lockstep_wait.html#turns/plant-asks | Open the moment when Rumoca asks for a message]], and press → until it asks again.\n\nRumoca makes one call, and the queue is empty. So Linux takes the processor away from Rumoca and doesn't return from the call. Nothing of Rumoca's loop runs until Linux has a reason to wake it. So the answer to the question is: almost none.\n\n**Look at the plot:** `q_in` has a new value at t = **0.3 s** ({{at(q_in, 0.35):.3}} m³/s) and another at **0.4 s** ({{at(q_in, 0.45):.3}} m³/s). On the page's clock about 100 ms passed between two such orders, and Rumoca slept through nearly all of it.\n\n**How can you see what a program waits for?** From outside, a program that waits, one that has nothing to do and one that hangs can all look alike. **`strace`** can often tell them apart. It lists each call that a program makes to Linux, and what came back. Start a co-simulation in HRW, with the pacing **lockstep**. Then, in `hrw/examples/cosim/tank-level`:\n\n`TANK_PERIOD_MS=100 TANK_DURATION=5 strace -T -e trace=recvfrom,sendto,clock_nanosleep ./build/tank_controller`\n\n- `-e trace=…`: only these calls. Without it you get every call, and there are many.\n- `-T`: how long each call took, in seconds, in `< >` at the end of the line.\n\nThree calls come round again and again: an order is sent, a reading is received, and the controller sleeps until its deadline. Compare the numbers in `< >`, and you see where the controller's 100 ms go.\n\n**Before the next stop:** the plant sleeps until an order comes. What if none comes?",
+   "why": "**A call that hasn't returned has an unfinished line.** `strace` writes the beginning of the line when the call begins, and the rest when it returns. If a program hangs inside a call, the last, unfinished line says what it is waiting for.\n\n`strace` needs no change to the program, and no source code. It has a price: the program stops briefly at each call, so it runs more slowly. Don't trust its times in microseconds.\n\n**The two sides of the wait:** the controller waits in [[hrw://src/hrw/examples/cosim/tank-level/controller/udp_socket.hpp#receive | UdpSocket::receive]], and Rumoca in [[hrw://src/crates/rumoca-transport-udp/src/lib.rs#recv_blocking | recv_blocking]]. Both end up in the same call to Linux, `recvfrom`."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "5.5",
+    "to": "7.5"
+   },
+   "text": "## In Rumoca\n\n**No order, no pass.** In the page's run, not the one plotted here, the controller is stopped for a little more than a third of a second. [[hrw://page/examples/cosim/lockstep_wait.html#no-order/controller-stopped | Open the moment it is stopped]], and press →.\n\nRumoca doesn't sleep for ever. It has set a limit of 100 ms. When the limit passes, the call returns with the error `EAGAIN`: nothing came. Rumoca looks whether somebody has asked it to stop, and waits again. **It doesn't move the tank.**\n\n## In the loop\n\n**Look at the plot:** here are the passes around t = **6.1 s**, where I stopped the controller for three seconds. `q_in` goes on from {{at(q_in, 6.15):.3}} to {{at(q_in, 6.25):.3}} m³/s as if nothing had happened. For the tank nothing had: its time stood still until the next order.\n\n## In the controller\n\n**Afterwards the controller made up for the lost time.** Its next deadlines had all passed, so it didn't wait for them. It sent the next orders as fast as the readings came, until it was back on its clock. For a moment the tank ran faster than real time. The plot doesn't show that either.\n\n**Before the next stop:** the controller has a limit too. What does it do when *its* limit passes?",
+   "why": "**What Rumoca does when nothing came** is in [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#idle_without_packet | idle_without_packet]]. The limit is set once, when [[hrw://src/crates/rumoca-transport-udp/src/lib.rs#bind | bind]] opens the socket. Without it, Rumoca could not notice that you pressed `q` while it waited for an order.\n\nThe page's calls took a few ms longer than 100. Linux keeps such a limit only roughly, and here it need not be exact.\n\n**What lockstep gives up:** a controller that is too slow does no harm here, because the tank waits for it. So the tank's curves in a lockstep run can't show you whether a controller is fast enough.\n\n**How we know that the controller hurried:** HRW's recording keeps the time on HRW's own clock at which each pass ended (`wall`, in the walk's `run.json`). After the stop about thirty passes ended within a few milliseconds, and then they came about 100 ms apart again."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the controller\n\n**The plot doesn't matter here:** this run ended well.\n\n**The same error, and another decision.** [[hrw://page/examples/cosim/lockstep_wait.html#no-reading/plant-stopped | Open the moment when the plant is stopped]], and press → to the end.\n\nThe controller's limit is 1 s. When it passes, `EAGAIN` comes back, as it does for Rumoca. But the controller says so, and ends.\n\nLinux only keeps the time. What a missing message *means* is decided by each program:\n\n- To **Rumoca** it means nothing yet. The controller may be slow, or not started, or stopped in a debugger.\n- To **the controller** it means a fault. It can't control a tank that it no longer hears.\n\n## In Linux\n\nAt the end of the page's run only Rumoca is left, and it waits. You can watch that in a program that already runs. Start the plant in a terminal, in `hrw/examples/cosim/tank-level`:\n\n`../../../../target/release/rumoca sim -c rumoca-scenario.toml`\n\nand in a second terminal:\n\n`strace -T -e trace=recvfrom -p $(pgrep -x rumoca)`\n\n- `-p`: attach to the running program with this number. Ctrl-C ends `strace`, and the program goes on.\n- `pgrep -x rumoca`: finds the number of the program with exactly this name. `$( )` puts it into the command.\n\nAbout ten lines a second: that is the limit, again and again. `q` in the first terminal stops the plant.",
+   "why": "The controller's limit is set before each receive, in [[hrw://src/hrw/examples/cosim/tank-level/controller/udp_socket.hpp#line:SO_RCVTIMEO,&tv | UdpSocket::receive]], and the decision is in [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:\"Nosensorpacketfor\" | its main loop]]. `TANK_TIMEOUT_MS` changes the limit, and 0 means for ever. Before the first reading the controller waits for ever anyway, because Rumoca may still be compiling.\n\n**In a real machine this decision matters most.** A controller that hears nothing usually has to bring its actuators to a safe state, and not only to end. That is my remark: this controller has no such state, and when it ends, Rumoca keeps the last order."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**The plot doesn't matter here either:** you will make one of your own.\n\n**Predict, then try it.** The answer is not in this walk.\n\nThe plant waits without end, so it will also wait for a *different* controller. Start a co-simulation in HRW, with the pacing **lockstep**, and a controller, in `hrw/examples/cosim/tank-level`:\n\n`TANK_PERIOD_MS=100 ./build/tank_controller < /dev/null &`\n\nWhen the tank's time is past 15 s, kill the controller. It gets no chance to say goodbye:\n\n`pkill -KILL tank_controller`\n\nWait a few seconds. Then start a new controller with the first command.\n\nBefore you do it, write down three things:\n\n1. Where on the plot's time axis will the curves go on?\n2. What will the level do in the first second after that?\n3. Why?",
+   "why": "`-KILL` is a signal that no program can catch or refuse: Linux ends the program on the spot. `-STOP`, which stopped the programs on the page in stops 3 and 4, only holds a program still, and `-CONT` lets it go on.\n\nTo explain what you see, read [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#main | the controller's main program]] and [[hrw://src/hrw/examples/cosim/tank-level/controller/pi_controller.hpp#update | its control law]]."
+  }
+ ]
+}

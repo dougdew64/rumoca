@@ -20,6 +20,18 @@
           "example": "examples/cosim/tank-level/rumoca-scenario.toml",
           "asks": "How does a number get from one program into the other?",
           "pages": [{ "text": "both programs' code, side by side", "page": "examples/cosim/crossing.html" }]
+        },
+        {
+          "walk": "plain/TankLevel/TankLevel-cosim-33cb9891ec6704a1",
+          "example": "examples/cosim/tank-level/rumoca-scenario.toml",
+          "asks": "What does a program do while it waits for the other one, and what if no answer comes?",
+          "pages": [{ "text": "both programs' code, side by side", "page": "examples/cosim/lockstep_wait.html" }]
+        },
+        {
+          "walk": "plain/TankLevel/TankLevel-cosim-65e7436cfba66dba",
+          "example": "examples/cosim/tank-level/rumoca-scenario.toml",
+          "asks": "Both programs wait for the clock. Why does only one of them fall behind?",
+          "pages": [{ "text": "both programs' code, side by side", "page": "examples/cosim/realtime_wait.html" }]
         }
       ]
     },

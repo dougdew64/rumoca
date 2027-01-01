@@ -8825,3 +8825,8 @@ increase?'"* (`ideas.md` #90.)
 - **2027-01-01: every stop says how its plot belongs to its words** (Doug, on *A message crosses*, whose plots
   were only loosely related). Where nothing plotted can show the point, the stop says so. Linux tools are
   introduced by why they are needed, not only by how to run them.
+- **2027-01-01: the topic's other two ideas are waiting in lockstep and waiting in realtime** (Doug). Their
+  pages, `lockstep_wait.html` and `realtime_wait.html`, are each one run recorded by `record_waits.py`. The
+  three side-by-side pages share their drawing (`side_by_side.js`, `.css`) and the recorders what they read
+  (`side_by_side.py`). In the lockstep walk's own run the controller was stopped for three seconds on
+  purpose, to show that a plot against the tank's time can't show a wait.
