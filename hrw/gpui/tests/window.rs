@@ -1910,6 +1910,57 @@ fn the_text_size_changes_everywhere() {
     assert_eq!(view.read_with(cx, |w, _| w.settings().scale), 1.0);
 }
 
+/// **A page of recorded runs opens in VS Code, not the browser** (Doug, 2026-12-31): a link asks
+/// for it at its moment, and the status line says what VS Code answered. A moment the page does
+/// not have asks for nothing.
+#[test]
+fn a_link_to_a_page_asks_vscode_for_it() {
+    let bridge = std::env::temp_dir().join(format!("hrw-page-link-{}", std::process::id()));
+    std::fs::create_dir_all(&bridge).unwrap();
+    let request = bridge.join(hrw::compile_report::OPEN_REQUEST_FILE);
+    let mut app = app(62);
+    let (view, cx) = window(&mut app);
+    let notice = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
+    };
+    view.update(cx, |w, cx| {
+        let stand = hrw::walk_writer::Writer::Stand(PathBuf::from("/bin/true"));
+        w.use_walk_writer(stand, bridge.clone());
+        w.follow_link("hrw://page/examples/cosim/lateness.html#delay/nowhere", cx);
+    });
+    assert!(notice(cx).contains("no moment"), "{}", notice(cx));
+    assert!(!request.exists());
+    for (answer, said) in [
+        (
+            serde_json::json!({ "opened": true }),
+            "is open in a VS Code tab",
+        ),
+        (
+            serde_json::json!({ "opened": false, "error": "no such page" }),
+            "could not open lateness.html: no such page",
+        ),
+    ] {
+        view.update(cx, |w, cx| {
+            w.follow_link("hrw://page/examples/cosim/lateness.html#delay/1300-ms", cx);
+        });
+        let asked: Value =
+            serde_json::from_str(&std::fs::read_to_string(&request).unwrap()).unwrap();
+        assert_eq!(asked["version"], 2);
+        assert_eq!(asked["place"], "delay/1300-ms");
+        let page = asked["page"].as_str().unwrap();
+        assert!(page.ends_with("lateness.html"), "{page}");
+        let mut ack = answer;
+        ack["seq"] = asked["seq"].clone();
+        let file = bridge.join(hrw::compile_report::OPEN_ACK_FILE);
+        std::fs::write(file, ack.to_string()).unwrap();
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(250));
+        cx.run_until_parked();
+        assert!(notice(cx).contains(said), "{}", notice(cx));
+    }
+    let _ = std::fs::remove_dir_all(&bridge);
+}
+
 /// Libraries are added, left out and loaded; a link closes the dialog, which would cover
 /// where it leads.
 #[test]

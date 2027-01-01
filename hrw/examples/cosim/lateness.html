@@ -93,13 +93,13 @@ const FIGURES = {};
 function card(id) {
   const steps = RUNS[id].moments, box = el('div', { id }), say = el('p', { className: 'say' }), fig = el('div', { className: 'fig' });
   const bar = el('div', { className: 'bar' }), back = el('button', { type: 'button', ariaLabel: 'Previous step' }, '←'), next = el('button', { type: 'button', ariaLabel: 'Next step' }, '→'), count = el('span', { className: 'count' }), copy = el('button', { type: 'button' }, 'Copy link');
-  let here = 0; bar.append(back, next, count, copy); copyLink(copy, () => `${id}/${steps[here].name}`); box.append(bar, say, fig);
+  let here = 0; bar.append(back, next, count, copy, ...addMoment()); copyLink(copy, () => `${id}/${steps[here].name}`); box.append(bar, say, fig);
   const go = i => {
     here = Math.min(steps.length - 1, Math.max(0, i)); const s = steps[here]; say.textContent = s.say; count.textContent = `Step ${here + 1} of ${steps.length}`; back.disabled = !here; next.disabled = here === steps.length - 1;
     fig.replaceChildren(...s.panels.flatMap(p => [el('h3', {}, p.title), draw(p, s.panels.length > 1 ? 235 : 340, id)]));
   };
   back.onclick = () => go(here - 1); next.onclick = () => go(here + 1); go(0);
-  FIGURES[id] = { step: d => go(here + d), open: name => { const i = steps.findIndex(s => s.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : Math.max(1, inSight(box)) };
+  FIGURES[id] = { box, place: () => `${id}/${steps[here].name}`, tells: () => `${steps[here].say} [Pictures: ${steps[here].panels.map(p => p.title).join('; ')}]`, step: d => go(here + d), open: name => { const i = steps.findIndex(s => s.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : Math.max(1, inSight(box)) };
   return box;
 }
 
@@ -112,7 +112,7 @@ function follow() {
   if (!RUNS[id]) { choose(ids[0]); return lostLink(`no tab "${id}"`); }
   choose(id); if (name !== undefined && !FIGURES[id].open(name)) lostLink(`no step "${name}" in "${id}"`);
 }
-addEventListener('hashchange', follow); follow(); arrowKeys(() => Object.values(FIGURES));
+addEventListener('hashchange', follow); follow(); arrowKeys(() => Object.values(FIGURES)); inATab(FIGURES);
 </script>
 </body>
 </html>

@@ -66,6 +66,14 @@ import {
     wasDelivered,
     withPageMarker,
 } from './report_command';
+import {
+    assemblePage,
+    isPage,
+    linkTarget,
+    pageTitle,
+    parsePageRequest,
+    restoredPlace,
+} from './page_tab';
 
 const BRIDGE_DIR_NAME = '.hrw-bridge';
 /** HRW writes requests here; this extension watches for changes. */
@@ -113,6 +121,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // the report needs no bridge directory to exist yet, since HRW creates it.
     registerReportCommand(context, output);
     registerReportSerializer(context, output);
+    registerPageSerializer(context, output);
 
     context.subscriptions.push(
         vscode.debug.onDidTerminateDebugSession(() => {
@@ -827,9 +836,22 @@ function watchReportOpenRequests(
             return; // half-written; the change event for the finished write follows
         }
         fs.rmSync(requestPath, { force: true });
+        const wanted = parsePageRequest(raw);
+        if (wanted) {
+            try {
+                watchDeliveries(context, bridgeDir, output);
+                showPage(wanted.page, wanted.place, bridgeDir, output);
+                output.appendLine(`Opened page ${wanted.page}#${wanted.place}`);
+                reply(openAck(wanted.seq));
+            } catch (err) {
+                output.appendLine(`Page NOT opened: ${err}`);
+                reply(openAck(wanted.seq, err instanceof Error ? err.message : String(err)));
+            }
+            return;
+        }
         const request = parseOpenRequest(raw);
         if (!request) {
-            output.appendLine(`Report open request ignored: not a version-1 request`);
+            output.appendLine(`Report open request ignored: not a version this extension knows`);
             return;
         }
         try {
@@ -982,6 +1004,95 @@ function registerReportSerializer(
     );
 }
 
+/** What each page's tab was last given, so a page recorded again is drawn again. */
+const shownPages = new Map<string, string>();
+
+/**
+ * Show a page of recorded runs in its tab, at a place on it (`page_tab.ts`). A page
+ * already open goes to the place; one whose files have changed is drawn afresh.
+ */
+function showPage(file: string, place: string, bridgeDir: string, output: vscode.OutputChannel): void {
+    const page = path.resolve(file);
+    if (!isPage(page, path.dirname(bridgeDir))) { throw new Error(`${file} is not a page under hrw/`); }
+    const html = assembledPage(page, bridgeDir);
+    const open = reportPanels.get(page);
+    if (open && shownPages.get(page) === html) {
+        void open.panel.webview.postMessage({ kind: 'go', place });
+        open.panel.reveal(undefined, true);
+        return;
+    }
+    // Beside the editor Doug is in, or where HRW's tabs already are.
+    const title = pageTitle(html, page);
+    const asleep = open ? [] : sleepingTabs(title);
+    const column = asleep[0]?.group.viewColumn
+        ?? [...reportPanels.values()][0]?.panel.viewColumn ?? vscode.ViewColumn.Beside;
+    const panel = open?.panel ?? vscode.window.createWebviewPanel(
+        'hrwPage', title, { viewColumn: column, preserveFocus: true },
+        { enableScripts: true, retainContextWhenHidden: true },
+    );
+    drawPage(panel, page, place, bridgeDir, output);
+    panel.reveal(undefined, true);
+    if (asleep.length > 0) { void vscode.window.tabGroups.close(asleep, true); }
+}
+
+/**
+ * The tabs of a page that a reload brought back and nobody has looked at since. VS Code
+ * hands such a tab to its serializer only when it is first shown, so until then it is in
+ * no list of ours, and opening its page again would leave two tabs. Called only when the
+ * page has no tab that is awake, so a tab with the page's title is one of these.
+ */
+function sleepingTabs(title: string): vscode.Tab[] {
+    return vscode.window.tabGroups.all.flatMap(group => group.tabs).filter(tab =>
+        tab.label === title && tab.input instanceof vscode.TabInputWebview
+        // VS Code puts a prefix of its own before the type we gave.
+        && tab.input.viewType.endsWith('hrwPage'));
+}
+
+/** A page's text for a tab, at no place in particular. */
+function assembledPage(page: string, bridgeDir: string, place = ''): string {
+    return assemblePage(page, path.dirname(bridgeDir), f => fs.readFileSync(f, 'utf-8'), place);
+}
+
+/** Put a page in a tab, and answer it as a report is answered. */
+function drawPage(
+    panel: vscode.WebviewPanel,
+    page: string,
+    place: string,
+    bridgeDir: string,
+    output: vscode.OutputChannel,
+): void {
+    if (!reportPanels.has(page)) {
+        adoptPanel(panel, page, page, bridgeDir, output);
+        panel.onDidDispose(() => shownPages.delete(page));
+    }
+    panel.webview.html = assembledPage(page, bridgeDir, place);
+    shownPages.set(page, assembledPage(page, bridgeDir));
+}
+
+/** Bring a page's tab back after a reload, where it was (`registerReportSerializer`). */
+function registerPageSerializer(context: vscode.ExtensionContext, output: vscode.OutputChannel): void {
+    context.subscriptions.push(
+        vscode.window.registerWebviewPanelSerializer('hrwPage', {
+            async deserializeWebviewPanel(panel: vscode.WebviewPanel, state: unknown) {
+                const was = restoredPlace(state);
+                const bridgeDir = findBridgeDir();
+                panel.webview.options = { enableScripts: true };
+                try {
+                    if (!was || !bridgeDir || !isPage(was.page, path.dirname(bridgeDir))) {
+                        throw new Error(was?.page ?? 'it recorded no page');
+                    }
+                    drawPage(panel, was.page, was.place, bridgeDir, output);
+                    watchDeliveries(context, bridgeDir, output);
+                } catch (err) {
+                    output.appendLine(`Page tab not restored: ${err}`);
+                    panel.webview.html = '<p style="font-family: sans-serif">This page could not be ' +
+                        'brought back. Open it again from its link in HRW.</p>';
+                }
+            },
+        })
+    );
+}
+
 /** The model's folder, from the JSON beside a report page, or `undefined`. */
 function modelFolder(page: string): string | undefined {
     try {
@@ -1069,6 +1180,20 @@ function adoptPanel(
         );
         if (target) {
             void openFileInEditor(target, output);
+            return;
+        }
+        // A link on a page of recorded runs, or a report's link to one.
+        const linked = linkTarget(message, own.outPath, repoRoot, fs.existsSync);
+        if (linked) {
+            if ('file' in linked) {
+                void openFileInEditor({ path: linked.file }, output);
+                return;
+            }
+            try {
+                showPage(linked.page, linked.place, bridgeDir, output);
+            } catch (err) {
+                output.appendLine(`Page NOT opened: ${err}`);
+            }
             return;
         }
         // A breakpoint a walk's stop offers (`docs/ideas.md` #103): armed as HRW's own

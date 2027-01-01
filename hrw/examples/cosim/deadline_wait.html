@@ -136,7 +136,7 @@ function card(wait) {
   const head = put('line', { y1: 22, y2: EY + 18, stroke: 'var(--ink)', 'stroke-width': 1.5 });
 
   const bar = el('div', { className: 'bar' }), play = el('button', { type: 'button' }, 'Play'), back = el('button', { type: 'button', ariaLabel: 'Previous event' }, '←'), next = el('button', { type: 'button', ariaLabel: 'Next event' }, '→'), copy = el('button', { type: 'button' }, 'Copy link');
-  const slide = el('input', { type: 'range', min: LEFT, max: W - RIGHT, step: 'any', value: LEFT, ariaLabel: 'Time' }); bar.append(play, back, next, slide, copy); copyLink(copy, () => `${wait.id}/${all[here].name}`);
+  const slide = el('input', { type: 'range', min: LEFT, max: W - RIGHT, step: 'any', value: LEFT, ariaLabel: 'Time' }); bar.append(play, back, next, slide, copy, ...addMoment()); copyLink(copy, () => `${wait.id}/${all[here].name}`);
   const now = el('div', { className: 'now' }), when = el('span', { className: 't' }), say = el('p', { className: 'say' }), left = el('div'), stage = el('div', { className: 'stage' }); now.append(el('b', {}, 'Time'), when); left.append(now, say);
   const knows = el('div', { className: 'knows' }), cells = {}, right = el('div');
   for (const [from, names] of Object.entries(VALUES)) { const row = el('div'); for (const [k, words] of Object.entries(names)) { const c = el('span'), v = el('u'); c.append(el('i', {}, words), v); row.append(c); cells[k] = [c, v]; } knows.append(el('b', {}, from), row); }
@@ -175,7 +175,8 @@ function card(wait) {
   for (const m of all) { const r = el('tr'); r.append(el('td', {}, micro(m.at)), el('td', {}, m.name.replaceAll('-', ' ')), el('td', {}, m.event ?? '')); table.append(r); }
   const words = el('div'), fig = el('div', { className: 'fig' }); fig.append(svg); words.innerHTML = wait.say(run); // our own text, above
   words.append(el('p', { className: 'how' }, `This run: lockstep, TANK_PERIOD_MS=100, ${wait.id === 'quiet' ? 'on the machine as it was' : 'with two endless loops per processor'}; ${run.command}, on ${run.date}, kernel ${run.kernel}. The controller and the kernel were recorded together by perf, on the controller's clock, and neither ran under strace. Recording an event takes about a microsecond or more, so the steps look longer than they are. Every sentence about a time comes from the recording; what the kernel's events and functions do is general knowledge of the kernel, not recorded. The recording has no event for the hardware's timer being set.`));
-  box.append(words.firstElementChild, fig, bar, el('p', { className: 'aside', style: 'margin:0 0 10px;max-width:none' }, 'Red: the processor\'s own timer interrupts it. The order and the times are real; short steps are widened, and the long sleep is cut short.'), stage, two, words, list); FIGURES[wait.id] = { step: d => go(here + d), open: name => { const i = all.findIndex(m => m.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : inSight(box) };
+  box.append(words.firstElementChild, fig, bar, el('p', { className: 'aside', style: 'margin:0 0 10px;max-width:none' }, 'Red: the processor\'s own timer interrupts it. The order and the times are real; short steps are widened, and the long sleep is cut short.'), stage, two, words, list); FIGURES[wait.id] = { box, place: () => `${wait.id}/${all[here].name}`, step: d => go(here + d), open: name => { const i = all.findIndex(m => m.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : inSight(box) };
+  FIGURES[wait.id].tells = () => { const m = all[here]; return `${m.say} [${m.event ? `Kernel event ${m.event}, ` : ''}${micro(m.at)} from the deadline; ${Object.entries(cells).map(([k, c]) => `${k}: ${c[1].textContent}`).join('; ')}]`; };
   show(x(all[0].at), 0); return box;
 }
 
@@ -187,8 +188,8 @@ function follow() {
   if (!RUNS[id]) { choose('quiet'); return lostLink(`no wait "${id}"`); }
   choose(id); if (name !== undefined && !FIGURES[id].open(name)) lostLink(`no moment "${name}" in "${id}"`);
 }
-addEventListener('hashchange', follow); follow(); arrowKeys(() => Object.values(FIGURES));
-if (parent !== window) { document.body.className = 'inside-a-page'; new ResizeObserver(() => parent.postMessage({ height: Math.ceil(document.querySelector('main').getBoundingClientRect().height) }, '*')).observe(document.querySelector('main')); }
+addEventListener('hashchange', follow); follow(); arrowKeys(() => Object.values(FIGURES)); inATab(FIGURES);
+if (within) { document.body.className = 'inside-a-page'; new ResizeObserver(() => parent.postMessage({ height: Math.ceil(document.querySelector('main').getBoundingClientRect().height) }, '*')).observe(document.querySelector('main')); }
 </script>
 </body>
 </html>

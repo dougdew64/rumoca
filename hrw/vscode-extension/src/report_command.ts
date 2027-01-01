@@ -50,9 +50,12 @@ export const ITEMS_FILE = 'report-items.json';
 /** The file the hook writes once it has printed the items. */
 export const ITEMS_SEEN_FILE = 'report-items-seen.json';
 
-/** One gathered item: a tree row or stage (`node`), or selected text (`text`). */
+/**
+ * One gathered item: a tree row or stage (`node`), selected text (`text`), or a moment of a
+ * page of recorded runs, with what the page says there (`moment`).
+ */
 export interface ReportItem {
-    kind: 'node' | 'text';
+    kind: 'node' | 'text' | 'moment';
     stage_key: string | null;
     stage_name: string | null;
     path: string[];
@@ -65,6 +68,8 @@ export interface ItemsMessage {
     model: string;
     source: string;
     report_id: string | null;
+    /** A page of recorded runs, by its file's name; a report has none. */
+    page?: string | null;
     /** The variable the page was following when the set last changed, if any. */
     following?: string | null;
     items: ReportItem[];
@@ -87,15 +92,15 @@ export function itemsRecord(
     }
     const items: ReportItem[] = [];
     for (const raw of m.items as Partial<ReportItem>[]) {
-        if (!raw || (raw.kind !== 'node' && raw.kind !== 'text')) { continue; }
-        if (raw.kind === 'text' && (typeof raw.text !== 'string' || !raw.text.trim())) { continue; }
+        if (!raw || (raw.kind !== 'node' && raw.kind !== 'text' && raw.kind !== 'moment')) { continue; }
+        if (raw.kind !== 'node' && (typeof raw.text !== 'string' || !raw.text.trim())) { continue; }
         const item: ReportItem = {
             kind: raw.kind,
             stage_key: raw.stage_key ?? null,
             stage_name: raw.stage_name ?? null,
             path: Array.isArray(raw.path) ? raw.path.map(String) : [],
         };
-        if (raw.kind === 'text') { item.text = raw.text; }
+        if (raw.kind !== 'node') { item.text = raw.text; }
         items.push(item);
     }
     return {
@@ -104,6 +109,7 @@ export function itemsRecord(
         model: m.model ?? null,
         source: m.source ?? null,
         report: reportPath,
+        page: typeof m.page === 'string' && m.page ? m.page : null,
         report_id: m.report_id ?? null,
         following: typeof m.following === 'string' && m.following ? m.following : null,
         items,

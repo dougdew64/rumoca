@@ -1,8 +1,11 @@
 /* What every page of named moments looks like: timelines.html and the blocks it opens. */
-:root { color-scheme: light; --page: #f7f7f5; --card: #ffffff; --ink: #191919; --soft: #5c5c5c; --line: #d9d9d5;
-  --ctl: #257de0; --plant: #f47230; --rest: #e9e9e5; --dash: #8f8f8a; --hot: #fff0c2; --warn: #dc3c3d; }
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #121212; --card: #191919; --ink: #efefef;
-  --soft: #a8a8a8; --line: #383838; --ctl: #338ced; --plant: #e76624; --rest: #333331; --dash: #80807c; --hot: #4a3c10; --warn: #eb6263; } }
+:root { color-scheme: light dark; --page: light-dark(#f7f7f5, #121212); --card: light-dark(#ffffff, #191919); --ink: light-dark(#191919, #efefef);
+  --soft: light-dark(#5c5c5c, #a8a8a8); --line: light-dark(#d9d9d5, #383838); --ctl: light-dark(#257de0, #338ced); --plant: light-dark(#f47230, #e76624);
+  --rest: light-dark(#e9e9e5, #333331); --dash: light-dark(#8f8f8a, #80807c); --hot: light-dark(#fff0c2, #4a3c10); --warn: light-dark(#dc3c3d, #eb6263); }
+/* In a VS Code tab, VS Code's theme decides, and its own styles for a tab are put aside. */
+:root:has(body.vscode-light, body.vscode-high-contrast-light) { color-scheme: light; }
+:root:has(body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light)) { color-scheme: dark; }
+body { padding: 0; } code { color: inherit; } .gather .bar button.add { visibility: visible; flex: none; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
 main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 80px; }

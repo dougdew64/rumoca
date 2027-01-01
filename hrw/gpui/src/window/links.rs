@@ -96,13 +96,13 @@ impl HrwWindow {
                 self.open_walk(file, cx);
             }
             HrwLink::OpenWindow(window) => self.open_dialog(window, cx),
+            HrwLink::OpenPage(target) => self.open_page(&target, cx),
             // `carry_outside` has done these.
             HrwLink::ArmBreakpoint(_)
             | HrwLink::ArmBreakpointInCode(_)
             | HrwLink::OpenNotebook(_)
             | HrwLink::OpenDoc(_)
             | HrwLink::OpenSource(_)
-            | HrwLink::OpenPage(_)
             | HrwLink::OpenInSystemModeler(_) => {}
         }
     }

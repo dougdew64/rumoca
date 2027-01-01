@@ -126,7 +126,7 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   links Rumoca's code (a stage walk's, *Stage walks* below): a file under the repository and a
   symbol defined in it, both checked.
 - `[[hrw://page/examples/cosim/timelines.html#frozen/first-missed-deadline | that moment]]`
-  opens a page of recorded runs **in the browser**, at a named moment; the check refuses a moment
+  opens a page of recorded runs **in a VS Code tab**, at a named moment; the check refuses a moment
   the page does not have. `python3 examples/cosim/record_timelines.py --at '#frozen/reads-S8'`
   prints what the page holds there. The walk stays at its stop. Tell the reader what to look at,
   and to come back.

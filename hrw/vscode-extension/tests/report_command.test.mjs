@@ -79,8 +79,8 @@ describe('compilation report command surface', () => {
         assert.ok(PKG.activationEvents.includes('onWebviewPanel:hrwCompilationReport'),
             'and the extension activates to restore them');
         // The page records its path, under the name the serializer reads.
-        const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'compile_report.rs'), 'utf-8');
-        assert.ok(rust.includes("meta[name=\"hrw-page\"]") && rust.includes('vscode.setState({ page: marker.content })'));
+        const tray = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'gather.js'), 'utf-8');
+        assert.ok(tray.includes("meta[name=\"hrw-page\"]") && tray.includes('vscode.setState({ page: marker.content })'));
         assert.equal(restoredPage({ page: '/r/hrw/.hrw-bridge/reports/Rover.html' }), '/r/hrw/.hrw-bridge/reports/Rover.html');
         assert.equal(restoredPage(withPageMarkerState()), undefined);
     });
@@ -155,6 +155,7 @@ describe('report command helpers', () => {
             model: 'Rover',
             source: '/m/Rover.mo',
             report: '/r/Rover.html',
+            page: null,
             report_id: 'Rover@1',
             following: 'wheelbase',
             items: [

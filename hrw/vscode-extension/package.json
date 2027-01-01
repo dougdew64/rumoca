@@ -12,7 +12,8 @@
   ],
   "activationEvents": [
     "onStartupFinished",
-    "onWebviewPanel:hrwCompilationReport"
+    "onWebviewPanel:hrwCompilationReport",
+    "onWebviewPanel:hrwPage"
   ],
   "main": "./out/extension.js",
   "contributes": {

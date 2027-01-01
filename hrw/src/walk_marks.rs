@@ -680,10 +680,10 @@ pub fn render(
                 }),
                 crate::compile_report::inline_marks(&escape(text))
             ),
-            // Only HRW's window opens a page: this report holds no absolute path, and a
-            // browser is not something the extension opens.
+            // By its path from hrw/, and opened by the extension (`open-page`).
             Link::Page { url, text } => format!(
-                "<span title=\"{}: opens from HRW's window\">{}</span>",
+                "<a class=\"walk-page\" href=\"#\" data-page=\"{}\" title=\"{}\">{}</a>",
+                escape(url.strip_prefix("hrw://page/").unwrap_or(url)),
                 escape(url),
                 crate::compile_report::inline_marks(&escape(text))
             ),
@@ -729,8 +729,8 @@ pub enum Target {
         path: String,
         line: usize,
     },
-    /// `hrw://page/<path>#<scenario>/<moment>`: a web page of HRW's own, opened in the browser
-    /// at that moment (`bridge::resolve_page`).
+    /// `hrw://page/<path>#<scenario>/<moment>`: a page of recorded runs, opened in a VS
+    /// Code tab at that moment (`bridge::resolve_page`).
     Page,
 }
 
@@ -763,7 +763,7 @@ enum Link {
         path: String,
         line: usize,
     },
-    /// `[[hrw://page/… | text]]`: a moment on one of HRW's web pages.
+    /// `[[hrw://page/… | text]]`: a moment on one of HRW's pages of recorded runs.
     Page { url: String, text: String },
 }
 
@@ -1237,6 +1237,11 @@ mod tests {
         assert_eq!(
             render_markdown(page, None, None, Some(&places)).unwrap(),
             "See [the moment](hrw://page/x.html#frozen/late)."
+        );
+        let html = render(page, None, None, Some(&places)).unwrap();
+        assert!(
+            html.contains("<a class=\"walk-page\" href=\"#\" data-page=\"x.html#frozen/late\""),
+            "{html}"
         );
         let code = "Parsed by [[hrw://src/crates/x/src/lib.rs#parse | `parse`]].";
         let html = render(code, None, None, Some(&places)).unwrap();

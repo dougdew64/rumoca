@@ -407,7 +407,12 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
     use crate::compile_report::{data_path, stage_in, value_at};
     // Where they were gathered: a report. (A guide chapter set `from` until
     // the guide was deleted on 2026-12-23.)
-    let place = format!("the report of {}", text(&r["model"]));
+    // A page of recorded runs, in a tab of its own (2026-12-31), names itself.
+    let page = r["page"].as_str();
+    let place = page.map_or_else(
+        || format!("the report of {}", text(&r["model"])),
+        |page| format!("the page {page}"),
+    );
     say(
         out,
         format!(
@@ -468,18 +473,30 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
         let outcome = stage
             .map(|s| format!(" ({})", text(&s["outcome"])))
             .unwrap_or_default();
-        // An item with no stage path names only where it was taken from.
-        let line = if key.is_empty() {
+        // An item with no stage path names only where it was taken from. On a page of
+        // recorded runs that is a moment, spelled as the page's links spell it.
+        let line = if key.is_empty() && page.is_some() && !path.is_empty() {
+            format!(
+                "  {}. in {}, at {}",
+                i + 1,
+                text(&item["stage_name"]),
+                path.join("/")
+            )
+        } else if key.is_empty() {
             format!("  {}. in {}", i + 1, text(&item["stage_name"]))
         } else {
             format!("  {}. {}{outcome}: {at}", i + 1, text(&item["stage_name"]))
         };
         say(out, line);
-        if item["kind"] == "text" {
+        if item["kind"] == "text" || item["kind"] == "moment" {
+            let what = match item["kind"].as_str() {
+                Some("moment") => "the whole moment, as the page tells it",
+                _ => "selected text",
+            };
             say(
                 out,
                 format!(
-                    "     selected text: {}",
+                    "     {what}: {}",
                     capped(&text(&item["text"]), "report-items.json")
                 ),
             );
@@ -499,6 +516,10 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
             ),
             None => say(out, "     value: this path does not resolve in the report"),
         }
+    }
+    if page.is_some() {
+        say(out, format!("  page: {report}"));
+        return;
     }
     // The page names the file only, so it can be shared; the JSON beside it, on this
     // machine, keeps the path (`compile_report::source_file_name`).
@@ -1281,6 +1302,10 @@ fn report_report_view(out: &mut Vec<String>, bridge: &Path, now_ms: u128) {
     if present(&p["view"]) {
         place.push(format!("view: {}", text(&p["view"])));
     }
+    // A page of recorded runs has no stages: only a moment, "scenario/moment".
+    if present(&p["where"]) && !present(&p["walk"]) {
+        place.push(format!("at {}", text(&p["where"])));
+    }
     if present(&p["walk"]) {
         let at = match (p["stop"].as_u64(), p["stops"].as_u64()) {
             (Some(stop), Some(stops)) => format!("stop {stop} of {stops}: {}", text(&p["where"])),
@@ -1853,6 +1878,45 @@ mod tests {
         assert!(
             !third.contains("der(v) - tau"),
             "no value from the newer data: {third}"
+        );
+    }
+
+    /// **What is gathered on a page of recorded runs arrives with its moment** (Doug,
+    /// 2026-12-31): the page and the place, the words he selected, or the whole moment as the
+    /// page tells it. It has no model and no data file, so none is looked for or missed.
+    #[test]
+    fn items_from_a_page_of_recorded_runs_name_their_moment() {
+        let f = Fixture::new("page-items");
+        let now = SystemTime::now();
+        let items = serde_json::json!({
+            "version": 2, "model": null, "source": null, "report_id": null, "following": null,
+            "report": "/r/hrw/examples/cosim/lateness.html",
+            "page": "lateness.html",
+            "items": [
+                { "kind": "text", "stage_key": null, "stage_name": "lateness.html",
+                  "path": ["delay", "1300-ms"], "text": "settles" },
+                { "kind": "moment", "stage_key": null, "stage_name": "deadline_wait.html",
+                  "path": ["quiet", "timer-is-due"], "text": "The slack is used up." },
+                { "kind": "text", "stage_key": null, "stage_name": "lateness.html",
+                  "path": [], "text": "Late commands" },
+            ],
+        });
+        std::fs::write(f.bridge().join("report-items.json"), items.to_string()).unwrap();
+        let out = f.run(Some("why?"), now);
+        for said in [
+            "in the page lateness.html",
+            "1. in lateness.html, at delay/1300-ms",
+            "selected text: settles",
+            "2. in deadline_wait.html, at quiet/timer-is-due",
+            "the whole moment, as the page tells it: The slack is used up.",
+            "3. in lateness.html",
+            "page: /r/hrw/examples/cosim/lateness.html",
+        ] {
+            assert!(out.contains(said), "{said}: {out}");
+        }
+        assert!(
+            !out.contains("values not shown") && !out.contains("model source"),
+            "{out}"
         );
     }
 

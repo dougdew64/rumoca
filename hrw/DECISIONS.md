@@ -8750,5 +8750,11 @@ increase?'"* (`ideas.md` #90.)
   - **The map stays as it is**, unless a lesson shows that it needs a change. Its reviews, a layer at a
     time, wait; lessons decide what is built.
   - **The pages a walk opens belong in VS Code, not the browser** (charter Decision 20 as it stands), so
-    that text selected on one can go with a question in the chat, as a report's can. They still open in
-    the browser today; the change is not built.
+    that text selected on one can go with a question in the chat, as a report's can. Built the
+    same evening: the next entry.
+- **2026-12-31: pages of recorded runs open in VS Code tabs, with the report's tray** (Doug, so he can
+  select text and ask in the chat). HRW asks the bridge extension through the file an export uses, and
+  says so if VS Code does not answer. The tray has one source for both, `src/gather.js`. An item
+  from a page names the page, tab and moment, and a button beside each moment sends its sentence and
+  recorded values. In a browser the pages still work, without the tray. After a reload VS Code wakes a
+  tab only when it is looked at, so opening a page first closes its sleeping tab (`sleepingTabs`).

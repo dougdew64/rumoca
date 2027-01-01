@@ -337,10 +337,12 @@ pub enum HrwLink {
     /// `generate_equality_equations` can be wired into the gate, while a claim about
     /// "graphs" never could.
     OpenSource(String),
-    /// `hrw://page/<path>[#<scenario>[/<moment>]]` — open one of HRW's own web pages **in the
-    /// browser**, at a moment of a recorded run when one is named (2026-12-31, for walks that
+    /// `hrw://page/<path>[#<scenario>[/<moment>]]` — open one of HRW's own pages **in a VS Code
+    /// tab**, at a moment of a recorded run when one is named (2026-12-31, for walks that
     /// send the reader to `examples/cosim/timelines.html`). The path is from `hrw/`, and a
-    /// place the page does not have is refused ([`crate::bridge::resolve_page`]).
+    /// place the page does not have is refused ([`crate::bridge::resolve_page`]). A tab and not
+    /// the browser, so that what is selected there can go with a question in the chat; the
+    /// window asks, and waits for the answer, so [`carry_outside`] leaves it alone.
     OpenPage(String),
     /// `hrw://systemmodeler/<Model>` — open a model in Wolfram System Modeler.
     ///
@@ -807,13 +809,6 @@ pub fn carry_outside(
                  workspace, or the `#symbol` after it is not defined in that file, or \
                  `#line:` names text that is not on exactly one line"
             )),
-        },
-        // A `file:` URL rather than a path: only a URL can carry the place after the `#`.
-        HrwLink::OpenPage(target) => match bridge::resolve_page(target) {
-            Ok(url) => open_with_os(Path::new(&url))
-                .err()
-                .map(|e| format!("could not open {target}: {e}")),
-            Err(e) => Some(e),
         },
         // The OS association is what a double click in the file manager uses.
         HrwLink::OpenInSystemModeler(name) => match find(name) {

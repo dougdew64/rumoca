@@ -8,7 +8,7 @@
 use std::time::{Duration, Instant};
 
 use super::*;
-use hrw::compile_report::{OpenAck, read_open_ack, request_open};
+use hrw::compile_report::{OpenAck, read_open_ack, request_open, request_open_page};
 
 /// How long VS Code has to say it opened the page.
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
@@ -105,8 +105,7 @@ impl HrwWindow {
                 Err(e) => return say(format!("Export failed: {e}"), cx),
             };
             let at = page.display();
-            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-            let seq = now.map_or(0, |d| d.as_millis() as u64);
+            let seq = next_request();
             if let Err(e) = request_open(&folder, &page, &name, &model_file, seq) {
                 let why = format!("but VS Code could not be asked to open it: {e}");
                 return say(format!("{name}\u{2019}s report is at {at}, {why}"), cx);
@@ -115,27 +114,58 @@ impl HrwWindow {
                 format!("Exported {name}\u{2019}s report; waiting for VS Code to open it"),
                 cx,
             );
-            // The extension answers. Silence is said too: nothing would have opened.
-            let asked = Instant::now();
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(200))
-                    .await;
-                let notice = match read_open_ack(&folder, seq) {
-                    OpenAck::Opened => format!("{name}\u{2019}s report is open in VS Code ({at})"),
-                    OpenAck::Failed(why) => format!(
-                        "VS Code could not open {name}\u{2019}s report ({why}); the page is at {at}"
-                    ),
-                    OpenAck::Pending if asked.elapsed() >= ANSWER_WITHIN => format!(
-                        "VS Code did not answer within {} s, so {name}\u{2019}s report did not \
-                         open: is the HRW Bridge extension running, and rebuilt since this \
-                         feature? The page is at {at}",
-                        ANSWER_WITHIN.as_secs()
-                    ),
-                    OpenAck::Pending => continue,
-                };
-                return say(notice, cx);
+            let notice = match vscode_answer(&folder, seq, cx).await {
+                OpenAck::Opened => format!("{name}\u{2019}s report is open in VS Code ({at})"),
+                OpenAck::Failed(why) => format!(
+                    "VS Code could not open {name}\u{2019}s report ({why}); the page is at {at}"
+                ),
+                OpenAck::Pending => format!(
+                    "VS Code did not answer within {} s, so {name}\u{2019}s report did not \
+                     open: is the HRW Bridge extension running, and rebuilt since this \
+                     feature? The page is at {at}",
+                    ANSWER_WITHIN.as_secs()
+                ),
+            };
+            say(notice, cx);
+        })
+        .detach();
+    }
+
+    /// Ask VS Code to show a page of recorded runs in a tab, at the place a link names, where
+    /// what Doug selects can go with his next question in the chat.
+    pub(super) fn open_page(&mut self, target: &str, cx: &mut Context<Self>) {
+        let folder = self.bridge_folder();
+        let seq = next_request();
+        let asked = bridge::resolve_page(target).and_then(|(page, place)| {
+            request_open_page(&folder, &page, &place, seq)?;
+            Ok(page)
+        });
+        let page = match asked {
+            Ok(page) => page,
+            Err(why) => {
+                self.notice = Some(why);
+                return;
             }
+        };
+        let name = target.split('#').next().unwrap_or_default().to_owned();
+        let name = name.rsplit('/').next().unwrap_or_default().to_owned();
+        self.notice = Some(format!("Opening {name} in VS Code\u{2026}"));
+        cx.spawn(async move |this, cx| {
+            let notice = match vscode_answer(&folder, seq, cx).await {
+                OpenAck::Opened => format!("{name} is open in a VS Code tab"),
+                OpenAck::Failed(why) => format!("VS Code could not open {name}: {why}"),
+                OpenAck::Pending => format!(
+                    "VS Code did not answer within {} s, so {name} did not open. Is VS Code \
+                     running, and reloaded since pages began to open there (Developer: Reload \
+                     Window)? A browser can show the page too: {}",
+                    ANSWER_WITHIN.as_secs(),
+                    page.display()
+                ),
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.notice = Some(notice);
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -146,5 +176,26 @@ impl HrwWindow {
             self.export_report(cx);
         }
         self.walk_run_ended(cx);
+    }
+}
+
+/// A number for a request to VS Code that no earlier request had: the time, in milliseconds.
+fn next_request() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Wait for VS Code's answer to request `seq`. `Pending` when none came within
+/// [`ANSWER_WITHIN`], which the caller says too: nothing would have opened.
+async fn vscode_answer(folder: &std::path::Path, seq: u64, cx: &mut gpui::AsyncApp) -> OpenAck {
+    let asked = Instant::now();
+    loop {
+        cx.background_executor()
+            .timer(Duration::from_millis(200))
+            .await;
+        let answer = read_open_ack(folder, seq);
+        if answer != OpenAck::Pending || asked.elapsed() >= ANSWER_WITHIN {
+            return answer;
+        }
     }
 }

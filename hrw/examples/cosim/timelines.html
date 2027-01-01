@@ -9,6 +9,7 @@
      new pictures. What this page shares with the blocks it opens is in code_page.js and
      code_page.css, which must lie beside it. -->
 <link rel="stylesheet" href="code_page.css">
+<meta name="hrw-block" content="deadline_wait.html"><!-- a page shown inside this one, for a VS Code tab to bring along -->
 <style>
 ol.index { columns: 2; column-gap: 40px; padding-left: 22px; } ol.index li { break-inside: avoid; }
 .loop { list-style: none; margin: 0; padding: 8px 0; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; }
@@ -226,7 +227,8 @@ function knowledge(run, shown) {
     grid.append(el('b', {}, from), row);
   }
   box.append(grid, note);
-  return { box, show(m, v) {
+  const tells = () => Object.entries(of).map(([from, names]) => [from, Object.keys(names).filter(k => cells[k]).map(k => `${k} ${cells[k][1].textContent}`)]).filter(r => r[1].length).map(([from, v]) => `${from}: ${v.join(', ')}`).join('. ');
+  return { box, tells, show(m, v) {
     for (const k in cells) { const [c, u, words] = cells[k]; const value = m.now[k]; u.textContent = value === null ? '–' : typeof value === 'string' ? value : words(value); c.className = m.changed.includes(k) ? 'new' : m.now.gone && LOCAL.includes(k) ? 'gone' : ''; }
     note.textContent = m.now.gone ? `Slanted: last pass's values. They are locals of the loop's body, and ended with it. ${m.now.next === null ? '' : `The next deadline, ${shown(m.now.next)}, ${v >= m.now.next - 1e-6 ? 'has passed, but' : 'lies ahead;'} the timer sets it only in wait().`}` : m.changed.length ? 'Marked: what just changed.' : '';
   } };
@@ -239,7 +241,7 @@ function opener() {
   let offered = false; const file = 'deadline_wait.html';
   const close = () => { place.hidden = true; place.replaceChildren(); button.hidden = !offered; button.focus(); };
   button.onclick = () => {
-    const head = el('div'), words = el('span'), shut = el('button', { type: 'button' }, 'Close'), frame = el('iframe', { src: file, title: 'Inside the wait for a deadline' });
+    const head = el('div'), words = el('span'), shut = el('button', { type: 'button' }, 'Close'), frame = el('iframe', { ...framed(file), title: 'Inside the wait for a deadline' });
     words.append(el('b', {}, 'Inside the wait for a deadline. '), 'Another run of the same controller, recorded together with the kernel: ', el('a', { href: file, target: '_blank' }, 'open it alone'));
     shut.onclick = close; head.append(words, shut); place.replaceChildren(head, frame); place.hidden = false; button.hidden = true;
     frame.onload = () => { frame.focus(); place.scrollIntoView({ block: 'nearest' }); };
@@ -353,8 +355,8 @@ function figure(run, scenario, onLine, head, id = scenario.id) {
     const go = i => { halt(); i = Math.min(rich.length - 1, Math.max(0, i)); show(x(rich[i].at) + .05, i); };
     next.onclick = () => go(here + 1); back.onclick = () => go(here - 1);
     copyLink(copy, () => `${id}/${rich[here].name}`);
-    bar.append(block.button, copy);
-    FIGURES[id] = { step: d => go(here + d), open: name => { const i = rich.findIndex(m => m.name === name || m.also === name); if (i >= 0) go(i); return i >= 0; },
+    bar.append(block.button, copy, ...addMoment());
+    FIGURES[id] = { box, place: () => `${id}/${rich[here].name}`, tells: () => `${say.textContent} [At ${shown(rich[here].at)}. Controller: ${cell.c.textContent}. Plant: ${cell.p.textContent}. ${known.tells()}]`, step: d => go(here + d), open: name => { const i = rich.findIndex(m => m.name === name || m.also === name); if (i >= 0) go(i); return i >= 0; },
       nextOn: ran => { const [i, again] = nextMoment(rich, here, ran); if (i >= 0) go(i); return i < 0 ? null : again; },
       seen: () => inSight(svg) };
   }
@@ -420,7 +422,7 @@ function card(s, n) {
   // The few lines are lit by the same rule: each stands for the line it quotes.
   const bare = t => t.replace(/\s+/g, ''), anchor = {}; for (const k in items) anchor[k] = LOOP.lines.findLastIndex(l => bare(l).includes(bare(CODE[k][0].split('…')[0])));
   let active = s.id;
-  light = (m, id) => { lit = m; active = id; for (const k in items) items[k].classList.toggle('on', whole.at(m, anchor[k])); whole.light(m); };
+  light = (m, id) => { lit = m; active = box.dataset.at = id; for (const k in items) items[k].classList.toggle('on', whole.at(m, anchor[k])); whole.light(m); };
   box.append(el('h2', {}, `${n}. ${s.name}`), el('p', {}, s.point));
   if (RUNS[s.id]) box.append(figure(RUNS[s.id], s, (m, id) => light(m, id), s.heads?.[0]));
   if (s.also && RUNS[s.also]) box.append(figure(RUNS[s.also], s, (m, id) => light(m, id), s.heads[1], s.also));
@@ -438,7 +440,7 @@ SCENARIOS.forEach((s, i) => all.append(card(s, i + 1)));
 const shut = el('section', { id: 'last', className: 'stop' }), inside = el('details');
 shut.append(el('h2', {}, '⚠ Stop here if you have not answered the realtime walk\'s last stop'), el('p', {}, 'The last picture gives away the answers to "Predict, then try it" in the walk "The plant does not wait". Write your three predictions first.'), inside);
 inside.append(el('summary', {}, 'I have answered it: show the last picture'));
-inside.addEventListener('toggle', () => { if (inside.open && inside.children.length === 1) { inside.append(card(LAST, SCENARIOS.length + 1)); FIGURES.slow.open(location.hash.split('/')[1]); } });
+inside.addEventListener('toggle', () => { if (inside.open && inside.children.length === 1) { inside.append(card(LAST, SCENARIOS.length + 1)); FIGURES.slow.open(linkedTo().split('/')[1]); } });
 all.append(shut);
 
 // Links: #scenario, or #scenario/moment. One that names nothing here says so and opens nothing.
@@ -453,7 +455,7 @@ function follow() {
 }
 addEventListener('hashchange', follow); addEventListener('load', follow);
 
-arrowKeys(() => Object.values(FIGURES));
+arrowKeys(() => Object.values(FIGURES)); inATab(FIGURES);
 </script>
 </body>
 </html>

@@ -1090,6 +1090,23 @@ pub fn request_open(
         "model": model,
         "source": source,
     });
+    write_open_request(bridge, &request)
+}
+
+/// Ask VS Code to open a page of recorded runs in a tab, at `place` on it (`scenario/moment`,
+/// or empty); answered as [`request_open`] is. **Version 2**, which an extension from before
+/// pages opened in VS Code ignores: it would show one without its styles and say it had opened.
+pub fn request_open_page(bridge: &Path, page: &Path, place: &str, seq: u64) -> Result<(), String> {
+    let request = serde_json::json!({
+        "version": 2,
+        "seq": seq,
+        "page": page.display().to_string(),
+        "place": place,
+    });
+    write_open_request(bridge, &request)
+}
+
+fn write_open_request(bridge: &Path, request: &serde_json::Value) -> Result<(), String> {
     std::fs::create_dir_all(bridge).map_err(|e| format!("create {}: {e}", bridge.display()))?;
     let file = bridge.join(OPEN_REQUEST_FILE);
     std::fs::write(&file, request.to_string()).map_err(|e| format!("write {}: {e}", file.display()))
@@ -2383,7 +2400,7 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Report: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{plot_css}{replay_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
+         <title>Report: {title}</title>\n<style>{CSS}{GATHER_CSS}{source_css}{matrix_css}{plot_css}{replay_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
          <script>{source_js}</script>\n<script>{matrix_js}</script>\n<script>{plot_js}</script>\n<script>{replay_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
@@ -2594,30 +2611,11 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .leaf.hit, details.hit > summary { background: #f2c94c55; border-radius: 3px; }
 details.holds-hit:not([open]) > summary .count::after { content: ' \25cf'; color: #c96442; }
 .current { outline: 2px solid #c96442; outline-offset: 1px; }
-button.add { display: none; margin-left: 0.4rem; padding: 0 0.4rem; border: 1px solid #c96442;
-  border-radius: 4px; font: 12px/1.3 system-ui, sans-serif; color: #c96442; background: transparent;
-  cursor: pointer; visibility: hidden; }
-.gather button.add { display: inline; }
-button.add::before { content: '+'; }
 .gather .leaf:hover > button.add, .gather summary:hover > button.add,
 .gather .stage-tab:hover > button.add, .gather .stage-tab:focus-within > button.add { visibility: visible; }
 .stage-tab:focus-visible, .sub-tabs button:focus-visible { outline: 2px solid var(--vscode-focusBorder, #c96442); }
 /* Weak text, wherever a view uses it. */
 .rv-weak { opacity: 0.65; }
-button.add-text { position: fixed; display: none; z-index: 10; padding: 3px 10px; border: 0; border-radius: 4px;
-  font: 13px/1.4 system-ui, sans-serif; color: #fff; background: #c96442; cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0,0,0,.3); }
-.tray { position: fixed; display: none; right: 16px; bottom: 16px; z-index: 11; width: 360px;
-  max-height: 45vh; overflow: auto; padding: 8px 12px; border-radius: 6px;
-  font: 13px/1.4 system-ui, sans-serif; color: var(--vscode-foreground, CanvasText);
-  background: var(--vscode-editorWidget-background, Canvas); border: 1px solid #c96442;
-  box-shadow: 0 2px 10px rgba(0,0,0,.3); }
-.tray .head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
-.tray ol { margin: 0.4rem 0; padding-left: 1.4rem; }
-.tray li { margin: 0.15rem 0; word-break: break-word; }
-.tray li button { margin-left: 0.4rem; padding: 0 0.35rem; cursor: pointer; }
-.tray .status { font-size: 0.9em; opacity: 0.85; }
-.tray.delivered ol { opacity: 0.55; }
 "#;
 
 /// The script: reads the embedded data and draws the stage list. A stage's tree is
@@ -3825,6 +3823,14 @@ const JS: &str = r#"
         if (api) api.postMessage({ kind: 'arm-breakpoint', base: 'repo', path: brk.dataset.file, line: Number(brk.dataset.line) });
         return;
       }
+      // A page of recorded runs (`walk_marks::Link::Page`), in a tab of its own.
+      const page = ev.target.closest('a.walk-page');
+      if (page) {
+        ev.preventDefault();
+        const api = window.hrwVscode;
+        if (api) api.postMessage({ kind: 'open-page', to: page.dataset.page });
+        return;
+      }
       const code = ev.target.closest('a.walk-code');
       if (code) {
         ev.preventDefault();
@@ -3884,146 +3890,9 @@ const JS: &str = r#"
 /// is part of) and `meta()` (what to send with the set). Opened outside VS Code there is
 /// no extension to receive anything, so nothing is offered rather than shown and
 /// silently ignored.
-pub(crate) const GATHER_JS: &str = r#"
-(function () {
-  'use strict';
-  function el(tag, cls, text) {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
-  const page = window.hrwGather;
-  const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
-  // VS Code hands its API out once per page, so the page's other script (the Parse
-  // Summary's links to source, `openSource`) borrows it from here.
-  window.hrwVscode = vscode;
-  // Where the page is, now that the extension can be told (`hrwReportPosition`).
-  if (vscode && window.hrwReportPosition) window.hrwReportPosition();
-  if (vscode) {
-    // Record this page's own file (the extension marks it in <head>), so VS Code can
-    // reopen the tab on it after a reload.
-    const marker = document.querySelector('meta[name="hrw-page"]');
-    if (marker) vscode.setState({ page: marker.content });
-  }
-  if (!page || !vscode) return;
-  document.body.classList.add('gather');
-
-  const addText = el('button', 'add-text', 'Add to question');
-  const tray = el('aside', 'tray');
-  const head = el('div', 'head');
-  const title = el('span');
-  const clear = el('button', null, 'Clear');
-  head.append(title, clear);
-  const list = el('ol');
-  const status = el('div', 'status');
-  tray.append(head, list, status);
-  document.body.append(addText, tray);
-
-  let items = [];
-  // True once the set went with a message (or was replaced from another report):
-  // the next add starts a new set instead of growing one already asked about.
-  let spent = false;
-  let pendingText = null;
-
-  function label(item) {
-    // An item with no stage path (selected text outside a stage) is named by its page.
-    const where = item.path.length ? item.path.join(' > ') : '(whole stage)';
-    const base = item.stage_key ? `${item.stage_name || '?'}: ${where}` : (item.stage_name || 'this page');
-    if (item.kind !== 'text') return base;
-    const t = item.text.length > 60 ? item.text.slice(0, 57) + '...' : item.text;
-    return `"${t}" in ${base}`;
-  }
-
-  function draw(message) {
-    tray.style.display = items.length || message ? 'block' : 'none';
-    tray.classList.toggle('delivered', spent);
-    title.textContent = `Question items (${items.length})`;
-    list.replaceChildren(...items.map((item, i) => {
-      const li = el('li', null, label(item));
-      const x = el('button', null, '×');
-      x.title = 'Remove';
-      x.addEventListener('click', () => { items.splice(i, 1); save(); });
-      li.append(x);
-      return li;
-    }));
-    if (message !== undefined) status.textContent = message;
-  }
-
-  function save() {
-    spent = false;
-    draw(items.length ? 'Saving...' : 'Cleared.');
-    vscode.postMessage(Object.assign({ kind: 'items' }, page.meta(), { items }));
-  }
-
-  function add(item) {
-    if (spent) { items = []; spent = false; }
-    const same = (a) => a.kind === item.kind && a.stage_key === item.stage_key &&
-      JSON.stringify(a.path) === JSON.stringify(item.path) && a.text === item.text;
-    if (!items.some(same)) items.push(item);
-    save();
-  }
-
-  // The matrices add a block or row by click rather than by a `+` (`report_matrix`).
-  window.hrwAddItem = add;
-
-  clear.addEventListener('click', () => { items = []; save(); });
-
-  page.root.addEventListener('click', (e) => {
-    const button = e.target.closest('button.add');
-    if (!button) return;
-    e.preventDefault(); // inside a <summary>, a click would also open or close it
-    e.stopPropagation();
-    add(Object.assign({ kind: 'node' }, page.locate(button)));
-  });
-
-  addText.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-  addText.addEventListener('click', () => {
-    if (pendingText) add(pendingText);
-    pendingText = null;
-    addText.style.display = 'none';
-    window.getSelection().removeAllRanges();
-  });
-
-  document.addEventListener('mouseup', (e) => {
-    if (e.target === addText || tray.contains(e.target)) return;
-    setTimeout(() => {
-      const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !sel.toString().trim()) {
-        addText.style.display = 'none';
-        pendingText = null;
-        return;
-      }
-      const range = sel.getRangeAt(0);
-      let e = range.commonAncestorContainer;
-      if (e.nodeType !== 1) e = e.parentElement;
-      pendingText = Object.assign({ kind: 'text', text: range.toString() }, page.locate(e));
-      const rects = range.getClientRects();
-      const last = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
-      addText.style.left = Math.max(4, Math.min(last.right + 6, window.innerWidth - 140)) + 'px';
-      addText.style.top = Math.max(4, Math.min(last.bottom + 4, window.innerHeight - 34)) + 'px';
-      addText.style.display = 'block';
-    }, 0);
-  });
-  document.addEventListener('scroll', () => { addText.style.display = 'none'; }, true);
-
-  // The extension answers every save, so a failed write is never silent.
-  window.addEventListener('message', (event) => {
-    const reply = event.data || {};
-    if (reply.kind === 'items-saved') {
-      draw(items.length ? 'Your next message in the Claude chat carries these. Type your question there.' : 'Cleared.');
-    } else if (reply.kind === 'items-failed') {
-      draw('Not saved: ' + reply.error);
-    } else if (reply.kind === 'items-delivered') {
-      spent = true;
-      draw('Delivered with your message. Adding an item starts a new set.');
-    } else if (reply.kind === 'items-replaced' && items.length) {
-      spent = true;
-      draw('Items gathered in another report replaced these; they will not be delivered.');
-    }
-  });
-})();
-"#;
+pub(crate) const GATHER_JS: &str = include_str!("gather.js");
+/// How the tray and its buttons look.
+pub(crate) const GATHER_CSS: &str = include_str!("gather.css");
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -7239,9 +7108,10 @@ pub(crate) mod tests {
         ] {
             assert!(crate::bridge::resolve_page(wrong).is_err(), "{wrong}");
         }
-        let url = crate::bridge::resolve_page("examples/cosim/timelines.html#frozen/reads-S8");
-        let url = url.unwrap();
-        assert!(url.starts_with("file:///") && url.ends_with("timelines.html#frozen/reads-S8"));
+        let found = crate::bridge::resolve_page("examples/cosim/timelines.html#frozen/reads-S8");
+        let (page, place) = found.unwrap();
+        assert!(page.is_absolute() && page.ends_with("hrw/examples/cosim/timelines.html"));
+        assert_eq!(place, "frozen/reads-S8");
     }
 
     /// **A walk's breakpoint goes only on code that is there, Rust or C++**
