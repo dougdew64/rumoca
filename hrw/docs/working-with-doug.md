@@ -124,9 +124,9 @@ systems. So explain a Rust or GPUI idiom when it appears, never the systems conc
 
 **COMPARE WITH RUST, NOT C++** *(Doug, 2026-12-24)*: *"I get that because I am a former C++
 developer that you are attempting to help me by providing comparisons with C++. But, I would
-rather that we instead be forward looking and compare to Rust if possible."* So when a concept
-wants an analogy, whether a parser's rule, a solver's state or a Modelica construct, it is a Rust
-one: a grammar rule's alternatives as an `enum`'s variants, a parse that may fail as a `Result`.
+rather that we instead be forward looking and compare to Rust if possible."* So when a
+programming construct is explained by comparing it with another language's, that language is Rust: a
+grammar rule's alternatives as an `enum`'s variants, a parse that may fail as a `Result`.
 Explain the Rust itself in Rust's terms, and point at *The Rust Programming Language* where a
 reading helps (`src/prerequisites.json` has its chapters on structs and enums). **The goal is
 reading Rust**, now with Rust as the frame rather than a translation of it.
@@ -135,6 +135,9 @@ reading Rust**, now with Rust as the frame rather than a translation of it.
 C++, with the mappings in [`rust-for-cpp-readers.md`](rust-for-cpp-readers.md), which stays as a
 reference for a Rust idiom that resists a Rust-only explanation, never as the default. For GPUI,
 the top of `gpui/src/window.rs` explains it for a reader who knows Qt.)*
+
+*(Narrowed 2027-01-01 from any analogy for a concept. A metaphor that draws on physical or everyday
+intuition has its own rules: [`metaphors.md`](metaphors.md).)*
 
 *(This said `trait` → "a Java interface" and contrasted egui with "Swing/Qt" until 2026-11-07 —
 seven weeks after `CLAUDE.md` and `rust-for-cpp-readers.md` moved to C++, so two files on the

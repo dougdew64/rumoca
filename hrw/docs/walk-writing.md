@@ -260,6 +260,12 @@ run's samples, steps and events.** A figure that cannot be drawn truly refuses t
 - **Look at it** before you finish: `WALK=<walk.json> FILM=6 cargo run --example shot -- …` from
   `hrw/gpui` draws each stop and six frames of each film.
 
+## Metaphors
+
+**Read [`metaphors.md`](metaphors.md) before using one.** If HRW's window started you, there is nobody
+to ask: explain directly, unless Doug has already chosen a metaphor for the idea. The review pass
+checks a metaphor against the same file.
+
 ## What the data does not show
 
 The diagnostics show *what* the solver did, never *why*: its step and order rules are inside
@@ -345,7 +351,7 @@ Rules particular to a stage walk:
 - **Name the textbook concept once, where it first appears** (for Parse: token, lexer, grammar,
   LL(k), recursive descent, abstract syntax tree, error recovery). One with a reading is named,
   not taught: its reading is in *Before you start* (step 0). One with no reading is explained,
-  with a **Rust** analogue where one helps, never a C++ one (Doug, 2026-12-24: *"I would rather
+  and a programming construct may be compared with **Rust**'s, never C++'s (Doug, 2026-12-24: *"I would rather
   that we instead be forward looking and compare to Rust if possible."*).
 - **Past tense for what happened on this compile; present for how the code works.** *"Parse made
   one `StoredDefinition` for Night.mo"*, but *"`update_document` returns early when the text is
@@ -504,6 +510,12 @@ Decision 28). It is written when he asks for it, and the rules above hold for it
   That takes more than one run, and a walk keeps only one, so runs laid over each other go on a page
   the walk opens (`[[hrw://page/…]]`); `examples/cosim/lateness.html` is the first.
 - **The walk leads; the page is explored.** Say what to look at on the page, then to come back.
+- **One set of words** for a film, its walk and the pages they open (Doug, 2027-01-01). On the tank: *order*
+  (a flow; the code's command, `Command`), *reading* (`Sensor`), *the level we want* (setpoint), *deadline*
+  (drawn as a tick), *pass*, *plant*. Give the code's own word once, where the reader will first meet it.
+- **Put it in the contents**: `walks/<project>/<Model>/contents.json` lists each idea with its question,
+  film, walk and pages, in the order to take them. A test fails on one left out. When a walk replaces
+  another, mark the old one `early` or delete it.
 - **Do not size a lesson by the clock.** It takes as long as it takes. Lessons are few and deep, and
   the next one waits until he says he has finished the last. Deep does not mean long: the depth is
   in what he can explore and ask.

@@ -245,17 +245,18 @@ pub struct HrwWindow {
     showing: Rc<Cell<Showing>>,
     /// The walk-through being shown, if any (`walk.rs`).
     walking: Option<walk::Walking>,
-    /// The walks the walk panel's chooser lists while it is open, read from disk when it
-    /// opened; `None` while it is closed.
-    walk_choices: Option<Vec<hrw::walk_writer::WrittenWalk>>,
-    /// Where the walk chooser's button was drawn, so a press on it, which toggles the
-    /// list, is not also taken as a press outside the list that closes it.
-    walk_chooser_at: menus::DrawnAt,
+    /// The contents of the model's walks, films and pages, read from disk
+    /// (`walk/contents.rs`); `None` before the model has compiled.
+    contents: Option<hrw::contents::Contents>,
+    /// Whether the contents are shown over the open walk. With no walk open they always are.
+    contents_open: bool,
+    /// What the contents were read from, to see when it has changed.
+    contents_seen: walk::ContentsSeen,
     /// Whether the model chooser's list is open (`source.rs`): a file's models, when it
     /// declares more than one.
     model_choices_open: bool,
-    /// Where the model chooser's button was drawn, for the same reason as
-    /// `walk_chooser_at`.
+    /// Where the model chooser's button was drawn, so a press on it, which toggles the
+    /// list, is not also taken as a press outside the list that closes it.
     model_chooser_at: menus::DrawnAt,
     /// Where the open menu's title (File, View, Help) was drawn, so a press on it, whose
     /// click closes the menu, is not also taken as a press outside it.
@@ -479,8 +480,9 @@ impl HrwWindow {
             plots: None,
             showing: Default::default(),
             walking: None,
-            walk_choices: None,
-            walk_chooser_at: Default::default(),
+            contents: None,
+            contents_open: false,
+            contents_seen: Default::default(),
             model_choices_open: false,
             model_chooser_at: Default::default(),
             menu_title_at: Default::default(),
@@ -574,7 +576,8 @@ impl HrwWindow {
     fn forget_model(&mut self, same_model: bool, cx: &mut Context<Self>) {
         // Read for the model as it was: its text may have changed, or another opened
         // (sweep, 2026-12-23: the walk list and a name's menu outlived their model).
-        self.walk_choices = None;
+        self.contents = None;
+        self.contents_open = false;
         self.model_choices_open = false;
         self.identifier_menu = None;
         if !same_model {
@@ -1113,7 +1116,7 @@ impl HrwWindow {
             self.close_walk(cx);
             self.notice = Some(
                 "The co-simulation walk closed: it is about the run it kept, not this one. \
-                 Open it again from the walk chooser to see that run."
+                 Open it again from the contents to see that run."
                     .to_owned(),
             );
         }
@@ -1198,8 +1201,8 @@ impl HrwWindow {
         cx.notify();
     }
 
-    /// **Show or hide the walk's column** (View → Walk, Ctrl+J). Its chooser is part of
-    /// it, so hiding it hides the chooser too (Doug, 2026-12-24).
+    /// **Show or hide the walk's column** (View → Walk, Ctrl+J). The contents are part of
+    /// it, so hiding it hides them too (Doug, 2026-12-24).
     pub fn toggle_walk_column(&mut self, cx: &mut Context<Self>) {
         self.settings.layout.show_walk = !self.settings.layout.show_walk;
         self.keep_settings();
@@ -1342,7 +1345,7 @@ impl Render for HrwWindow {
                 .flex()
                 .flex_col()
         };
-        // The walk's column: its chooser and the open walk, the whole height, so a stop's
+        // The walk's column: the contents, or the open walk, the whole height, so a stop's
         // text and diagram have room.
         let walk_column =
             walk_width.map(|width| column("walk-column", width).children(self.walk_panel(cx)));

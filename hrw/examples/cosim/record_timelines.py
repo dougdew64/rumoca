@@ -353,11 +353,11 @@ def draw(run, begin, end):
 
     def ctl_wait(w):
         if w[2] == 'plant':
-            return 'other', 'waits for a Sensor', 'receive'
+            return 'other', 'waits for a reading', 'receive'
         if w[2] == 'deadline':
             return 'clock', 'waits for its deadline', 'wait'
         if slow:
-            return 'work', f'takes {slow} ms to work out the command', 'slow'
+            return 'work', f'takes {slow} ms to work out the order', 'slow'
         return 'clock', 'waits before sending again', 'resend'
 
     def ctl_work(before, after):
@@ -369,14 +369,14 @@ def draw(run, begin, end):
             return 'work', 'gives up: nothing came', 'silence'
         if before[2] == 'plant':
             sends_now = after and after[2] == 'plant'
-            return 'work', f'reads Sensor {before[3]}, computes' + (' and sends' if sends_now else ''), 'compute'
-        return 'work', 'sends the Command', 'send'
+            return 'work', f'takes reading {before[3]}, computes' + (' and sends' if sends_now else ''), 'compute'
+        return 'work', 'sends the order', 'send'
 
     ctl_lane = lane(ctl['waits'], ctl['end'], ctl_wait, ctl_work)
     plant_lane = lane(plant['waits'], plant['end'],
-                      lambda w: ('other', 'waits for a Command', '') if w[2] == 'command'
+                      lambda w: ('other', 'waits for an order', '') if w[2] == 'command'
                       else ('clock', 'sleeps until its next pass', ''),
-                      lambda b, a: ('work', 'steps the tank, sends a Sensor' if a else 'exits without answering', ''))
+                      lambda b, a: ('work', 'steps the tank, sends a reading' if a else 'exits without answering', ''))
     # The status line is work too, but not a step of the tank. It lasts until the plant reads
     # its next Command, or begins to wait for one.
     for begun, _ in plant['prints']:
@@ -510,7 +510,7 @@ class Story:
             read = None if lost else next(delivered, [None])[0]
             n = self.newest(at)
             self.commands.append({'at': at, 'lost': lost, 'read': None if read is None else ms(read),
-                                  'tag': f'C{self.readings[n][0]}' if n >= 0 else 'the first Command', 'n': n})
+                                  'tag': f'C{self.readings[n][0]}' if n >= 0 else 'the first order', 'n': n})
         self.sensors = [(ms(t), n) for t, n in plant['sends']]
         self.over = over
         # Parts of the loop that not every burst of work runs.
@@ -528,7 +528,7 @@ class Story:
         """The tag of the Sensor after reading n."""
         if n + 1 < len(self.readings):
             return f'S{self.readings[n + 1][0]}'
-        return f'S{self.readings[n][0] + 1}' if n >= 0 else 'the first Sensor'
+        return f'S{self.readings[n][0] + 1}' if n >= 0 else 'the first reading'
 
     def tag(self, letter, n):
         """A message in a moment's name: its own number, or, in realtime, its place in the run."""
@@ -569,12 +569,12 @@ class Story:
         if line == 'wait' and self.knows(at, line)['deadline'] < at - 1:
             return f'The controller has {c} ready, and its deadline is past, so the clock does not hold it back.'
         if line in ('send', 'compute') and any(k['n'] == n and k['at'] <= at for k in self.commands):
-            return f'The controller has just sent {c or "the first Command"}.'
+            return f'The controller has just sent {c or "the first order"}.'
         return {'wait': f'The controller waits for its clock, with {c} ready.',
                 'receive': f'The controller waits for {self.upcoming(n)}.',
                 'compute': f'The controller is working out {c}.',
                 'slow': f'The controller is still working out {c}.',
-                'send': f'The controller is sending {c or "the first Command"}.',
+                'send': f'The controller is sending {c or "the first order"}.',
                 'resend': 'The controller pauses, to try again.' if s[2] == 'clock' else 'The controller has just been refused.',
                 }.get(line, 'The controller is about to exit.')
 
@@ -589,7 +589,7 @@ class Story:
             if left:
                 return f'{left[0][0].upper()}{left[0][1:]} is on its way to the plant.'
             done = [n for t, n in self.sensors if t <= at]
-            return f'The plant waits for {f"C{done[-1]}" if done else "the first Command"}.'
+            return f'The plant waits for {f"C{done[-1]}" if done else "the first order"}.'
         doing = {'frozen': 'The plant is frozen', 'clock': 'The plant sleeps until its next pass',
                  'work': 'The plant is still printing its status line' if s[3] == PRINTS else
                          'The plant is still busy with its step'}[s[2]]
@@ -601,17 +601,17 @@ class Story:
     # The moments.
     def controller(self):
         silence = float(self.run.env.get('TANK_TIMEOUT_MS', 1000))
-        ends = f'only a Sensor, {silence / 1000:.0f} s of silence, or Ctrl-C' if silence else 'only a Sensor or Ctrl-C'
+        ends = f'only a reading, {silence / 1000:.0f} s of silence, or Ctrl-C' if silence else 'only a reading or Ctrl-C'
         tries, missed, at_line = 0, 0, self.line
         if self.ctl_lane[0][0] > 1:  # the picture begins before the program does anything
             first = self.commands[0]['at']
             self.add('before-the-controller', 0.0, '', 'The controller has not started. The plant already runs, pass after pass, '
                      'with the inflow it began with.')
-            self.add('sends-the-first-command', first, '', 'The controller starts, and sends its first Command before the loop: '
+            self.add('sends-the-first-command', first, '', 'The controller starts, and sends its first order before the loop: '
                      f'inflow 0, since nothing is measured yet. {self.plant_now(first)}')
         for i, (a, b, kind, _, line) in enumerate(self.ctl_lane):
             n = self.newest(a)
-            c = f'C{self.readings[n][0]}' if n >= 0 else 'the first Command'
+            c = f'C{self.readings[n][0]}' if n >= 0 else 'the first order'
             before = self.ctl_lane[i - 1] if i else None
             if line == 'wait':
                 behind = a - self.deadlines[sum(w[0] <= a + 1e-6 for w in self.waits) - 1] if i else 0
@@ -621,7 +621,7 @@ class Story:
                 self.add(f'waits-after-{self.tag("S", n)}', a, line, says)
             elif line == 'send' and before and before[4] == 'resend':
                 tries += 1
-                self.add(f'try-{tries}', a, 'resend', f'The pause is over, and the controller sends the first Command again. {self.plant_now(a)}')
+                self.add(f'try-{tries}', a, 'resend', f'The pause is over, and the controller sends the first order again. {self.plant_now(a)}')
             elif line == 'send':
                 late = self.knows(a, line)['late_us']
                 if before and before[4] == 'slow':
@@ -641,9 +641,9 @@ class Story:
                 there = [k for t, k in self.sensors if t <= a and (n < 0 or k > self.readings[n][0])]
                 coming = self.upcoming(n)
                 if 'REFUSED' in wait[4]:
-                    known = 'no time limit applies before the first Sensor, but ' if n < 0 else ''
+                    known = 'no time limit applies before the first reading, but ' if n < 0 else ''
                     name = f'waits-after-try-{tries}' if n < 0 else f'waits-for-{self.tag("S", n + 1)}'
-                    says = (f'The controller asks for a Sensor: {known}receive() returns at once, because the kernel has noted that '
+                    says = (f'The controller asks for a reading: {known}receive() returns at once, because the kernel has noted that '
                             f'the last send was refused. {self.plant_now(a)}')
                 elif there and n >= 0:
                     name = f'waits-for-{self.tag("S", n + 1)}'
@@ -651,7 +651,7 @@ class Story:
                 else:
                     name = f'waits-for-{self.tag("S", n + 1)}'
                     clock = ', and the clock cannot end this wait' if self.period else ''
-                    how = ends if n >= 0 else 'only a Sensor or Ctrl-C, for there is no time limit yet'
+                    how = ends if n >= 0 else 'only a reading or Ctrl-C, for there is no time limit yet'
                     says = f'{c[0].upper()}{c[1:]} has gone. The controller waits for {coming}{clock}: {how} can. {self.plant_now(a)}'
                     says = says.replace(', for there is no time limit yet can.', ' can, for there is no time limit yet.')
                     if not self.period:
@@ -659,7 +659,7 @@ class Story:
                 self.add(name, a, line, says)
                 if self.run.name == 'frozen':
                     due, k = self.knows(a, line)['next'], 1  # the deadline of C(n + 1)
-                    while due <= a:  # passed while an earlier Sensor was awaited, and named there
+                    while due <= a:  # passed while an earlier reading was awaited, and named there
                         due, k = round(due + self.period, 3), k + 1
                     while due < b:
                         missed += 1
@@ -682,7 +682,7 @@ class Story:
                 self.add('learns-the-plant-is-gone', a, line, 'Nothing was received, but heard_from_plant is true, so this is not a '
                          'plant that has yet to start. socket.refused() says that it is gone, and the program ends.')
             elif line == 'silence':
-                self.add('gives-up', a, line, f'{silence / 1000:.0f} s has passed without a Sensor. Nothing was refused, so the program '
+                self.add('gives-up', a, line, f'{silence / 1000:.0f} s has passed without a reading. Nothing was refused, so the program '
                          'cannot tell why; it says so and ends.')
             elif line == 'ctrlc':
                 self.add('sees-the-flag', a, line, 'The signal has ended receive() with nothing received, and stop_requested is set, '
@@ -740,7 +740,7 @@ class Story:
             if a <= 0 or a < self.opened - 0.5:
                 continue
             done = [n for t, n in self.sensors if t <= a]
-            c = f'C{done[-1]}' if done else 'the first Command'
+            c = f'C{done[-1]}' if done else 'the first order'
             if kind == 'frozen':
                 woken = b
                 self.add('plant-freezes', a, self.where(a), f'SIGSTOP freezes the plant while it waits for {c}. Nothing tells the '
@@ -761,7 +761,7 @@ class Story:
                          f'tells the controller. {self.controller_now(at)}')
             if what == 'asked to stop':
                 self.add('plant-is-asked-to-stop', at, self.where(at), 'SIGINT reaches Rumoca, which notes the request. But it is waiting '
-                         f'for a Command, and goes on waiting. {self.controller_now(at)}')
+                         f'for an order, and goes on waiting. {self.controller_now(at)}')
         # From the messages, not from the lane: a plant that finds a Command waiting does not stop.
         for c in self.commands:
             if c['read'] is None or not 0 < c['read'] < self.end:
@@ -773,9 +773,9 @@ class Story:
             self.add(name, at, self.where(at), f'{does} {self.controller_now(at)}')
         if 0 < self.opened < self.end:
             self.add('plant-opens-its-port', self.opened, self.where(self.opened), 'Rumoca has compiled the model and opens its port. '
-                     f'From now on a Command is kept for it. {self.controller_now(self.opened)}')
+                     f'From now on an order is kept for it. {self.controller_now(self.opened)}')
         if self.over < self.end and 'killed' not in labels.values():
-            self.add('plant-exits', self.over, self.where(self.over), 'Rumoca has exited, and its port is closed. The last Command was '
+            self.add('plant-exits', self.over, self.where(self.over), 'Rumoca has exited, and its port is closed. The last order was '
                      f'delivered, so nothing was refused, and nothing tells the controller. {self.controller_now(self.over)}')
 
     def plant_in_realtime(self):
@@ -794,11 +794,11 @@ class Story:
             newest = [n for t, n in self.sensors if t < a][-1]
             name, reply = f'pass-{k}', next((n for t, n in self.sensors if a <= t <= b + 0.01), None)
             if not took and not any(c['at'] < a for c in self.commands):
-                found = 'No Command has ever come, so the plant keeps the inflow it began with.'
+                found = 'No order has ever come, so the plant keeps the inflow it began with.'
             elif not took:
                 count[0] += 1
                 name = f'{NTH[count[0] - 1]}-pass-without-a-command'
-                found = 'It finds no Command, and does not wait for one: it keeps the old inflow.'
+                found = 'It finds no order, and does not wait for one: it keeps the old inflow.'
                 late = next((c for c in self.commands if c['at'] > a), None)
                 if late and late['at'] - a < 5:
                     found += f' {late["tag"]} leaves {late["at"] - a:.2f} ms after the pass began.'
@@ -810,8 +810,8 @@ class Story:
                     count[2] += 1
                     name = f'{NTH[count[2] - 1]}-pass-with-two-commands'
                     found += ', and uses the newer'
-                found += ('.' if old is None else ', which answers the newest Sensor: it is in time.' if old == 0 else
-                          f'. The newest Sensor is S{newest}, so this answer is {old} Sensor{"s" if old > 1 else ""} old.')
+                found += ('.' if old is None else ', which answers the newest reading: it is in time.' if old == 0 else
+                          f'. The newest reading is S{newest}, so this answer is {old} reading{"s" if old > 1 else ""} old.')
             self.add(name, a, self.where(a), f'The plant\'s next pass begins. {found} It steps the tank and sends S{reply}. {self.controller_now(a)}',
                      also=f'pass-{k}' if name != f'pass-{k}' else None)
 
@@ -834,7 +834,7 @@ class Story:
             at = self.ms(t)
             if who == 'key':
                 self.add(self.key_name('presses', at, what), at, self.where(at), f'The operator presses {what}. Nothing wakes up: the key lies in '
-                         f'the terminal until the loop looks for keys, after the next Sensor. {self.controller_now(at)}')
+                         f'the terminal until the loop looks for keys, after the next reading. {self.controller_now(at)}')
             if who == 'ctl':
                 self.add('ctrl-c', at, self.where(at), 'SIGINT reaches the controller. The handler only sets stop_requested, but a signal '
                          f'also interrupts the system call that waits. {self.plant_now(at)}')

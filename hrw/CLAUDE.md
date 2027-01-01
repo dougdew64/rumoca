@@ -56,10 +56,12 @@ how he learns, which nothing else in this repository carries. The short form:
   and the programme carries it, with the standards for **robots** (ISO 10218, ISO/TS 15066,
   ANSI/A3 R15.08) beside the automotive ones. Cite standards from that roster, not from here.
 - **Decades of C/C++/Java — and COMPARE WITH RUST, NOT C++** *(Doug,
-  2026-12-24: "be forward looking and compare to Rust if possible")*. An analogy for a concept is
-  a Rust one (a rule's alternatives as an `enum`, a parse that may fail as a `Result`); C++
-  mappings (`rust-for-cpp-readers.md`) are a last resort, not the default. The rule and its
+  2026-12-24: "be forward looking and compare to Rust if possible")*. A programming
+  construct is compared with Rust's (a rule's alternatives as an `enum`, a parse that may fail as a
+  `Result`); C++ mappings (`rust-for-cpp-readers.md`) are a last resort, not the default. The rule and its
   history: `docs/working-with-doug.md`, *The background he brings*.
+- **A METAPHOR IS A CLAIM** *(Doug, 2027-01-01)*. Before a film, walk, code page or view uses one,
+  read [`docs/metaphors.md`](docs/metaphors.md).
 - **HE HAS BUILT A MODELICA COMPILER'S BACK HALF** *(2026-09-19)*. At Caterpillar he
   shipped **DAE export + a generated C solver + a Simulink S-Function for dSPACE HIL rigs**,
   still in production after fifteen years. So DAEs, integration, codegen, real-time and
@@ -424,9 +426,10 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > chat opens by `hrw://walk/<name.json>`, or `cargo run -- <Model.mo> --walk <walk.json>`), checked by the same
 > `compile_report::check_walk`, in the walk's column; `WALK=<file>` makes `shot`
 > draw each stop. **Since 2026-12-18 Doug gets walks with one click**: the walk
-> panel's chooser (since 2026-12-23 the one place for walks: it lists the model's walks
-> and opens its model walk by itself; since 2026-12-25 it only chooses, and each walk is written
-> from a button beside what it is about, as Parse's is). *Write a walk for the run* starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
+> column's **contents** are the one place for walks (since 2027-01-01, `src/contents.rs`: films and pages
+> too, grouped by the model's `contents.json`; **add every new walk, film or page there**). The model's
+> own walk opens by itself, and each walk is written
+> from a button beside what it is about, as Parse's is. *Write a walk for the run* starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
 > a second pass reviews it, and the window opens it (`src/walk_writer.rs`); Export carries
 > the open walk to the report at the stop on screen. **Since 2026-12-22 the writer reads the
 > model's project** (`~/dev/hcf` for `Night`) to choose what to show, and a stop may carry a

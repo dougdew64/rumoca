@@ -24,7 +24,7 @@ body.inside-a-page { background: var(--card); } .inside-a-page main { padding: 4
 <main>
 <div class="alone">
 <h1>Inside the wait for a deadline</h1>
-<p>The controller of <a href="timelines.html">the tank timelines</a> has worked out a Command, and holds it until its deadline. From
+<p>The controller of <a href="timelines.html">the tank timelines</a> has worked out an order for the pump, and holds it until its deadline. From
 the program this is one line, <code>late_us = timer-&gt;wait();</code>. This page shows what the kernel does in the meantime.</p>
 </div>
 <section>
@@ -149,7 +149,7 @@ function card(wait) {
     const d = el('div'), deep = `(34px + ${text.search(/\S|$/) + 4}ch)`; d.style.paddingLeft = `calc(12px + ${deep})`; d.style.textIndent = `calc(-1 * ${deep})`; // a long line goes on below, indented
     d.append(el('s', {}, String(block.first + i)), text || ' '); src.append(d); rows.push([d, block.parts[i]]);
     d.onclick = () => { const part = block.parts[i], [j, again] = part ? nextMoment(all, here, m => lit(m, part)) : [-1]; told.textContent = j < 0 ? `Line ${block.first + i} takes no step of its own.` : again ? `Line ${block.first + i} does not begin again in this wait; back to where it did.` : 'Click a line to go to the next moment it runs.'; if (j >= 0) go(j); }; }); }
-  const kernel = el('div', { className: 'kernel' }), two = el('div', { className: 'two' }), code = el('div'); code.append(src, told, el('p', { className: 'aside' }, 'advance() runs just before the sleep, and the lines between two system calls light together: their order comes from the code, and they have no time of their own.')); two.append(code, kernel);
+  const kernel = el('div', { className: 'kernel' }), two = el('div', { className: 'two' }), code = el('div'); code.append(src, told, el('p', { className: 'aside' }, 'advance() runs just before the sleep, and the lines between two system calls light together: which comes first is known from the code, and they have no time of their own.')); two.append(code, kernel);
   const inKernel = m => {
     kernel.replaceChildren(el('h3', {}, m.event ? 'The kernel\'s event: ' : 'In the kernel')); if (m.event) kernel.firstChild.append(el('code', {}, m.event));
     kernel.append(el('p', {}, m.event ? EVENTS[m.event] : NO_EVENT[m.name]));
@@ -175,7 +175,7 @@ function card(wait) {
   for (const m of all) { const r = el('tr'); r.append(el('td', {}, micro(m.at)), el('td', {}, m.name.replaceAll('-', ' ')), el('td', {}, m.event ?? '')); table.append(r); }
   const words = el('div'), fig = el('div', { className: 'fig' }); fig.append(svg); words.innerHTML = wait.say(run); // our own text, above
   words.append(el('p', { className: 'how' }, `This run: lockstep, TANK_PERIOD_MS=100, ${wait.id === 'quiet' ? 'on the machine as it was' : 'with two endless loops per processor'}; ${run.command}, on ${run.date}, kernel ${run.kernel}. The controller and the kernel were recorded together by perf, on the controller's clock, and neither ran under strace. Recording an event takes about a microsecond or more, so the steps look longer than they are. Every sentence about a time comes from the recording; what the kernel's events and functions do is general knowledge of the kernel, not recorded. The recording has no event for the hardware's timer being set.`));
-  box.append(words.firstElementChild, fig, bar, el('p', { className: 'aside', style: 'margin:0 0 10px;max-width:none' }, 'Red: the processor\'s own timer interrupts it. The order and the times are real; short steps are widened, and the long sleep is cut short.'), stage, two, words, list); FIGURES[wait.id] = { box, place: () => `${wait.id}/${all[here].name}`, step: d => go(here + d), open: name => { const i = all.findIndex(m => m.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : inSight(box) };
+  box.append(words.firstElementChild, fig, bar, el('p', { className: 'aside', style: 'margin:0 0 10px;max-width:none' }, 'Red: the processor\'s own timer interrupts it. What comes first and the times are real; short steps are widened, and the long sleep is cut short.'), stage, two, words, list); FIGURES[wait.id] = { box, place: () => `${wait.id}/${all[here].name}`, step: d => go(here + d), open: name => { const i = all.findIndex(m => m.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : inSight(box) };
   FIGURES[wait.id].tells = () => { const m = all[here]; return `${m.say} [${m.event ? `Kernel event ${m.event}, ` : ''}${micro(m.at)} from the deadline; ${Object.entries(cells).map(([k, c]) => `${k}: ${c[1].textContent}`).join('; ')}]`; };
   show(x(all[0].at), 0); return box;
 }

@@ -12,7 +12,7 @@
 //! would be: `hrw://window/settings`, `hrw://stage/Dae/node/storage`. `SCALE=1.5` draws with
 //! larger text. `all` in place of the tabs draws every
 //! sub-tab the model has. `WALK=<walk.json>` draws a walk-through's question and each of
-//! its stops (`walk-0.png`, `walk-1.png`, …), running the model first if the walk reads a run.
+//! its stops (`walk-0.png`, `walk-1.png`, …), after the model's contents (`contents.png`), running the model first if the walk reads a run.
 //! `DRAFT=<draft.json>` beside it takes in that draft of the walk, as the open window does,
 //! with what the draft changed marked. `FILM=6` beside it also draws six frames of each
 //! stop's film (`walk-1-frame-88.png`). `CHAT=<folder>` draws with the conversation in that
@@ -156,7 +156,12 @@ fn pictures() {
                 }
             })
             .expect("the window is open");
-        save(&mut cx, window, folder, "walk-0");
+        // The contents first, as they cover the open walk.
+        for (open, name) in [(true, "contents"), (false, "walk-0")] {
+            let _ = window.update(&mut cx, |w, _, cx| w.turn_to_contents(open, cx));
+            cx.run_until_parked();
+            save(&mut cx, window, folder, name);
+        }
         for i in 0..stops {
             let _ = window.update(&mut cx, |w, _, cx| {
                 w.show_walk_stop(Some(i), cx);

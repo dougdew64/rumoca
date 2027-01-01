@@ -8781,3 +8781,22 @@ increase?'"* (`ideas.md` #90.)
   stops if the runs no longer bear the sentences out. The walk's opening page links to it, so a walk's
   question now takes the same links as its stops, in the window and in an exported report. One film,
   and no general film maker.
+- **2027-01-01: plant simulation and control first, for about two months, on the tank; then compilation**
+  (Doug). The tank-level scenarios are where films, walks and code pages are worked out, and the ones
+  that exist are to be improved, not only added to. Compilation follows, and its goal is a film of
+  Pantelides' algorithm that someone with only basic calculus can understand.
+- **2027-01-01: the walk column has contents, not a drop-down** (Doug: with many more walks and films to
+  come, the list would be hard to understand; titles alone do not say which walk is out of date).
+  `contents.json` beside a model's walks groups them by subject, in a suggested order; an entry is one
+  idea, with its question, film, walk and pages. Nothing records what has been read. A walk the file
+  does not name is still listed, last, and a test holds the committed files to naming everything. A
+  model without the file lists its walks as before. The exported report keeps its own list.
+- **2027-01-01: a film, its walk and its pages use one set of words** (Doug). On the tank they are the
+  film's: *order*, *reading*, *the level we want*, *deadline*. The code's own word is given once.
+- **2027-01-01: a metaphor is a claim, and it shows its mapping** (Doug). Films, walks, code pages and
+  views may explain with one. Neither a metaphor nor showing the real thing is the default; when both
+  look promising, Doug chooses. The rules are in `docs/metaphors.md`, a file of its own because the four
+  had no rules file in common. Settled with it: a walk written by a button uses only a metaphor Doug has
+  already chosen, a metaphor never stands unlabelled under *In Rumoca*, and it may explain a walk's own
+  central idea even where books cover it. The compare-with-Rust rule (2026-12-24) now covers programming
+  constructs only.

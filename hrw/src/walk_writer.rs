@@ -1,6 +1,6 @@
 //! **Walks Claude writes for the window, on request** (Doug, 2026-12-18).
 //!
-//! The GPUI window's walk chooser asks for a walk through the model (*Write a model walk*),
+//! The GPUI window asks for a walk through the model (*Write a model walk*),
 //! or through the model and run on screen (*Write a walk for the run*); a stage's Summary asks
 //! for a walk of how that stage works (*Write a walk of Parse*, `WalkKind::Stage`, 2026-12-24). Nobody types a
 //! question and nobody chooses a file: the window
@@ -199,7 +199,7 @@ impl WalkKind {
         }
     }
 
-    /// Where the chooser lists it: model walks first, then stage walks, then runs.
+    /// Where the contents list it when no `contents.json` places it: model walks first, then stage walks, then runs.
     fn order(self) -> u8 {
         match self {
             WalkKind::Model => 0,
@@ -664,6 +664,8 @@ pub struct WrittenWalk {
     pub title: String,
     /// The run's stop time, for a simulation walk.
     pub t_end: Option<f64>,
+    /// How many stops it has.
+    pub stops: usize,
     pub current: bool,
     /// Only a draft: it has never been published.
     pub draft: bool,
@@ -732,6 +734,7 @@ pub fn written_walks(
             let walk = WrittenWalk {
                 file,
                 kind,
+                stops: walk.stops.len(),
                 title: walk.title,
                 t_end: (kind == WalkKind::Simulation)
                     .then(|| job["t_end"].as_f64())
@@ -1320,7 +1323,7 @@ mod tests {
 
     /// **A co-simulation walk is keyed by the run it keeps, and keeps it** (2026-12-27):
     /// two runs of one model get two walks; the run is published with the walk, read back
-    /// from beside it, and the chooser lists the walk as *Co-simulation*. No other kind of
+    /// from beside it, and the contents list the walk as *Co-simulation*. No other kind of
     /// walk reads a kept run.
     #[test]
     fn a_co_simulation_walk_keeps_the_run_it_is_about() {
@@ -2023,6 +2026,10 @@ mod tests {
                     .flatten()
                 {
                     let dir = walk.path();
+                    // The model's contents lie beside its walks (`contents`).
+                    if dir.ends_with(crate::contents::FILE) {
+                        continue;
+                    }
                     let at = dir.display();
                     for name in ["walk.json", "source.mo", "done.json", "job.json"] {
                         assert!(dir.join(name).is_file(), "{at}: no {name}");

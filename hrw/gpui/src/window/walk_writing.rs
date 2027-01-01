@@ -549,11 +549,8 @@ impl HrwWindow {
         cx: &mut Context<Self>,
     ) {
         self.walks_writing.retain(|key| *key != job.key);
-        // The chooser lists it from now on; an open list is read again.
-        if self.walk_choices.is_some() {
-            self.walk_choices = None;
-            self.toggle_walk_choices(cx);
-        }
+        // The contents list it from now on.
+        self.read_contents(cx);
         match written {
             Ok(file) => {
                 let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key)
@@ -570,7 +567,7 @@ impl HrwWindow {
                 } else {
                     self.notice = Some(format!(
                         "The walk for {name} is ready: open {name}, and choose it in the \
-                         walk chooser at the top of the walk\u{2019}s column."
+                         contents in the walk\u{2019}s column."
                     ));
                 }
             }

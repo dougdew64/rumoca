@@ -23,7 +23,10 @@ use hrw::compile_report::{
 use hrw::walk_sections::Place;
 use links::Then;
 
+mod contents;
 mod draft;
+
+pub(super) use contents::ContentsSeen;
 
 /// The selection areas of a walk's text, one per section, so a drag in one section selects
 /// nothing in another (`markdown::Note::named`).
@@ -60,7 +63,7 @@ pub(super) type ExportedWalks = (Vec<(Walk, String)>, (usize, Option<usize>));
 pub(super) struct Walking {
     file: PathBuf,
     walk: Walk,
-    /// How the chooser names its kind: *Model* or *Run*; `None` for one HRW did not write.
+    /// How its kind is named before its title: *Model* or *Run*; `None` for one HRW did not write.
     label: Option<&'static str>,
     state: WalkState,
     /// The stop on screen, from 0; `None` before the first, when the question is shown.
@@ -143,6 +146,7 @@ impl HrwWindow {
             }
         };
         hrw::diagnostics::record_action("walk", file.display().to_string());
+        self.contents_open = false;
         // A walk asked for is a walk to read: its column is shown (Doug, 2026-12-24).
         self.reveal_walk();
         // A run's walk HRW wrote is about the run its job recorded: run to that, so its
@@ -204,6 +208,7 @@ impl HrwWindow {
     /// question. A run's walk never opens by itself: opening one sets the stop time and
     /// starts a run, which waits for a click.
     pub(super) fn open_model_walk_if_due(&mut self, cx: &mut Context<Self>) {
+        self.read_contents(cx);
         if !std::mem::take(&mut self.model_walk_due) || self.walking.is_some() {
             return;
         }
@@ -235,40 +240,10 @@ impl HrwWindow {
     /// Put the walk away, and its moments with it.
     pub fn close_walk(&mut self, cx: &mut Context<Self>) {
         self.walking = None;
-        self.walk_choices = None;
+        self.contents_open = false;
+        self.read_contents(cx);
         self.mark_moments(cx);
         cx.notify();
-    }
-
-    /// **Open or close the walk chooser** (Doug, 2026-12-23: only the walk opened last could
-    /// be seen). It lists every walk written for the model on screen, read from disk as it
-    /// opens, so a walk finished a moment ago is there.
-    pub(super) fn toggle_walk_choices(&mut self, cx: &mut Context<Self>) {
-        self.walk_choices = match (&self.walk_choices, &self.session.compiled) {
-            (None, Some(compiled)) => Some(hrw::walk_writer::written_walks(
-                &self.bridge_folder(),
-                &compiled.name(),
-                self.session.source_text(),
-                compiled.unit_key().as_deref(),
-            )),
-            _ => None,
-        };
-        cx.notify();
-    }
-
-    /// Open the walk chosen from the list, which then closes.
-    fn choose_listed_walk(&mut self, file: PathBuf, cx: &mut Context<Self>) {
-        self.walk_choices = None;
-        self.open_walk(file, cx);
-    }
-
-    /// The chooser's entries as drawn, for tests: `Model: title`, `Run: title`.
-    pub fn walk_choice_labels(&self) -> Vec<String> {
-        self.walk_choices
-            .iter()
-            .flatten()
-            .map(|w| format!("{}: {}", w.kind.label(), w.title))
-            .collect()
     }
 
     /// The film of the stop on screen, for tests and `examples/shot.rs`.
@@ -276,17 +251,8 @@ impl HrwWindow {
         self.walking.as_ref()?.film.clone()
     }
 
-    /// The files of the chooser's entries while it is open, for tests.
-    pub fn walks_written_for_test(&self) -> Vec<PathBuf> {
-        self.walk_choices
-            .iter()
-            .flatten()
-            .map(|w| w.file.clone())
-            .collect()
-    }
-
     /// **A walk's two buttons, beside what the walk is about** (Doug, 2026-12-25: the same in
-    /// every view, and only walks in the chooser). The first writes the walk, or opens it once
+    /// every view, and only what there is to open in the contents). The first writes the walk, or opens it once
     /// it is written; the second, shown once it is written, writes it again, and the new walk
     /// replaces the old only after it has passed. While Claude writes it, the first says so and
     /// cannot be pressed. `act` is what a press does: `again` is false for the first button and
@@ -408,59 +374,6 @@ impl HrwWindow {
             },
             cx,
         )
-    }
-
-    /// **The list under the chooser**: each walk by its kind and title, the open one marked,
-    /// and one written before the model's text changed says so.
-    fn walk_choice_list(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        let choices = self.walk_choices.as_ref()?;
-        let open = self.walking.as_ref().map(|w| w.file.clone());
-        let mut rows: Vec<gpui::AnyElement> = Vec::new();
-        for (i, choice) in choices.iter().enumerate() {
-            let file = choice.file.clone();
-            let is_open = open.as_ref() == Some(&choice.file);
-            let row = div()
-                .id(("walk-choice", i))
-                .debug_selector(move || format!("walk-choice:{i}"))
-                .px_3()
-                .py_0p5()
-                .whitespace_nowrap()
-                .cursor_pointer()
-                .when(is_open, |d| d.bg(rgb(theme::HOVER)))
-                .hover(|d| d.bg(rgb(theme::SELECTED)))
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.choose_listed_walk(file.clone(), cx)),
-                )
-                .child(format!("{}: {}", choice.kind.label(), choice.title))
-                .when(choice.draft, |d| {
-                    d.child(weak(" \u{2014} draft, not published".to_owned()))
-                })
-                .when(!choice.current, |d| {
-                    d.child(weak(" \u{2014} written for an earlier text".to_owned()))
-                });
-            rows.push(row.into_any_element());
-        }
-        let list = menu_box("walk-list")
-            .mt_1()
-            .min_w(theme::size(200.0))
-            .text_size(theme::size(14.0))
-            // A press outside closes the list, unless it is on the chooser itself, whose
-            // click then closes it (with this too, the click would open it again).
-            .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                if !this.walk_chooser_at.get().contains(&event.position) {
-                    this.walk_choices = None;
-                    cx.notify();
-                }
-            }))
-            .when(rows.is_empty(), |list| {
-                list.child(
-                    weak("No walks written for this model yet.".to_owned())
-                        .px_3()
-                        .py_1(),
-                )
-            })
-            .children(rows);
-        Some(gpui::deferred(gpui::anchored().snap_to_window().child(list)).into_any_element())
     }
 
     /// **Mark the walk's moments on the plots**: those of a walk whose check passed, or
@@ -960,85 +873,12 @@ impl HrwWindow {
         self.show_walk_stop(at, cx);
     }
 
-    /// **With a model and no walk open, the panel is only its chooser row** (Doug,
-    /// 2026-12-23): the walks written for the model are one click away, and nothing else
-    /// takes room from it. Walks are written from what they are about (`walk_bar`).
-    fn no_walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        if self.session.compiled.is_none() {
-            // The column is there before a model is: say what it is for.
-            return Some(
-                div()
-                    .debug_selector(|| "walk-empty".into())
-                    .p_3()
-                    .child(weak("Walks: open a model to choose one or write one."))
-                    .into_any_element(),
-            );
-        }
-        Some(
-            div()
-                .debug_selector(|| "walk-empty".into())
-                .flex_none()
-                .w_full()
-                .px_3()
-                .py_2()
-                .border_b_1()
-                .border_color(rgb(theme::LINE))
-                .bg(rgb(theme::PANEL))
-                .child(self.walk_chooser_row("Choose a walk".to_owned(), false, cx))
-                .into_any_element(),
-        )
-    }
-
-    /// **The chooser row** (Doug, 2026-12-23): *Walk*, set like *Find variable*, then the
-    /// open walk's name, which a click opens a list beneath of the model's walks: only walks,
-    /// since 2026-12-25 (Doug), when writing them moved beside what each is about. Then ✕, when a walk is open (`closable`), which closes it
-    /// and deletes nothing. A long title is cut short rather than pushing ✕ onto a line of
-    /// its own.
-    fn walk_chooser_row(&self, named: String, closable: bool, cx: &mut Context<Self>) -> gpui::Div {
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(div().flex_none().text_size(theme::size(14.0)).child("Walk"))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .id("walk-chooser")
-                            .debug_selector(|| "walk-chooser".into())
-                            .relative()
-                            .flex()
-                            .gap_1()
-                            .px_2()
-                            .py_0p5()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(rgb(theme::LINE))
-                            .cursor_pointer()
-                            .hover(|d| d.bg(rgb(theme::SELECTED)))
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .child(div().flex_1().min_w_0().truncate().child(named))
-                            .child(div().flex_none().child("\u{25be}"))
-                            .child(super::menus::record_bounds(self.walk_chooser_at.clone()))
-                            .on_click(cx.listener(|this, _, _, cx| this.toggle_walk_choices(cx))),
-                    )
-                    .children(self.walk_choice_list(cx)),
-            )
-            .children(closable.then(|| {
-                // Closing, not deleting (Doug asked, 2026-12-23): the walk stays in the list.
-                button("walk-close", "\u{2715}", true)
-                    .tooltip(tip("Close this walk (it stays in the walk list)"))
-                    .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx)))
-            }))
-    }
-
-    /// The walk's column: the chooser, ◀ ▶, where the stop is, and its prose, filling the
+    /// The walk's column: the contents, or the open walk: its title, ◀ ▶, where the stop is, and its prose, filling the
     /// column (Doug, 2026-12-24: a column of its own).
     pub(super) fn walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        let Some(walking) = self.walking.as_ref() else {
-            return self.no_walk_panel(cx);
+        let walking = match self.walking.as_ref() {
+            Some(walking) if !self.contents_open => walking,
+            _ => return Some(self.contents_panel(cx)),
         };
         let count = walking.stops().len();
         let status = match (&walking.state, walking.at) {
@@ -1067,7 +907,7 @@ impl HrwWindow {
             Some(kind) => format!("{kind}: {}", walking.walk.title),
             None => walking.walk.title.clone(),
         };
-        let chooser_row = self.walk_chooser_row(named, true, cx);
+        let title_row = Self::walk_title_row(named, cx);
         let step_row = div()
             .flex()
             .flex_wrap()
@@ -1096,7 +936,7 @@ impl HrwWindow {
             .flex()
             .flex_col()
             .gap_2()
-            .child(chooser_row)
+            .child(title_row)
             .child(step_row);
         // **The *Why* is more of the last section**, not one of its own (Doug,
         // 2026-12-23): it is the mathematics behind that section's text, so it simply

@@ -151,6 +151,7 @@ impl HrwWindow {
 
     /// Take in the open walk's file if it has changed and is done being written.
     fn look_at_walk_file(&mut self, cx: &mut Context<Self>) {
+        self.look_at_contents(cx);
         let bridge = self.bridge_folder();
         let Some(walking) = &mut self.walking else {
             return;

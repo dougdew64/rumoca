@@ -191,8 +191,8 @@ def frames(R):
     # 4: the tank in lockstep
     assert all(R[f'lockstep-{k}-{i}'].h == q.h and R[f'lockstep-{k}-{i}'].q == q.q for k in ('quiet', 'busy') for i in (1, 2, 3)) and d[0].h == q.h
     F['tank'] = [
-        {'name': 'quiet', 'say': 'The level in the quiet run. The dashed line is the setpoint.', 'panels': [level([0, 60], [line(q, label='quiet')], setpoint=True)]},
-        {'name': 'busy-on-top', 'say': f'The busy run, in orange, laid over the quiet one. Its commands left up to {us(max(b.late))} after their deadlines.',
+        {'name': 'quiet', 'say': 'The level in the quiet run. The dashed line is the level we want, which the code calls the setpoint.', 'panels': [level([0, 60], [line(q, label='quiet')], setpoint=True)]},
+        {'name': 'busy-on-top', 'say': f'The busy run, in orange, laid over the quiet one. Its orders left up to {us(max(b.late))} after their deadlines.',
          'panels': [level([0, 60], [line(q, look='wide', label='quiet'), line(b, look='plant', label='busy')], setpoint=True)]},
         {'name': 'difference', 'say': 'One level minus the other, with the scale stretched more than a hundred times. It is zero at every one of the 600 passes, to the last bit. Three quiet runs and three busy ones all gave this same curve.',
          'panels': [{'title': 'Busy minus quiet, mm', 'view': [0, 60], 'y': [-3, 3], 'lines': [{'run': b.name, 'less': q.name, 'what': 'h', 'look': 'plant', 'label': 'busy minus quiet'}]}]}]
@@ -201,28 +201,28 @@ def frames(R):
     assert rq.first == rb.first, 'the two realtime runs did not start alike'
     mq, mb = rq.missed(), rb.missed()
     counts = {k: [len(R[f'realtime-{k}-{i}'].missed()) for i in (1, 2, 3)] for k in ('quiet', 'busy')}
-    print('passes with a late command', counts, mq, mb, 'late_us there', [rq.late[i - 1 - rq.first] for i in mq])
+    print('passes with a late order', counts, mq, mb, 'late_us there', [rq.late[i - 1 - rq.first] for i in mq])
     assert mq and len(mq) > len(mb) and rq.t[mq[-1]] < 5, 'the realtime story changed'
     far, when = apart(rq, rb)
     one, at = apart(d[1], d[0], 5)
     i = next(i for i in mq if i not in mb)
-    late = rq.late[i - 1 - rq.first]                          # of the command that answers reading i - 1, and missed pass i
+    late = rq.late[i - 1 - rq.first]                          # of the order that answers reading i - 1, and missed pass i
     span = [round(rq.t[mq[0]] - .3, 1), round(rq.t[mq[-1]] + .4, 1)]
     top = max(rq.q[mq[0] - 1:mq[-1] + 4]) * 1.25
     assert apart(d[1], d[0], 7, 34.95)[0] < .003
     F['realtime'] = [
         {'name': 'both', 'say': f'Realtime: the plant waits for nobody. Quiet and busy again, laid over each other. Now the two levels do differ, in these two runs by {far * 1000:.1f} mm at most, at t = {when} s. That is too little to see here.',
          'panels': [level([0, 60], [line(rq, look='wide', label='quiet'), line(rb, look='plant', label='busy')], setpoint=True)]},
-        {'name': 'a-command-misses', 'say': f'Close up, the inflow that each pass used. In the quiet run the command for the pass to t = {rq.t[i]} s left only {us(late)} after its deadline. That pass did not use it. '
-                                            f'The next pass did: {us(late)} late for the controller, a whole pass late for the tank. (Early in the run, a pass begins at about the moment of the deadline, so even a punctual command can miss.)',
+        {'name': 'a-command-misses', 'say': f'Close up, the inflow that each pass used. In the quiet run the order for the pass to t = {rq.t[i]} s left only {us(late)} after its deadline. That pass did not use it. '
+                                            f'The next pass did: {us(late)} late for the controller, a whole pass late for the tank. (Early in the run, a pass begins at about the moment of the deadline, so even a punctual order can miss.)',
          'panels': [{'title': 'Inflow used by each pass, m³/s', 'view': span, 'y': [0, top], 'fine': True,
                      'lines': [line(rb, 'q', 'plant', 'busy'), line(rq, 'q', 'ctl', 'quiet')],
                      'spans': [[round(rq.t[i] - .1, 1), rq.t[i], 'the pass it missed']]}]},
-        {'name': 'what-it-cost', 'say': f'The levels\' difference, in millimetres. The quiet run had more late commands than the busy one: {len(mq)}, all in the first {rq.t[mq[-1]]:.1f} s, against {len(mb)}. '
+        {'name': 'what-it-cost', 'say': f'The levels\' difference, in millimetres. The quiet run had more late orders than the busy one: {len(mq)}, all in the first {rq.t[mq[-1]]:.1f} s, against {len(mb)}. '
                                         f'(Three runs of each: {", ".join(map(str, counts["quiet"]))} late when quiet, {", ".join(map(str, counts["busy"]))} when busy.) At t = 10 s the difference is {abs(rq.h[99] - rb.h[99]) * 1000:.2f} mm.',
          'panels': [{'title': 'Quiet minus busy, mm', 'view': [0, 10], 'y': [-3, 3], 'lines': [{'run': rq.name, 'less': rb.name, 'what': 'h', 'look': 'ctl', 'label': 'quiet minus busy'}]}]},
-        {'name': 'every-command-late', 'say': f'Now make every command miss: each one is sent a whole pass late, on purpose. The level differs most just after the setpoint jumps: {one * 1000:.0f} mm, at t = {at} s. Two seconds after the jump it is off by less than 3 mm.',
-         'panels': [level([4.5, 12], [line(d[0], look='wide', label='in time'), line(d[1], look='plant', label='every command one pass late')], y=(0.45, 1.05), setpoint=True)]}]
+        {'name': 'every-command-late', 'say': f'Now make every order miss: each one is sent a whole pass late, on purpose. The level differs most just after the wanted level jumps: {one * 1000:.0f} mm, at t = {at} s. Two seconds after the jump it is off by less than 3 mm.',
+         'panels': [level([4.5, 12], [line(d[0], look='wide', label='in time'), line(d[1], look='plant', label='every order one pass late')], y=(0.45, 1.05), setpoint=True)]}]
 
     # 6: how late is too late
     settle = {n: max(t for t, h in zip(d[n].t, d[n].h) if 5 < t < 35 and abs(h - 1) > .02) for n in SWEEP}
@@ -234,11 +234,11 @@ def frames(R):
     assert all(abs(R[f'realtime-delay-{n}'].swing(27, 34) - d[n].swing(27, 34)) < .005 for n in (13, 14))
     look = lambda n, before: [level([4, 35], ([line(d[before], look='faint', label=f'{before / 10:g} s' if before else 'no delay')] if before is not None else []) + [line(d[n], look='ctl', label=f'{n / 10:g} s' if n else 'no delay')], y=(0.4, 1.35), setpoint=True)]
     F['delay'] = [
-        {'name': 'none', 'say': f'No added delay. The setpoint jumps to 1 m at t = 5 s, and the level is within 2 cm of it for good after t = {settle[0]:.1f} s.', 'panels': look(0, None)},
-        {'name': 'half-a-second', 'say': f'Every command now reaches the pump 0.5 s late. The level starts later, and is within 2 cm for good after t = {settle[5]:.1f} s.', 'panels': look(5, 0)},
+        {'name': 'none', 'say': f'No added delay. The wanted level jumps to 1 m at t = 5 s, and the level is within 2 cm of it for good after t = {settle[0]:.1f} s.', 'panels': look(0, None)},
+        {'name': 'half-a-second', 'say': f'Every order now reaches the pump 0.5 s late. The level starts later, and is within 2 cm for good after t = {settle[5]:.1f} s.', 'panels': look(5, 0)},
         {'name': 'one-second', 'say': f'1 s. The level now overshoots, to {peak[10]:.2f} m, and comes back. It still settles: within 2 cm for good after t = {settle[10]:.1f} s.', 'panels': look(10, 5)},
-        {'name': '1300-ms', 'say': f'1.3 s. The level swings, and each swing is a little smaller than the last. A longer run, with the setpoint kept at 1 m, shows that it settles, but it takes more than a minute.', 'panels': look(13, 10)},
-        {'name': '1400-ms', 'say': f'1.4 s: a tenth of a second more. The swings stop shrinking. A longer run, with the setpoint kept at 1 m, was still swinging at t = 400 s, {long[14][1] * 100:.0f} cm from top to bottom. This is too late.', 'panels': look(14, 13)}]
+        {'name': '1300-ms', 'say': f'1.3 s. The level swings, and each swing is a little smaller than the last. A longer run, with the wanted level kept at 1 m, shows that it settles, but it takes more than a minute.', 'panels': look(13, 10)},
+        {'name': '1400-ms', 'say': f'1.4 s: a tenth of a second more. The swings stop shrinking. A longer run, with the wanted level kept at 1 m, was still swinging at t = 400 s, {long[14][1] * 100:.0f} cm from top to bottom. This is too late.', 'panels': look(14, 13)}]
     seconds = next(t for t, h in zip(R['long-13'].t, R['long-13'].h) if t > 5 and all(abs(x - 1) <= .02 for u, x in zip(R['long-13'].t, R['long-13'].h) if u >= t))
     print('1.3 s settles to 2 cm at', seconds)
     assert 65 < seconds < 125

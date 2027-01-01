@@ -341,7 +341,7 @@ fn three_columns_follow_their_dividers() {
                 "{when}: a gap"
             );
         }
-        inside(cx, "walk-column", "walk-empty", when);
+        inside(cx, "walk-column", "contents", when);
         inside(cx, "chat-column", "chat", when);
         inside(cx, "right", "tabs", when);
     };
@@ -5555,8 +5555,8 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     inside(
         cx,
         "walk-column",
-        "walk-empty",
-        "the chooser, with no walk open",
+        "contents",
+        "the contents, with no walk open",
     );
     // With no run, Add to plot says to run the model first.
     let said = view.update(cx, |w, cx| {
@@ -5567,19 +5567,15 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     assert!(find(cx, "menu-item:write-walk").is_none());
     assert!(find(cx, "menu-item:open-walk").is_none());
     click(cx, "menu:File");
-    click(cx, "walk-chooser");
     assert!(
-        view.read_with(cx, |w, _| w.walk_choice_labels().is_empty()),
+        view.read_with(cx, |w, _| w.listed_walks().is_empty()),
         "none yet"
     );
-    // The chooser only chooses (Doug, 2026-12-25): writing is beside the source.
+    // The contents only list (Doug, 2026-12-25): writing is beside the source.
     assert!(
         find(cx, "walk-action:model").is_none(),
-        "no write entry in the chooser"
+        "no write entry in the contents"
     );
-    // A second click on the chooser closes its list, rather than closing and reopening it.
-    click(cx, "walk-chooser");
-    assert!(find(cx, "walk-list").is_none(), "the list closes");
     click(cx, "tab:Source");
     click(cx, "button:model-walk");
     assert!(
@@ -5597,12 +5593,12 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         "{}",
         stops[0].prose()
     );
-    click(cx, "walk-chooser");
+    click(cx, "button:walk-contents");
     assert_eq!(
-        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        view.read_with(cx, |w, _| w.listed_walks()),
         ["Model: What the ball is"]
     );
-    click(cx, "walk-chooser");
+    click(cx, "button:walk-back");
     // Opened again, the model shows its model walk, at its question.
     open(&view, "HarmonicOscillator", cx);
     assert!(
@@ -5637,21 +5633,21 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     });
     std::fs::write(other.join("walk.json"), hand.to_string()).unwrap();
     std::fs::write(other.join("done.json"), "{}").unwrap();
-    click(cx, "walk-chooser");
+    click(cx, "button:walk-contents");
     assert_eq!(
-        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        view.read_with(cx, |w, _| w.listed_walks()),
         ["Model: What the ball is", "Run: The second walk"]
     );
-    click(cx, "walk-choice:1");
+    click(cx, "contents-walk:1");
     until(cx, "the second walk", |cx| {
         view.read_with(cx, |w, _| w.walk_title() == Some("The second walk"))
     });
     assert!(
-        view.read_with(cx, |w, _| w.walk_choice_labels().is_empty()),
+        view.read_with(cx, |w, _| w.listed_walks().is_empty()),
         "the list closes on a choice"
     );
-    click(cx, "walk-chooser");
-    click(cx, "walk-choice:0");
+    click(cx, "button:walk-contents");
+    click(cx, "contents-walk:0");
     until(cx, "the model walk again", |cx| {
         view.read_with(cx, |w, _| w.walk_title() == Some("What the ball is"))
     });
@@ -5676,12 +5672,16 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     .unwrap();
     let text = hand.to_string().replace("The second walk", "A new walk");
     std::fs::write(draft.join("draft.json"), text).unwrap();
-    click(cx, "walk-chooser");
-    let labels = view.read_with(cx, |w, _| w.walk_choice_labels());
+    // The contents on screen are read again when a walk appears.
+    view.update(cx, |w, cx| w.watch_walk_file(cx));
+    until(cx, "the draft in the contents", |cx| {
+        view.read_with(cx, |w, _| w.listed_walks().len() == 3)
+    });
+    let labels = view.read_with(cx, |w, _| w.listed_walks());
     let at = labels.iter().position(|l| l == "Run: A new walk");
     let choice = match at.expect("the draft is listed") {
-        1 => "walk-choice:1",
-        2 => "walk-choice:2",
+        1 => "contents-walk:1",
+        2 => "contents-walk:2",
         other => panic!("listed at {other}: {labels:?}"),
     };
     click(cx, choice);
@@ -5716,24 +5716,22 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     until(cx, "the failed rewrite", |cx| {
         notice(cx).contains("was not written")
     });
-    click(cx, "walk-chooser");
     assert_eq!(
-        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        view.read_with(cx, |w, _| w.listed_walks()),
         ["Model: What the ball is", "Run: The second walk"],
         "the old walk stays"
     );
     // Written again, it revises the walk it replaces, which is published in its place.
-    let model_walk = view.read_with(cx, |w, _| w.walks_written_for_test()[0].clone());
-    click(cx, "walk-chooser");
+    let model_walk = view.read_with(cx, |w, _| w.listed_walk_files()[0].clone());
     rewrite("The ball, again", "e");
     click(cx, "tab:Source");
     click(cx, "button:model-walk-again");
     until(cx, "the new model walk", |cx| {
         view.read_with(cx, |w, _| w.walk_title() == Some("The ball, again"))
     });
-    click(cx, "walk-chooser");
+    click(cx, "button:walk-contents");
     assert_eq!(
-        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        view.read_with(cx, |w, _| w.listed_walks()),
         ["Model: The ball, again", "Run: The second walk"]
     );
     // Published to the committed walks of that bridge.
@@ -5743,6 +5741,85 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         model_walk.display()
     );
     let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// **The contents group a model's walks, films and pages** (Doug, 2027-01-01): its file's
+/// titles and questions are shown, a walk opens from them, **Contents** covers the open walk
+/// and **Back to the walk** returns to the stop it was at, and a page is asked of VS Code.
+#[test]
+fn the_contents_lead_to_walks_and_pages_and_back() {
+    let mut app = app(93);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    let bridge = std::env::temp_dir().join(format!("hrw-contents-window-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bridge);
+    let model = bridge
+        .join("walks-store")
+        .join("plain")
+        .join("BouncingBall");
+    for (folder, title) in [("one", "First walk"), ("two", "Second walk")] {
+        let dir = model.join(folder);
+        std::fs::create_dir_all(&dir).unwrap();
+        let stop =
+            serde_json::json!({ "stage": "flatten", "path": ["variables", "h"], "text": "x" });
+        let walk = serde_json::json!({ "title": title, "stops": [stop.clone(), stop] });
+        std::fs::write(dir.join("walk.json"), walk.to_string()).unwrap();
+        let job = r#"{"model": "BouncingBall", "kind": "cosimulation"}"#;
+        std::fs::write(
+            dir.join("job.json"),
+            job.replace("cosimulation", "simulation"),
+        )
+        .unwrap();
+        std::fs::write(dir.join("done.json"), "{}").unwrap();
+    }
+    let page = "examples/cosim/lateness_film.html";
+    let contents = serde_json::json!({ "title": "The ball", "groups": [{ "title": "Start here", "entries": [
+        { "walk": "two", "asks": "Why?", "film": { "text": "Film", "page": page } },
+        { "walk": "one", "asks": "How?", "early": true } ] }] });
+    std::fs::write(model.join("contents.json"), contents.to_string()).unwrap();
+    view.update(cx, |w, _| {
+        w.use_walk_writer(
+            hrw::walk_writer::Writer::Stand(bridge.join("none")),
+            bridge.clone(),
+        )
+    });
+    open(&view, "BouncingBall", cx);
+    show_walk_column(&view, cx);
+    until(cx, "the contents", |cx| {
+        view.read_with(cx, |w, _| w.listed_walks().len() == 2)
+    });
+    assert_eq!(
+        view.read_with(cx, |w, _| w.listed_walks()),
+        ["Run: Second walk", "Run: First walk"],
+        "in the file's order"
+    );
+    inside(cx, "walk-column", "contents", "the contents");
+    inside(cx, "contents", "contents-page:0", "the film's link");
+    click(cx, "contents-walk:0");
+    until(cx, "the walk", |cx| {
+        view.read_with(cx, |w, _| {
+            w.walk_title() == Some("Second walk")
+                && matches!(w.walk_state(), Some((WalkState::Ready(_), _)))
+        })
+    });
+    assert!(find(cx, "contents").is_none(), "the walk takes the column");
+    click(cx, "button:walk-next");
+    click(cx, "button:walk-next");
+    let stop = |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.walk_state().unwrap().1);
+    assert_eq!(stop(cx), Some(1));
+    // Over the walk, and back to its stop: by the button, and by its own entry.
+    for back in ["button:walk-back", "contents-walk:0"] {
+        click(cx, "button:walk-contents");
+        inside(cx, "walk-column", "contents", "over the walk");
+        click(cx, back);
+        assert!(find(cx, "contents").is_none(), "{back}");
+        assert_eq!(stop(cx), Some(1), "{back}");
+    }
+    click(cx, "button:walk-contents");
+    click(cx, "contents-page:0");
+    let said = view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned());
+    assert!(said.contains("lateness_film.html"), "{said}");
+    let _ = std::fs::remove_dir_all(&bridge);
 }
 
 /// The plot legend's names are text that can be selected (to paste into a question), and

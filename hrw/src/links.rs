@@ -285,8 +285,8 @@ pub enum HrwLink {
     },
     /// `hrw://walk/<name.json>` — open a walk Claude wrote in the chat, a file in the bridge
     /// folder's `walks/`, in the walk panel (Doug, 2026-12-23: walks are HRW's data, so the
-    /// window has no file chooser for them; the walks HRW writes are in the panel's
-    /// chooser). One plain file name, never a path, so a link reaches nothing else.
+    /// window has no file chooser for them; the walks HRW writes are in the
+    /// contents). One plain file name, never a path, so a link reaches nothing else.
     OpenWalk(String),
     /// `hrw://notebook/<name.nb>` — open a Wolfram notebook in Wolfram Desktop.
     ///

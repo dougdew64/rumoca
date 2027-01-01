@@ -36,6 +36,8 @@ Every code page keeps to this design:
 - It says what is recorded and what is recomputed, and which tool made the recording.
 - **Two runs are never joined as if they were one**: each tool slows a program differently.
 
+**A view or a code page that explains with a metaphor keeps to [`metaphors.md`](metaphors.md).**
+
 Only chosen scenarios exist so far. The second kind, *my run*, and the pages for the compiler's
 algorithms are designed but wait ([`ideas.md`](ideas.md) #108).
 
