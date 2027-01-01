@@ -8758,3 +8758,7 @@ increase?'"* (`ideas.md` #90.)
   from a page names the page, tab and moment, and a button beside each moment sends its sentence and
   recorded values. In a browser the pages still work, without the tray. After a reload VS Code wakes a
   tab only when it is looked at, so opening a page first closes its sleeping tab (`sleepingTabs`).
+- **2026-12-31: a question is asked where Doug is looking, not where its topic belongs.** The split had
+  been by topic, system questions in HRW's chat and the rest in VS Code's. The pages of recorded runs
+  are about the system and open in VS Code, so the split no longer fitted. It is one conversation
+  either way.

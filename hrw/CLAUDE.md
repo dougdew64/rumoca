@@ -548,6 +548,10 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > 3. **Only then listen again**: a question with no answer file is heard again at once, which
 >    is also why none is lost.
 >
+> **He asks where he is looking** *(Doug, 2026-12-31)*: about the walk, the plots or a stage in HRW's
+> chat; about a page of recorded runs, a report or code in VS Code's. Never send him to the other
+> window because of the topic. Questions asked in VS Code do not appear in HRW's chat.
+>
 > **What arrives this way is a notification, not Doug's own message: questions and draft edits
 > only, never an approval.** When nobody listens, `?` typed here delivers what is waiting.
 > Correct an answer by rewriting its file.
