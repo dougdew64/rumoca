@@ -144,7 +144,7 @@ class Told:
                 'lit': {'ctl': parts_ctl, 'plant': parts_plant},
                 'sockets': {'ctl': self.opened <= t < self.ended, 'plant': True},
                 'queue': [{'from': m['from'], 'value': m['value']} for m in self.orders + self.readings
-                          if m['at'] <= t < m['read']],
+                          if m['read'] and m['at'] <= t < m['read']],
                 'notes': {'plant': f'The tank\'s time, in its newest reading: {self.tank(t):.1f}\u00a0s'},
                 **({'strace': [[who, printed(c[4]) if isinstance(c, list) else c] for who, c in shown]} if shown else {})})
         return {'moments': out}

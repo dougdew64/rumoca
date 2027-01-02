@@ -1,0 +1,95 @@
+{
+ "title": "A message comes late",
+ "question": "A late message does arrive. Is that better than a lost one?\n\n**The fault is caused on purpose**, by the relay that stands between the two programs. Neither the controller nor Rumoca was changed.\n\n**To read first:** the walk *An order is lost*, which explains the relay. The letters come from [[hrw://page/examples/cosim/talking_film.html | the film]].",
+ "prerequisites": [
+  {
+   "concept": "UDP",
+   "why": "UDP does not promise that messages arrive in the order in which they were sent. Stops 3 and 4 depend on that.",
+   "read": "linux-udp"
+  },
+  {
+   "concept": "The tcpdump command",
+   "why": "Stop 5 uses it to measure the time between messages. The stop explains the options it needs.",
+   "read": "linux-tcpdump"
+  }
+ ],
+ "stops": [
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**The relay holds one message back, and passes all the others on meanwhile.** Its command line says which, and for how many milliseconds:\n\n`./build/relay --delay order:50:250`\n\nOn a real network this can happen when two messages take different ways, and one way takes longer.\n\n**Look at the plot:** this is a realtime run with that fault. Shortly after t = **5 s** the pump, `q_in`, does something odd. Stop 3 looks at it closely.\n\n## In the metaphor\n\nThe third house puts a letter **on a shelf**, and posts it later. The letters that come in between go past it.\n\n**Where the letters mislead:** from the date or the news in it you would see that a letter is old. An order holds one number, the flow, and nothing else.\n\n**Before the next stop:** first lockstep. The relay holds order 51 back for 300 ms, as long as three passes. What will this do to the tank?",
+   "why": "The relay waits for three things at once: a message from either side, and the time at which a message on its shelf is due. That is why holding one back delays no other. It is in [[hrw://src/hrw/examples/cosim/relay/main.cpp#run | the relay]]."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**The plot doesn't matter here:** it shows a realtime run. The lockstep run is on the page.\n\n[[hrw://page/examples/cosim/late_message.html#lockstep/order-leaves | Open the moment when order 51 leaves]], and press → to the end.\n\n**The tank notices nothing.** The plant waits for its order, and the tank's time stands still until the order comes. Then the pass is the same as it would have been 300 ms earlier.\n\n## In the controller\n\nThe controller notices something, because it has a clock of its own. Its next deadlines have passed while it waited for the reading. So it sends the next orders without sleeping, until it is back in its rhythm.\n\n## In the metaphor\n\nEverybody sleeps a little longer by the door. Nobody asks why.\n\n**Before the next stop:** in realtime the plant doesn't wait. The relay holds back order 50, the last one before the controller learns that we want 1 m. Two newer orders go past it. What will the pump do when order 50 arrives?",
+   "why": "In lockstep the plant takes no step without an order. It waits for one in [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#wait_for_command | wait_for_command]]. So no delay can change the tank's curves, as long as both programs are patient enough. The price is that lockstep can't tell you what a delay would do to a real plant.\n\nThe controller's sleep is in [[hrw://src/hrw/examples/cosim/tank-level/controller/periodic_timer.hpp#wait | PeriodicTimer::wait]]. When a deadline has passed already, the call to Linux returns at once."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "4.8",
+    "to": "5.7"
+   },
+   "text": "## In the loop\n\n**An old order replaces a newer one.**\n\n**Look at the plot:** in the pass to **5.2 s** the pump is fully open, {{at(q_in, 5.25)}} m³/s. In the pass to **5.3 s** it is back at {{at(q_in, 5.35):.4}}, the flow from before the rise. In the pass to **5.4 s** it is {{at(q_in, 5.45)}} again. In the plot *Plant behind the clock*, which HRW measured, the red dot at **5.1 s** is the pass in which order 50 was missing.\n\n[[hrw://page/examples/cosim/late_message.html#realtime/order-leaves | Open another run with the same fault]], and press → to the end.\n\n## In Rumoca\n\nIn each pass of a realtime run the plant takes everything out of its queue. The messages come out in the order in which they arrived, and each one replaces the one before. So the last to arrive counts, and not the last to be written. Here that is order 50.\n\nRumoca can't know better. An order says how much flow, and neither its number nor its time.\n\n## In the metaphor\n\nTwo letters lie in the box, and the old one came last. The plant reads both in the order in which they came, and does what the last one says.\n\n**Before the next stop:** the pump went back to the old flow for one pass, while the tank was still far below 1 m. Is that worse than an order that never comes?",
+   "why": "The loop that takes the messages is in [[hrw://src/crates/rumoca-transport-udp/src/lib.rs#drain | drain]], and [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#drain_udp | drain_udp]] says what to do with each.\n\n**Would it always happen?** No. An old order does this only if it arrives after a newer one, and is still the last to arrive when the plant looks. In this run the orders seem to come in the first half of the 100 ms between two looks, and wait in the queue for the next look. That is my reasoning, from the pass that took order 50: had the orders come later than that, order 50 would have missed the look that took order 52, and order 53 would have come after order 50 and before the next look. Then order 53 would have been the last, and the old order would have had no effect."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "4.5",
+    "to": "12"
+   },
+   "text": "## In the loop\n\n**What it cost.** In the last column two orders changed places: order 51 arrived just before order 50.\n\n| t | no fault | order 50 late (this run) | 50 and 51 change places |\n|---|---|---|---|\n| 5.2 s | 0.474 m | {{at(h, 5.25):.3}} m | 0.439 m |\n| 5.3 s | 0.510 m | {{at(h, 5.35):.3}} m | 0.476 m |\n| 6 s | 0.733 m | {{at(h, 6.05):.3}} m | 0.709 m |\n| 10 s | 0.974 m | {{at(h, 10.05):.3}} m | 0.973 m |\n\n**Look at the plot:** `h` stands almost still for one pass, just after t = **5.2 s**. About 35 mm are missing then: what one pass of full flow adds, beyond one pass of the old flow. By **10 s** about 1 mm is left.\n\n[[hrw://page/examples/cosim/late_message.html#swapped/order-leaves | Here is how two orders change places]]. Order 51 arrived in time, and still it never reached the pump.\n\n**So is late better than lost?** Here it is worse. If order 50 had been lost, nobody would have seen it in a plot: it said almost the same as order 49. It did harm *because* it arrived.\n\n**Was it a good choice for this tank?** My judgement, so argue with it:\n\n- **Rumoca** takes the newest *arrival*. From what an order says, Rumoca can't know which of two orders is older.\n- **The weak point is the order itself.** A number in it would be enough: the plant could then put an old one aside. The readings have such a number, and the walk *A reading goes missing, or comes out of turn* asks what it is worth.\n\nFor this tank the harm is small and passes quickly.\n\n**Before the next stop:** no message is missing, and no program complains. How could you find out from outside that one was late?",
+   "why": "The levels in the first and the last column are from runs recorded for [[hrw://page/examples/cosim/late_message.html | the page]], without HRW. They are the middle ones of three, and the three agreed to a tenth of a millimetre.\n\nAn order's layout is in [[hrw://src/hrw/examples/cosim/tank-level/tank.fbs#line:tableCommand | tank.fbs]]. A reading has the field `step`, and an order has nothing like it."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In Linux\n\n**The plot doesn't matter here:** this stop is about the messages.\n\n**No counter says that a message was late.** `nstat` can show how many messages Linux threw away, and a late message is not one of them. `ss` shows what waits in the queues at this moment, and the message on the relay's shelf is in no queue: the relay has already taken it out. You need a tool that writes down *when* each message passed. That is `tcpdump` again, with two things new. In a terminal of its own, before you start the run:\n\n`sudo tcpdump -i lo -n -ttt udp dst port 4245`\n\n- `-ttt`: each line begins with the time since the line before. You need this because a rhythm is easy to read, and a column of clock times is not.\n- `dst port 4245`: only the messages that go *to* this port. So you see the orders on their way to the plant, and the readings don't disturb the rhythm.\n\nThen make the run, in realtime, with `../relay/build/relay --delay order:50:250`.\n\n**How to read it:** about 100 ms between two lines is the rhythm. A gap of 200 ms means that one was missing. Two short gaps after it mean that one came in between two others. That is probably the missing one, but tcpdump can't say so: nothing in an order tells which it is.\n\n**Let a tool do the looking.** In a long list you could easily miss the three lines. `awk` reads line by line and can test a number in each:\n\n`sudo tcpdump -l -i lo -n -ttt udp dst port 4245 | awk '{split($1,t,\":\"); if (t[3] < 0.07 || t[3] > 0.13) print}'`\n\n- `-l` makes `tcpdump` hand over each line at once. Without it the lines come in large portions when they go into a pipe.\n- `$1` is the first word of a line, the time. `split` cuts it at each `:`, and `t[3]` is the seconds.\n- The line is printed only if the gap is far from 100 ms.\n\n[[hrw://page/examples/cosim/late_message.html#realtime/in-tcpdump | The page shows six lines of such a list]].\n\n**Before the last stop:** the gap showed that *something* was late. What would you look at to find out *where* it was held up?",
+   "why": "**Where was the time lost?** Watch the message at two places and compare. Here the two places are port 4244, where an order reaches the relay, and port 4245, where it reaches the plant. Between two computers you would run `tcpdump` on both, and then their clocks have to agree.\n\nThe first lines of the list may look irregular too, while the programs are still starting."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Predict, then try it.** The answers are not in this walk. Write down what you expect, and why, before you run anything. Leave picture 4 of the page for afterwards.\n\n1. **Order 51, 300 ms late, in realtime** (`--delay order:51:300`). This time the *important* order is late, the first one that says 1 m³/s. Will there be a dip in `q_in`, as in this run?\n2. **Reading 50, 900 ms late, in lockstep** (`--delay reading:50:900`). Will the run survive it? If so, how will the curves differ from those of a lockstep run without a fault?\n\n**Look at the plot, of this run and then of yours:** this run is the one to compare the first with.\n\n**To make a run:**\n\n1. In HRW, open the scenario `rumoca-scenario-relay.toml`.\n2. In a terminal, in `hrw/examples/cosim/tank-level`: `../relay/build/relay --delay order:51:300` (for the second run, `--delay reading:50:900`)\n3. In a second terminal, in the same folder: `TANK_PERIOD_MS=100 ./build/tank_controller`\n4. In HRW, choose the pacing `realtime` (for the second run, `lockstep`) and start the co-simulation.\n\nStart the relay again for each run, because it counts from its own start.",
+   "why": "For a lockstep run without a fault, start the relay with no options at all: it passes everything on.\n\nAfterwards, [[hrw://page/examples/cosim/late_message.html#patience/reading-leaves | picture 4 of the page]] has a reading that is later still."
+  }
+ ]
+}

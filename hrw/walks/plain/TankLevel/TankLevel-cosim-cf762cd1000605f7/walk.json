@@ -1,0 +1,105 @@
+{
+ "title": "An order is lost",
+ "question": "One order never reaches the plant. What does each program do about it, and was that a good choice for this tank?\n\n**The fault is caused on purpose**, by a small program that stands between the two. Neither the controller nor Rumoca was changed.\n\n**To read first:** the walks *Waiting in lockstep* and *Waiting in realtime*. The letters come from [[hrw://page/examples/cosim/talking_film.html | the film]].",
+ "prerequisites": [
+  {
+   "concept": "UDP",
+   "why": "Every stop depends on it: UDP does not promise that a message arrives, and tells nobody when one does not.",
+   "read": "linux-udp"
+  },
+  {
+   "concept": "The ss command",
+   "why": "Stop 5 uses it to see who has which port. The stop explains what it needs, and the manual has the rest.",
+   "read": "linux-ss"
+  },
+  {
+   "concept": "The strace command",
+   "why": "Stop 5 uses it on two programs that already run, to see what each one waits for.",
+   "read": "linux-strace"
+  },
+  {
+   "concept": "The tcpdump command",
+   "why": "Stop 5 introduces it. It writes down each message that passes.",
+   "read": "linux-tcpdump"
+  }
+ ],
+ "stops": [
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Three programs run here, not two.** On one computer a message is hardly ever lost, so the loss has to be caused. A program called **the relay** stands between the controller and the plant:\n\ncontroller `4242` ↔ `4244` relay `4243` ↔ `4245` plant\n\nThe numbers are ports. The relay has port 4244, where the controller expects the plant. So the controller sends its orders to the relay and can't see the difference. The relay sends each message on, unopened, and counts it. It loses the one that its command line names:\n\n`./build/relay --lose order:51`\n\n**Look at the plot:** the level we want, which is not drawn, rises from 0.5 m to 1 m at t = **5 s**. Soon after, `q_in` jumps: the pump opens fully. Order 51 is the controller's first answer to that rise. It is the order that the relay loses, in this run and in the runs with a loss on the page.\n\n[[hrw://page/examples/cosim/lost_order.html#through/order-leaves | Follow an ordinary order through the relay]] first, and press → to the end.\n\n## In the metaphor\n\n- **A third house** has taken over the plant's old address. Each letter goes there first.\n- It counts the letter and posts it again, **unopened**.\n- It **keeps one letter**, and tells nobody.\n\n**Where the letters mislead:** in an ordinary run there is no third house, and Linux carries each letter straight across. And on a real network nobody decides to keep a letter: a queue is full, or a cable is bad.\n\n**Before the next stop:** first lockstep, where the plant waits for each order. Order 51 is lost. What will the plant do, and what will the controller do?",
+   "why": "The relay is [[hrw://src/hrw/examples/cosim/relay/main.cpp#line:classRelay | one small C++ program]], and it knows nothing about tanks. Rumoca's ports are moved in a scenario of its own, `rumoca-scenario-relay.toml`.\n\n**Does the relay itself change the run?** It was measured with a relay that loses nothing. In lockstep the levels and flows of ten runs, five with the relay and five without, were the same in every pass. An order takes about 150 microseconds longer (the median in the realtime runs), and a pass is 100,000. [[hrw://page/examples/cosim/lost_order.html | The page]] has the numbers, under *What the relay itself changes*.\n\n**What it does not imitate:** a real network often loses several messages in a row. Here exactly one is lost, and we chose which."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**The plot doesn't matter here:** it shows a realtime run. The lockstep run is on the page.\n\n[[hrw://page/examples/cosim/lost_order.html#lockstep/order-leaves | Open the moment when order 51 leaves]], and press → to the end. Stop at each moment and ask what each program knows.\n\n**Both wait, each for the other.** The plant waits for an order. The controller waits for the reading that the plant sends only after an order. Nobody has crashed, and no call has failed in a way that names the fault.\n\n## In Rumoca\n\nThe plant's receive returns every 100 ms with `EAGAIN`, and Rumoca asks again. To Rumoca an order that is lost looks like an order that is not ready yet. So it waits without end, and the tank's time stands still.\n\n## In the controller\n\nAfter 1 s without a reading the controller gives up. It asks *did Rumoca stop?*, and ends. Rumoca had not stopped. From where the controller stands, a lost order and a plant that hangs look the same.\n\n## In the metaphor\n\nBoth sleep by their doors, and each waits for a letter that the other will write only when its own has come.\n\n**Before the next stop:** now realtime. The plant keeps time by itself and waits for nobody. Order 51 is lost again. Who will notice, and what will the pump do?",
+   "why": "Rumoca's wait is in [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#wait_for_command | wait_for_command]], and [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#idle_without_packet | idle_without_packet]] is what it does when nothing came. The controller's decision to end is in [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:\"Nosensorpacketfor\" | its main loop]].\n\n**Why does nobody send the order again?** The controller does repeat its first order, but only until it has heard from the plant once. After that a repeat could do harm: if the order had arrived after all, the plant would take the copy for the next order and make an extra pass. An order carries no number, so the plant could not tell the copy from a new one. Protocols that do repeat, such as TCP, number what they send, partly for this reason."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "4.8",
+    "to": "5.6"
+   },
+   "text": "## In the loop\n\n**Neither program stops, and neither program notices.**\n\n**Look at the plot:** the red dot in *Plant behind the clock*, at t = **5.1 s**, is the pass that got no order. In that pass `q_in` still has its old value, {{at(q_in, 5.15):.4}} m³/s. In the pass to **5.2 s** it is {{at(q_in, 5.25)}}: the pump is fully open, one pass later than it could have been.\n\nNow [[hrw://page/examples/cosim/lost_order.html#realtime/order-leaves | open the same moment on the page]], which shows another run with the same loss, and press → to the end.\n\n## In Rumoca\n\nThe plant looks into its queue and finds nothing. It keeps the last order and makes its pass. **Rumoca doesn't say that an order was missing.** The red dot is HRW's: HRW looked for the orders in Rumoca's record of each pass, and this pass has none.\n\n## In the controller\n\nThe controller checks the number of each reading, and no reading is missing. An order has no number, and the plant doesn't say that it got none. So the controller sends order 52 as if all were well.\n\nOrder 52 is not a second copy of order 51. The controller works out each order afresh from the newest reading. The tank still needs water, so the new order says the same as the lost one.\n\n## In the metaphor\n\nThe plant looks in its letterbox, finds nothing, and leaves the pump as the last letter said. The next letter comes as usual.\n\n**Before the next stop:** the pump opened one pass late. How much lower is the level because of that, and for how long?",
+   "why": "The plant's look is [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#drain_udp | drain_udp]], which takes what has arrived and does not wait.\n\n**I chose this run.** With a timer in each program, an order can reach the plant a little before its look or a little after, and then it is a pass late without any fault. The walk *The plant does not wait* explains why. I repeated the run until order 51 left the controller in time, so that the loss is the only thing to see here. In most attempts the orders were a pass late already."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "4.5",
+    "to": "12"
+   },
+   "text": "## In the loop\n\n**What the loss cost in realtime.** To see it, compare this run with one in which the same order arrived in time:\n\n| t | order 51 in time | order 51 lost (this run) |\n|---|---|---|\n| 5.2 s | 0.509 m | {{at(h, 5.25):.4}} m |\n| 8 s | 0.939 m | {{at(h, 8.05):.4}} m |\n| 10 s | 0.977 m | {{at(h, 10.05):.4}} m |\n| 19.9 s | 0.998 m | {{at(h, 19.95):.4}} m |\n\n**Look at the plot:** `h` rises steeply just after t = **5 s**. There the lost pass costs about {{(0.509 - at(h, 5.25)) * 1000:.0}} mm. By **8 s** the difference is about {{(0.939 - at(h, 8.05)) * 1000:.0}} mm, and it goes on shrinking. The plot shows only this run, so the differences are in the table.\n\n**Was it a good choice for this tank?** The facts are above. The judgement is mine, so argue with it:\n\n- **Realtime: keep the last order and go on.** I think it is good for this tank. The order says *how much* flow, and not *how much more*. So the next order puts the pump right, and nothing has to be repeated. What I miss is a word about it. Here HRW counted. Without a count, a run that loses one order in ten might only look like a controller that is badly tuned.\n- **Lockstep: the plant waits for ever.** For a simulation this is safe: you get no result, and not a wrong one. But one lost message ends the run, and the plant doesn't say what it is waiting for.\n- **Lockstep: the controller ends after 1 s.** It is right to stop. Its message names the wrong suspect, because it can't know better.\n\n**Before the next stop:** suppose that nobody had told you about the relay, and that the controller waits for ever too. The lockstep run stands still, and no program prints an error. What would you ask first?",
+   "why": "The column *in time* is from a run without the relay that was recorded for [[hrw://page/examples/cosim/lost_order.html | the page]]. The two runs are not copies of each other, so don't read anything into the last digit.\n\n**A lost order is not always visible.** In nine of the ten realtime runs that were recorded without a loss, the answer to the rise came one pass late by itself. At t = 5.2 s their level was 0.474 m, the same as here to the millimetre. In one pass a lost order and a late order look alike to the tank: both times it goes on with the old order.\n\nSometimes both happened. In one of the five recorded runs with the loss, the orders were a pass late already. Then the pump opened two passes late, and the level at 5.2 s was 0.439 m."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In Linux\n\n**The plot doesn't matter here:** this stop is about a run that stands still.\n\n**Follow the message.** It goes from place to place, so ask at each place whether it got there. Linux has a tool for each question. Make the fault yourself. In `hrw/examples/cosim/relay`, build the relay once with `cmake -S . -B build && cmake --build build`. Then use five terminals, all in `hrw/examples/cosim/tank-level`:\n\n1. `sudo tcpdump -i lo -n udp portrange 4242-4245`\n2. `../relay/build/relay --lose order:51`\n3. `TANK_PERIOD_MS=100 TANK_TIMEOUT_MS=0 ./build/tank_controller`\n4. `../../../../target/release/rumoca sim -c rumoca-scenario-relay.toml`\n\n`TANK_TIMEOUT_MS=0` makes the controller wait for ever, so you have time to look. After about five seconds everything stands still. In the fifth terminal, ask:\n\n**1. Do the programs still run?** `ps -o pid,stat,comm -C rumoca,relay,tank_controller`\n\n`ps` lists programs. You need it first, because a program that has crashed explains a silence at once. `-C` picks programs by name, and `-o` picks the columns. Under `STAT`, `S` is asleep, `R` is running and `T` is stopped.\n\n**2. Who has which port, and is a message lying unread?** `ss -uanp`\n\n`ss` lists sockets. You need it to see whether anybody would get a message sent to a port. `-u`: UDP. `-a`: all of them. `-n`: ports as numbers. `-p`: which program. `Recv-Q` above 0 means that messages have arrived and the program hasn't taken them.\n\n**3. What does each one wait for?** `strace -p $(pgrep -x tank_controller)`, and the same for `rumoca`\n\n`strace` shows a program's calls to Linux. You need it because *asleep* doesn't say why. `-p` attaches to a program that already runs, and Ctrl-C lets it go again. A line that isn't finished is the call it is in now.\n\n**4. Did Linux throw the message away?** `nstat -az UdpRcvbufErrors UdpNoPorts`\n\n`nstat` shows the counters of Linux's network code. You need it because Linux drops a UDP message without telling the programs, and only counts it. The first counter is for a full queue, and the second for a port that nobody had. They count from when the computer was started (`-a`), and `-z` shows them even at 0. So look before the fault and after it, and compare.\n\n**5. How far did it get?** Read the last lines of `tcpdump`, in the first terminal.\n\n`tcpdump` writes a line for each message that passes. You need it because the other tools look at the programs and at Linux's counters, and only this one sees each message pass. `-i lo` is the network inside this computer, and `-n` shows numbers in place of names. An ordinary pass has four lines. Count those of the last pass.\n\n[[hrw://page/examples/cosim/lost_order.html#find-it/it-stands-still | The page asks the same five questions]] of a recorded run, with the answers. Try it yourself first.\n\n**To think about** (this walk doesn't answer it): which of the five would have been enough on its own, if you could have only one?",
+   "why": "**Why in this order?** The first three look at what is there now, so they can be asked after the trouble began. The counters of `nstat` say more if you also read them before it. `tcpdump` shows only what passes while it runs, so it has to be started before. It also needs `sudo`, because it sees the messages of every program.\n\n`strace` may be refused on other machines: some allow it only for programs that you started from it, or with `sudo`.\n\n**Between two computers** the same questions are asked on both, and the name after `-i` is that of a real network connection. If the message is in the sender's list and not in the receiver's, it was lost on the way.\n\nAfter these five you can ask the relay itself. Its log is `relay.csv`, in the folder it was started from: [[hrw://src/hrw/examples/cosim/relay/main.cpp#line:arrived_ns | one row for each message]]."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Predict, then try it.** The answers are not in this walk.\n\nOrder 51 was an important one. Here are two others. For each, write down what you will see, and why, before you run it:\n\n1. **Order 300, in realtime.** By then the level has been near 1 m for a long time. What will the plot of the level show? And how would you find out that an order was lost at all?\n2. **Order 1**, first in lockstep and then in realtime. Does each run begin? And if one doesn't, what will the controller say, and after how long?\n\n**Look at the plot, of this run and then of yours:** this run ends at t = {{end:.0}} s, so order 300 needs a longer one.\n\n**To make a run:**\n\n1. In HRW, open the scenario `rumoca-scenario-relay.toml`.\n2. In a terminal, in `hrw/examples/cosim/tank-level`: `../relay/build/relay --lose order:300`\n3. In a second terminal, in the same folder: `TANK_PERIOD_MS=100 ./build/tank_controller`\n4. In HRW, choose the pacing and start the co-simulation.\n\nThe relay counts from when it was started. So start it again for each run, or its order 1 is not the run's.",
+   "why": "When you have seen a run, `grep lost relay.csv` shows the row of the message that the relay kept. `grep` prints the lines of a file that hold a word."
+  }
+ ]
+}

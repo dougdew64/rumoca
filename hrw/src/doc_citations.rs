@@ -3443,6 +3443,10 @@ mod tests_orphaned_docs {
             "crossing.html",
             "lockstep_wait.html",
             "realtime_wait.html",
+            "lost_order.html",
+            "late_message.html",
+            "sent_twice.html",
+            "out_of_turn.html",
         ]
         .map(|name| (name, cosim_page(name)));
         for dir in ["docs", "walks", "examples"] {
@@ -3520,6 +3524,10 @@ mod tests_orphaned_docs {
             ("crossing.html", "..", 13, "-B record_crossing.py --code"),
             ("lockstep_wait.html", "..", 12, "-B record_waits.py --code"),
             ("realtime_wait.html", "..", 10, "-B record_waits.py --code"),
+            ("lost_order.html", "..", 15, "-B record_relay.py --code"),
+            ("late_message.html", "..", 12, "-B record_faults.py --code"),
+            ("sent_twice.html", "..", 12, "-B record_faults.py --code"),
+            ("out_of_turn.html", "..", 10, "-B record_faults.py --code"),
         ] {
             let blocks = cosim_block(page, "code");
             let blocks = blocks.as_array().unwrap();

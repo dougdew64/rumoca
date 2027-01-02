@@ -1,0 +1,95 @@
+{
+ "title": "A message comes twice",
+ "question": "Nothing is lost, and nothing is late. One message arrives, and then the same bytes arrive once more. What harm could that do?\n\n**The fault is caused on purpose**, by the relay that stands between the two programs. Neither the controller nor Rumoca was changed.\n\n**To read first:** the walk *An order is lost*, which explains the relay. The letters come from [[hrw://page/examples/cosim/talking_film.html | the film]].",
+ "prerequisites": [
+  {
+   "concept": "UDP",
+   "why": "UDP may deliver a message twice, and tells nobody.",
+   "read": "linux-udp"
+  },
+  {
+   "concept": "The ss command",
+   "why": "Stop 5 watches a queue with it. The stop explains what it needs, and the manual has the rest.",
+   "read": "linux-ss"
+  }
+ ],
+ "stops": [
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**The relay sends one message on twice**, the second time a few microseconds after the first:\n\n`./build/relay --twice order:51`\n\nOrder 51 is the first one that says 1 m³/s. So the copy asks for nothing new: it says the same.\n\nCopies often come about when a sender gets no answer in time and sends its message again, although the first one did arrive.\n\n**Look at the plot:** this is a lockstep run with that fault, at t = **5 s**. You can't see anything wrong in it, and that is the point.\n\n## In the metaphor\n\nThe third house **copies a letter** and posts both.\n\n**Where the letters mislead:** a person who finds two equal letters knows that one is a copy. These programs take one message at a time, and don't compare it with the one before.\n\n**Before the next stop:** first lockstep, where one order makes one pass. What will the plant do with the copy? And what will the controller get for it?",
+   "why": "To the relay a copy is the same bytes, sent once more. It doesn't look into them: [[hrw://src/hrw/examples/cosim/relay/faults.hpp#line:enumclassKind | the faults it knows]] are all about whole messages."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "4.9",
+    "to": "6.2"
+   },
+   "text": "## In the loop\n\n[[hrw://page/examples/cosim/sent_twice.html#lockstep/order-leaves | Open the moment when order 51 leaves]], and press → to the end.\n\n**One message too many, and the two are out of step for good.** The plant makes a pass for the copy, and sends a reading for it. So two readings come back for one order of the controller. The controller takes one, and the other waits in its queue. In each pass after that, one reading comes and one is taken. So the queue is empty only for a moment in each pass, and then a reading waits in it again.\n\nFrom then on the controller answers a level that is **one pass old**, in every pass until the end of the run.\n\n**Look at the plot:** the pump is fully open until the pass to **5.6 s**, {{at(q_in, 5.65)}} m³/s, and begins to close in the pass to **5.7 s**, {{at(q_in, 5.75):.3}}. In a lockstep run without the fault it begins one pass earlier.\n\n## In the controller\n\nThe controller checks the numbers of the readings, and finds nothing wrong. Each one is the next. They are only old.\n\n## In the metaphor\n\nWhenever the controller goes to its box, a letter lies there already. The controller takes one out each day, and it is always yesterday's.\n\n**Before the next stop:** in realtime the clock decides how many passes there are. What will the copy do there?",
+   "why": "In lockstep the plant waits in [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#wait_for_command | wait_for_command]], and any message that arrives ends its wait. The controller was written with this danger in mind: it repeats its very first order until it hears from the plant, and [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:if(!heard_from_plant){ | no other]]. The comment above that line says why.\n\n**Why does it never recover?** The controller takes one reading for each order it sends, and the plant makes one for each order it gets. Both rules are right, and together they keep the surplus for ever."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**The plot doesn't matter here:** both runs of this stop are on the page.\n\n**An order twice, in realtime.** [[hrw://page/examples/cosim/sent_twice.html#realtime/order-leaves | Open it]], and press → to the end. The plant takes everything out of its queue in one look, and then makes one pass. The copy replaces an order that says the same. Nothing happens at all.\n\n**A reading twice, in realtime.** [[hrw://page/examples/cosim/sent_twice.html#reading/reading-leaves | Open this one too]]. Now it is the controller that gets a copy.\n\n## In the controller\n\nThe controller doesn't empty its queue. It takes *one* message in each cycle. So the copy costs it a whole cycle, and the next reading waits.\n\nThis time it notices: a reading has a number, and the same number comes again. It prints a warning. Then it works out an answer to the copy all the same.\n\n## In the metaphor\n\nThe plant empties its letterbox each time, and acts on the last letter. The controller takes one letter out, closes the box, and answers it.\n\n**Before the next stop:** the same fault, and two programs that take it so differently. Which way of reading a queue would you choose for a controller?",
+   "why": "The two ways of reading stand side by side in the code: [[hrw://src/crates/rumoca-transport-udp/src/lib.rs#drain | drain]] goes on until nothing is left, and [[hrw://src/hrw/examples/cosim/tank-level/controller/udp_socket.hpp#receive | UdpSocket::receive]] takes one.\n\n**Does the controller stay behind in realtime too?** Perhaps not for ever. The plant's own clock drifts, as the walk *The plant does not wait* shows. So the plant makes a little fewer readings than the controller has cycles, and the surplus can shrink. This is my reasoning from that drift, and no run on the page shows it."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "4.5",
+    "to": "12"
+   },
+   "text": "## In the loop\n\n**What it cost, in lockstep.**\n\n| t | no fault | order 51 twice (this run) |\n|---|---|---|\n| 5.5 s | 0.613 m | {{at(h, 5.55):.3}} m |\n| 6 s | 0.745 m | {{at(h, 6.05):.3}} m |\n| 8 s | 0.938 m | {{at(h, 8.05):.3}} m |\n| 10 s | 0.976 m | {{at(h, 10.05):.3}} m |\n\n**Look at the plot:** `h` at t = **6 s** is about {{(at(h, 6.05) - 0.745) * 1000:.0}} mm higher than without the fault, because the pump began to close one pass later. At **10 s** it is about {{(0.976 - at(h, 10.05)) * 1000:.0}} mm lower. Nothing in the curve looks wrong.\n\n**Was it a good choice for this tank?** My judgement, so argue with it:\n\n- **For this tank it hardly matters.** An answer that is 0.1 s old is nearly as good as a fresh one.\n- **Still I think it is the worst kind of fault so far**, because it stays. A lost order in realtime was over after one pass. This copy's effect lasted until the end of the run, and no program said a word.\n- **What is missing** is a controller that takes the *newest* reading in its queue. Rumoca does that with the orders in realtime, though not in lockstep.\n\nI changed nothing in either program: this is how they are.\n\n**Before the next stop:** one message waits in a queue, in every pass. Which tool shows you that?",
+   "why": "The column *no fault* is from runs recorded for [[hrw://page/examples/cosim/sent_twice.html | the page]], the middle ones of three.\n\n**Why higher at first and lower later?** The pump stayed open for one pass too long, and that gave more water. But while the pump is fully open, the controller leaves the memory in its control law alone. So that memory begins to grow one pass later, and stays smaller, and a smaller memory means a little less water afterwards. This is my reasoning from the control law. I have not measured the two effects apart."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In Linux\n\n**The plot doesn't matter here:** this stop is about a queue.\n\n**A program that is behind can look healthy.** In this lockstep run the controller runs, it answers, and it prints no warning. But its messages wait, and Linux can show that. One look at `ss` isn't enough, because a message may have come just now. So look again and again. Make the run, in lockstep, with `../relay/build/relay --twice order:51` and `TANK_PERIOD_MS=100 ./build/tank_controller`, and in another terminal:\n\n`watch -n 0.5 'ss -uan | grep -E \"Recv-Q|4242|4245\"'`\n\n- `watch` runs a command again and again and shows the newest result. You need it because the *change* tells you more than one number. `-n 0.5`: every half second. Ctrl-C ends it.\n- `ss -uan` lists the UDP sockets, and `grep -E` keeps the lines that hold one of these words.\n\n**How to read it:** look at `Recv-Q` in the line that begins its addresses with `127.0.0.1:4242`. That is the controller's queue. Until the tank reaches 5 s it is 0 at nearly every look. After that it is 960 at nearly every look.\n\n- **0 nearly always:** the program keeps up.\n- **Above 0 now and then:** normal. You looked just after a message had come.\n- **The same number above 0 at nearly every look:** the program is behind by a fixed number of messages. Divide by 960 to get that number of messages: each small message takes that much here, whatever its own size.\n- **Growing:** the program is slower than its messages come. Sooner or later the queue is full, and Linux drops what comes next.\n\n[[hrw://page/examples/cosim/sent_twice.html#lockstep/much-later | The page shows such a list]], taken while the controller slept.\n\n**Before the last stop:** you have found a program that is behind by one message. How would you bring it back in step without stopping the run?",
+   "why": "**Did two equal messages really come?** `tcpdump -x` prints the bytes of each message, and with `-ttt` also the time between two. A copy follows its original after a few microseconds. Equal bytes alone prove nothing here: while the pump is fully open, each order says the same as the one before.\n\nThe same way of reading `Recv-Q` helps with any program that receives UDP messages, not only with a controller."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Predict, then try it.** The answers are not in this walk. Write down what you expect, and why. Both runs are in lockstep.\n\n1. **Two copies:** `--twice order:51 --twice order:80`. What will `Recv-Q` of port 4242 be at the end?\n2. **A copy, and then a loss:** `--twice order:51 --lose reading:80`. In the walk *An order is lost* a single lost message ended a lockstep run. Will this one end? And what will `Recv-Q` be afterwards?\n\n**Look at the plot, of this run and then of yours:** each of your runs should look the same as this one until the tank reaches 8 s.\n\n**To make a run:**\n\n1. In HRW, open the scenario `rumoca-scenario-relay.toml`.\n2. In a terminal, in `hrw/examples/cosim/tank-level`: `../relay/build/relay --twice order:51 --lose reading:80`\n3. In a second terminal, in the same folder: `TANK_PERIOD_MS=100 ./build/tank_controller`\n4. In HRW, choose the pacing `lockstep` and start the co-simulation.\n\nStart the relay again for each run, because it counts from its own start.",
+   "why": "Keep `watch` from stop 5 running beside it. The answer to both questions is in the queue before it is in the plot."
+  }
+ ]
+}

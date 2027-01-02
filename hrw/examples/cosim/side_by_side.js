@@ -1,11 +1,15 @@
 // A page that follows both programs at once: crossing.html, lockstep_wait.html and realtime_wait.html.
 // The page has loaded code_page.js, holds its recorded moments in #runs and both programs' code in #code
 // (side_by_side.py), and has said SCENES: each scene's id, name, what it is about, and the event its times count from.
+// lost_order.html, late_message.html, sent_twice.html and out_of_turn.html have a third program between the two, the relay: its moments say what the relay does, and its queues have their ports.
 
 const RUNS = JSON.parse(document.getElementById('runs').textContent), CODE = JSON.parse(document.getElementById('code').textContent);
 document.getElementById('date').textContent = RUNS[SCENES[0].id].date;
-const DOES = { clock: 'Asleep, waiting for a time', message: 'Asleep, waiting for a message', works: 'Running', stopped: 'Stopped: it gets no processor', starting: 'Still starting: it has no socket yet', gone: 'Ended' };
-const WHO = { ctl: 'Controller', plant: 'Plant (Rumoca)' }, COLOUR = { ctl: 'var(--ctl)', plant: 'var(--plant)' };
+const DOES = { clock: 'Asleep, waiting for a time', message: 'Asleep, waiting for a message', works: 'Running', stopped: 'Stopped: it gets no processor', starting: 'Still starting: it has no socket yet', gone: 'Ended', relay: 'Asleep, waiting for a message from either side' };
+const RELAY = 'relay' in RUNS[SCENES[0].id].moments[0], HOUSES = RELAY ? ['ctl', 'relay', 'plant'] : ['ctl', 'plant'];
+const WHO = { ctl: 'Controller', plant: 'Plant (Rumoca)', relay: 'Relay (causes the fault)' }, COLOUR = { ctl: 'var(--ctl)', plant: 'var(--plant)', relay: 'var(--soft)' };
+// Each queue: whose it is, its port, its name, and who sends to it.
+const QUEUES = RELAY ? [['relay', 4244, 'relay', 'ctl'], ['plant', 4245, 'plant', 'ctl'], ['relay', 4243, 'relay', 'plant'], ['ctl', 4242, 'controller', 'plant']] : [['ctl', 4242, 'controller', 'plant'], ['plant', 4244, 'plant', 'ctl']];
 const clock = ms => Math.abs(ms) < 1 ? `${Math.round(Math.abs(ms) * 1000)} µs` : Math.abs(ms) < 1000 ? `${Math.abs(ms).toFixed(1)} ms` : `${(Math.abs(ms) / 1000).toFixed(2)} s`;
 
 const HINT = 'Only the code that runs at this moment is open. Click a line, or the name of a folded piece, to go to the next moment it runs.';
@@ -15,13 +19,13 @@ function card(scene) {
   const bar = el('div', { className: 'bar' }), back = el('button', { type: 'button', ariaLabel: 'Previous moment' }, '←'), next = el('button', { type: 'button', ariaLabel: 'Next moment' }, '→'), copy = el('button', { type: 'button' }, 'Copy link');
   const slide = el('input', { type: 'range', min: 0, max: all.length - 1, step: 1, value: 0, ariaLabel: 'Moment' }); bar.append(back, next, slide, copy, ...addMoment()); copyLink(copy, () => `${scene.id}/${all[here].name}`);
   const title = el('div', { className: 'now' }), at = el('span', { className: 't' }), said = el('p', { className: 'said' }); title.append(el('b', {}, 'Moment'), at);
-  const letters = el('p', { className: 'letters' }), street = el('div', { className: 'street' }), seen = el('div', { className: 'seen' });
+  const letters = el('p', { className: 'letters' }), street = el('div', { className: RELAY ? 'street three' : 'street' }), seen = el('div', { className: 'seen' });
 
-  const houses = {}, holds = {};
-  for (const who of ['ctl', 'plant']) { const h = el('div', { className: 'program' }), does = el('p'), note = el('p'); h.style.setProperty('--who', COLOUR[who]); h.append(el('h3', {}, WHO[who]), does, note); houses[who] = [h, does, note]; }
+  const houses = {}, holds = [];
+  for (const who of HOUSES) { const h = el('div', { className: 'program' }), does = el('p'), note = el('p'); h.style.setProperty('--who', COLOUR[who]); h.append(el('h3', {}, WHO[who]), does, note); houses[who] = [h, does, note]; }
   const linux = el('div', { className: 'linux' }); linux.append(el('h3', {}, 'Linux: the queue of each socket'));
-  for (const [who, port] of [['ctl', 4242], ['plant', 4244]]) { const row = el('div', { className: 'box' }), hold = el('div', { className: 'hold' }); row.append(el('span', {}, `port ${port}, ${who === 'ctl' ? 'controller' : 'plant'}`), hold); linux.append(row); holds[who] = hold; }
-  street.append(houses.ctl[0], linux, houses.plant[0]);
+  for (const [, port, name] of QUEUES) { const row = el('div', { className: 'box' }), hold = el('div', { className: 'hold' }); row.append(el('span', {}, `port ${port}, ${name}`), hold); linux.append(row); holds.push(hold); }
+  street.append(...(RELAY ? [houses.ctl[0], houses.relay[0], houses.plant[0], linux] : [houses.ctl[0], linux, houses.plant[0]]));
 
   // The code of both programs, side by side.
   const pair = el('div', { className: 'pair' }), told = el('p', { className: 'aside' }, HINT), rows = { ctl: [], plant: [] }, folds = { ctl: [], plant: [] }, boxes = {}, nothing = {};
@@ -46,22 +50,26 @@ function card(scene) {
     here = Math.min(all.length - 1, Math.max(0, i)); const m = all[here]; slide.value = here; back.disabled = !here; next.disabled = here === all.length - 1;
     at.replaceChildren(`${here + 1} of ${all.length}`, el('span', { className: 'what' }, `${m.name.replaceAll('-', ' ')}; ${m.at === 0 ? scene.event : `${clock(m.at)} ${m.at < 0 ? 'before' : 'after'} ${scene.event}`}`)); said.textContent = m.say;
     letters.replaceChildren(el('b', {}, 'In the film\'s letters: '), m.letters);
-    for (const who of ['ctl', 'plant']) {
+    for (const who of HOUSES) {
       houses[who][1].textContent = DOES[m[who]]; houses[who][0].classList.toggle('absent', ['starting', 'gone'].includes(m[who])); houses[who][2].textContent = m.notes?.[who] ?? '';
-      const hold = holds[who], mine = m.queue.filter(q => q.from !== who); hold.className = m.sockets[who] ? 'hold' : 'hold none'; hold.replaceChildren();
+    }
+    for (const [i, [who, port, , from]] of QUEUES.entries()) {
+      const hold = holds[i], mine = m.queue.filter(q => q.from === from && (!q.port || q.port === port)); hold.className = m.sockets[who] ? 'hold' : 'hold none'; hold.replaceChildren();
       if (!m.sockets[who]) hold.textContent = 'no socket, so no queue'; else if (!mine.length) hold.textContent = 'empty';
       for (const q of mine) { const b = el('b', {}, q.from === 'ctl' ? 'order' : 'reading'); hold.style.setProperty('--who', COLOUR[q.from]); hold.append(b, ` ${q.value}`); }
+    }
+    for (const who of ['ctl', 'plant']) {
       for (const [fold, runs] of folds[who]) fold.classList.toggle('folded', !runs(m));
       nothing[who].textContent = m.lit[who].length ? '' : m[who] === 'stopped' ? 'No line runs: the program is stopped.' : m[who] === 'gone' ? 'No line runs: the program has ended.' : 'None of the code below runs now.';
       lightRows(boxes[who], rows[who].map(r => r[0]), i => m.lit[who].includes(rows[who][i][1]));
     }
-    seen.replaceChildren(...(m.strace ? [el('span', {}, `What strace wrote about the ${m.strace[0][0] === 'ctl' ? 'controller' : 'plant'}'s call${m.strace.length > 1 ? 's' : ''}:`), el('pre', {}, m.strace.map(s => s[1]).join('\n'))] : m.ss ? [el('span', {}, 'What ss -uanp listed then, for these two ports:'), el('pre', {}, m.ss)] : m.message ? [el('span', {}, m.message.words), el('pre', {}, m.message.bytes)] : [])); picture?.show(here);
+    seen.replaceChildren(...(m.shown ? m.shown.flatMap(([caption, text]) => [el('span', {}, caption), el('pre', {}, text)]) : m.strace ? [el('span', {}, `What strace wrote about the ${m.strace[0][0] === 'ctl' ? 'controller' : 'plant'}'s call${m.strace.length > 1 ? 's' : ''}:`), el('pre', {}, m.strace.map(s => s[1]).join('\n'))] : m.ss ? [el('span', {}, 'What ss -uanp listed then, for these two ports:'), el('pre', {}, m.ss)] : m.message ? [el('span', {}, m.message.words), el('pre', {}, m.message.bytes)] : [])); picture?.show(here);
   };
   next.onclick = () => go(here + 1); back.onclick = () => go(here - 1); slide.oninput = () => go(+slide.value);
   const picture = scene.picture?.(all, go); // a drawing of the scene's own, which follows the moment
   box.append(el('p', {}, scene.about), bar, title, said, ...(picture ? [picture.box] : []), letters, street, seen, pair, told);
   FIGURES[scene.id] = { box, place: () => `${scene.id}/${all[here].name}`, step: d => go(here + d), open: name => { const i = all.findIndex(m => m.name === name); if (i >= 0) go(i); return i >= 0; }, seen: () => box.hidden ? 0 : inSight(box),
-    tells: () => { const m = all[here]; return `${m.say} [Controller: ${DOES[m.ctl]}. Plant: ${DOES[m.plant]}. ${m.queue.length ? m.queue.map(q => `${q.from === 'ctl' ? 'An order' : 'A reading'} of ${q.value} is in the queue or on its way.`).join(' ') : 'The queues are empty.'}${m.ss ? ` ss: ${m.ss}` : ''}${m.strace ? ` strace: ${m.strace.map(s => s[1]).join('; ')}` : ''}]`; }, go, now: () => here };
+    tells: () => { const m = all[here]; return `${m.say} [Controller: ${DOES[m.ctl]}. ${RELAY ? `Relay, which causes the fault on purpose: ${m.notes.relay || DOES[m.relay]}. ` : ''}Plant: ${DOES[m.plant]}. ${m.queue.length ? m.queue.map(q => `${q.from === 'ctl' ? 'An order' : 'A reading'} of ${q.value} is in the queue or on its way.`).join(' ') : 'The queues are empty.'}${(m.shown ?? []).map(([caption, text]) => ` ${caption}: ${text}`).join('')}${m.ss ? ` ss: ${m.ss}` : ''}${m.strace ? ` strace: ${m.strace.map(s => s[1]).join('; ')}` : ''}]`; }, go, now: () => here };
   return box;
 }
 

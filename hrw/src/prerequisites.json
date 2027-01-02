@@ -214,5 +214,13 @@
     "part": "strace(1): listing the calls that a program makes to Linux",
     "url": "https://man7.org/linux/man-pages/man1/strace.1.html",
     "verified": "2027-01-01"
+  },
+  {
+    "id": "linux-tcpdump",
+    "title": "The tcpdump manual",
+    "author": "the Tcpdump Group",
+    "part": "tcpdump(1): writing down the messages that pass on a network",
+    "url": "https://www.tcpdump.org/manpages/tcpdump.1.html",
+    "verified": "2027-01-01"
   }
 ]

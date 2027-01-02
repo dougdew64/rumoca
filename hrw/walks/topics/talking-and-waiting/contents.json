@@ -36,6 +36,35 @@
       ]
     },
     {
+      "title": "When something goes wrong",
+      "entries": [
+        {
+          "walk": "plain/TankLevel/TankLevel-cosim-cf762cd1000605f7",
+          "example": "examples/cosim/tank-level/rumoca-scenario-relay.toml",
+          "asks": "One order never arrives. What does each program do, and how would you find out where it went?",
+          "pages": [{ "text": "the lost order, followed through three programs", "page": "examples/cosim/lost_order.html" }]
+        },
+        {
+          "walk": "plain/TankLevel/TankLevel-cosim-858e9d9fb0147e69",
+          "example": "examples/cosim/tank-level/rumoca-scenario-relay.toml",
+          "asks": "A late message does arrive. Is that better than a lost one?",
+          "pages": [{ "text": "late and overtaken messages, step by step", "page": "examples/cosim/late_message.html" }]
+        },
+        {
+          "walk": "plain/TankLevel/TankLevel-cosim-ffdaec9102f497b9",
+          "example": "examples/cosim/tank-level/rumoca-scenario-relay.toml",
+          "asks": "The same message arrives twice. What harm could that do?",
+          "pages": [{ "text": "the copy, followed through three programs", "page": "examples/cosim/sent_twice.html" }]
+        },
+        {
+          "walk": "plain/TankLevel/TankLevel-cosim-b77767f683402583",
+          "example": "examples/cosim/tank-level/rumoca-scenario-relay.toml",
+          "asks": "Readings have numbers. Does the controller use what they tell it?",
+          "pages": [{ "text": "a lost, a swapped and an old reading", "page": "examples/cosim/out_of_turn.html" }]
+        }
+      ]
+    },
+    {
       "title": "Look closely",
       "entries": [
         {

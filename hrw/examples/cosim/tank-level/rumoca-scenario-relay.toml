@@ -1,0 +1,97 @@
+# The tank and its controller again, with a relay between them that causes faults on purpose
+# (../relay). It is rumoca-scenario.toml with Rumoca's ports moved, and a trace file of its own;
+# everything else is the same, and the controller is the same program:
+#
+#     controller 4242 <──> 4244 relay 4243 <──> 4245 Rumoca
+#
+# How to run: this scenario in HRW (File → Open scenario…, then Start co-simulation) or with
+# `rumoca sim -c rumoca-scenario-relay.toml`, then in two more terminals, in this folder:
+#
+#     ../relay/build/relay --lose order:51
+#     ./build/tank_controller
+#
+# **Whatever is lost in such a run was lost by the relay, as its command line said.** This
+# computer loses no message by itself here, as far as Linux's own counters show.
+
+[rumoca]
+version = "1"
+task = "simulate"
+
+[model]
+file = "TankLevel.mo"
+name = "TankLevel"
+
+[sim]
+dt = 0.1           # plant time per step (s); the controller therefore runs at 10 Hz
+mode = "lockstep"  # wait for a command packet before every step
+steps_per_packet = 1
+
+# ── The coupling: one UDP socket pair and the two FlatBuffers messages ──────────────
+[transport.udp]
+listen = "127.0.0.1:4245"  # Rumoca receives commands here, from the relay
+send = "127.0.0.1:4243"    # and sends sensor packets here, where the relay listens
+
+[schema]
+bfbs = ["build/tank.bfbs"]
+
+# Each received Command is stored in a local, and [signals.model_inputs] copies the local
+# into the model's input q_in before every step. Why not write q_in directly
+# ({ to = "model:q_in" } also works)? Rumoca builds the simulation, and solves its initial
+# equations, before any packet has arrived, and it refuses an input with no value at t = 0.
+# A local has a default, and Rumoca routes it into q_in for that first solve.
+[receive]
+root_type = "tank.Command"
+
+[receive.route]
+"inflow" = { to = "local:inflow" }
+
+[locals.inflow]
+type = "float"
+default = 0.0      # pump off until the controller's first command
+
+[signals.model_inputs]
+q_in = "local:inflow"
+
+# After each step Rumoca packs a Sensor: each schema field takes the value of a
+# signal named in [signals.send] below.
+[send]
+root_type = "tank.Sensor"
+
+[send.route]
+"step" = { key = "step" }
+"time" = { key = "time" }
+"level" = { key = "level" }
+
+[signals.send]
+step = "runtime:frame_num"
+time = "model:time"
+level = "model:h"
+
+# ── What the browser viewer shows (rumoca sim -c starts one; open the URL it prints. HRW starts none:
+#    its window is the viewer) ──
+[signals.viewer]
+t = "model:time"
+h = "model:h"
+q_in = "model:q_in"
+q_out = "model:q_out"
+
+[transport.http]
+port = 8080
+
+[transport.websocket]
+port = 8081
+
+# ── The plant's record of the run, written when Rumoca exits ────────────────────────
+[debug_log]
+ring_size = 1
+trigger_signal = "unused"
+path = "rumoca_trace_relay.csv"
+capture = ["model:time", "model:h", "model:q_in", "model:q_out", "runtime:frame_num"]
+
+# ── Keyboard: q stops Rumoca (Ctrl-C works too) ─────────────────────────────────────
+[input]
+mode = "keyboard"
+
+[input.keyboard.keys.q]
+action = "signal"
+signal = "quit"

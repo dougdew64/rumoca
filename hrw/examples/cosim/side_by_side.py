@@ -1,4 +1,4 @@
-"""What the recorders of crossing.html, lockstep_wait.html and realtime_wait.html share: the code of both
+"""What the recorders of crossing.html, lockstep_wait.html, realtime_wait.html and lost_order.html share: the code of both
 programs as a page quotes it, and the calls of one traced run. side_by_side.js draws what they write."""
 import json, os, re
 
@@ -36,12 +36,12 @@ def code(blocks):
 
 def read(run):
     """The calls of each program's main thread: [name, start, end, result, the text of the call]."""
-    out = {}
+    out, ports = {}, getattr(run, 'ports', {'ctl': 4242, 'plant': 4244})
     for who in ('ctl', 'plant'):
         traced = list(rt.calls(run.trace(who)))
         # The thread that opens the socket of this program's port is the one that uses it.
         thread, fd = next((t, re.match(r'bind\((\d+)', c)[1]) for t, _, c, _ in traced
-                          if c.startswith('bind(') and ('htons(4242)' if who == 'ctl' else 'htons(4244)') in c)
+                          if c.startswith('bind(') and f'htons({ports[who]})' in c)
         out[who] = []
         for t, at, call, took in traced:
             name = call.split('(')[0]

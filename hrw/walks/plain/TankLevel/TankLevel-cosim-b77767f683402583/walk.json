@@ -1,0 +1,89 @@
+{
+ "title": "A reading goes missing, or comes out of turn",
+ "question": "Orders carry no number, but readings do. So the controller can notice that one is missing, or old. What does it do with that knowledge?\n\n**The fault is caused on purpose**, by the relay that stands between the two programs. Neither the controller nor Rumoca was changed.\n\n**To read first:** the walks *An order is lost* and *A message comes late*. The letters come from [[hrw://page/examples/cosim/talking_film.html | the film]].",
+ "prerequisites": [
+  {
+   "concept": "UDP",
+   "why": "UDP promises neither that a message arrives nor that messages arrive in their order. Each stop shows one of the two.",
+   "read": "linux-udp"
+  }
+ ],
+ "stops": [
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Now the readings.** A reading tells the controller the level, the tank's time, and its own number. The relay can lose one, or hold it back:\n\n`./build/relay --lose reading:50`\n\n`./build/relay --delay reading:50:1200`\n\nReading 50 is the one which says that the tank has reached 5 s. At that moment the level we want rises from 0.5 m to 1 m.\n\n**Look at the plot:** this is a realtime run in which reading 50 came 1.2 s late. Compare the curve `h` from about 10 s on with the 1 m that we want: it goes slightly above, to {{max(h):.4}} m at t = {{tmax(h):.1}} s. Stops 3 and 4 explain it.\n\nIn lockstep a missing reading stops the run, as a missing order does: each program waits for the other. So this walk stays in realtime.\n\n## In the metaphor\n\nEach letter from the plant has **a number and a date** on it.\n\n**Where the letters mislead:** a person who gets a letter from last week sees the date and puts it aside. Whether a program does that depends on what somebody wrote into it.\n\n**Before the next stop:** reading 50 is lost. It was the one with the important news. How much later will the pump open?",
+   "why": "The number is the field `step` of [[hrw://src/hrw/examples/cosim/tank-level/tank.fbs#line:tableSensor | the message]]. Rumoca counts the steps from 0 and the relay counts messages from 1, so reading 50 is step 49 in the controller's warnings."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in"
+    ],
+    "from": "4.8",
+    "to": "6.0"
+   },
+   "text": "## In the loop\n\n**Lost:** [[hrw://page/examples/cosim/out_of_turn.html#lost/reading-leaves | open the moment when reading 50 leaves]], and press → to the end.\n\n**In the recorded runs the pump opens no later than without the fault.** The news was not only in reading 50. The next reading also says what time it is, and the controller looks up the wanted level for that time.\n\n**Look at the plot:** in this run reading 50 is on the relay's shelf, and for the first second that is the same as lost. In the pass to **5.2 s** `q_in` is {{at(q_in, 5.25)}} m³/s, as in the runs without a fault that were recorded for the page.\n\n## In the controller\n\nThe controller notices the gap and prints a warning. Then it does the right thing with the next reading. For its memory it needs to know how much time has passed, and it takes that from the readings themselves: 0.2 s, and not 0.1 s. So no time is missing from its sum.\n\n**Two change places:** [[hrw://page/examples/cosim/out_of_turn.html#swapped/reading-leaves | open this one as well]]. The controller warns three times, and uses both readings. For once no harm comes of it.\n\n## In the metaphor\n\nEach letter says the whole truth about its day. So if one is missing, the next one is enough.\n\n**Before the next stop:** in this run reading 50 wasn't lost. It lay on the shelf for 1.2 s, and then it came. What will the controller do with a level that is more than a second old?",
+   "why": "The check is a comparison in [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:previous_step>=0&& | the controller's main loop]], and the time since the last reading is worked out [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:dt=t-previous_time | further down]].\n\n**In the recorded run the lost reading even left the controller with fresher levels.** Before the loss each reading waited in the queue for a while, until the controller had sent its order. Afterwards the controller waited for the reading. This depends on how the two clocks happen to lie, and another run can have it the other way round."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "q_in",
+     "h"
+    ],
+    "from": "5.9",
+    "to": "6.8"
+   },
+   "text": "## In the loop\n\n**The old reading arrives, and the controller believes it.**\n\n**Look at the plot:** `q_in` has come down to {{at(q_in, 6.25):.3}} m³/s in the pass to **6.2 s**. In the pass to **6.3 s** it jumps to {{at(q_in, 6.35)}}, and in the next it is down again, at {{at(q_in, 6.45):.3}}.\n\n[[hrw://page/examples/cosim/out_of_turn.html#late/controller-takes-it | Open the moment when the controller takes it]] in another run with the same fault, and press → to the end.\n\n## In the controller\n\nThe controller prints that step 49 followed step 60. So it has seen that the numbers run backwards. But the warning is all. In the next lines it works out an order from the old level, as from any other. The old level is far too low, so the order is the most that the pump can give.\n\n## In the metaphor\n\nThe controller says aloud: *this letter is from last week*. Then it sits down and answers it.\n\n**Before the next stop:** the jump lasted one pass. But look at the plot of stop 1 again: the level goes too high, seconds later. By my reckoning one pass of water is not enough for that. What else did the old reading change?",
+   "why": "The warning and the calculation stand in the same loop: first [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:previous_step>=0&& | the check of the number]], then [[hrw://src/hrw/examples/cosim/tank-level/controller/main.cpp#line:controller.update(setpoint,level,dt) | the control law]]. Nothing between them skips a reading."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h"
+    ],
+    "from": "4.5",
+    "to": "24"
+   },
+   "text": "## In the controller\n\n**The controller counted more than a second that it had already dealt with.** The control law has a memory, the *integral*. In each cycle it adds the error, multiplied by a gain and by the time since the last reading. Only while the pump is at its limit does it add nothing.\n\nThe old reading set the controller's idea of the time back to 5.0 s. The next reading said 6.2 s. So the controller believed that 1.2 s had passed, and added 1.2 s of error at once. But only the last 0.1 s was new. About 0.6 s had been added up already, pass by pass. The other 0.5 s had been left out on purpose, because the pump was fully open.\n\n[[hrw://page/examples/cosim/out_of_turn.html#late/time-counted-twice | The page shows the numbers]]: the memory grows by 0.112 in one step, where about 0.009 would have been right.\n\n## In the loop\n\n| t | no fault | reading 50 lost | 1.2 s late (this run) |\n|---|---|---|---|\n| 6 s | 0.733 m | 0.725 m | {{at(h, 6.05):.3}} m |\n| 7 s | 0.883 m | 0.874 m | {{at(h, 7.05):.3}} m |\n| 8 s | 0.939 m | 0.936 m | {{at(h, 8.05):.3}} m |\n| 10 s | 0.974 m | 0.976 m | {{at(h, 10.05):.4}} m |\n\n**Look at the plot:** `h` passes 1 m and reaches {{max(h):.4}} m. In the recorded runs without a fault, which last 20 s, the level comes up from below and doesn't pass 1 m.\n\n**Was it a good choice for this tank?** My judgement, so argue with it:\n\n- **With a lost reading the controller does well.** It says so, and it uses the right time.\n- **With an old reading it does badly.** It knows that the reading is old, and uses it. The harm is small here, about {{(max(h) - 1) * 1000:.0}} mm too much. But it lasts for many seconds, and it came from a message that was *correct*.\n- **Losing that reading would have been better than getting it.** A controller could bring that about by itself: put aside each reading whose number is not higher than the last.\n\nI changed nothing in the controller: this is how it is.\n\n**Before the next stop:** this time a program did complain. Where do such words go, and how do you find them again in a long run?",
+   "why": "The sum is in [[hrw://src/hrw/examples/cosim/tank-level/controller/pi_controller.hpp#update | PiController::update]], `candidate = integral_ + ki * error * dt`.\n\n**How do we know?** The recorder worked the control law out again from `controller.csv`, reading by reading, and compared it with the orders that were sent. They agree to four decimal places, so the memory in the page's table is the controller's own.\n\n**With the old reading itself `dt` was negative,** minus 1.1 s. By itself that would have taken something out of the memory again. The two times nearly cancel, but the two amounts would not: the error of the old reading is more than twice that of the next one, so more would have been taken out than was then put in. But the order was at the pump's limit, and there the controller leaves its memory alone, which is usually right (it is called *anti-windup*). So only the second half of the mistake was counted.\n\nThe levels of the first two columns are from runs recorded for the page, the middle ones of three."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In Linux\n\n**The plot doesn't matter here:** this stop is about what a program writes.\n\n**Begin with the program's own words.** Here the controller printed warnings. They are easily missed in a terminal, so keep them. Make the run, in realtime, with `../relay/build/relay --delay reading:50:1200`, and start the controller like this:\n\n`TANK_PERIOD_MS=100 TANK_DURATION=12 ./build/tank_controller 2>&1 | tee run.log`\n\n- A program has two outputs, one for results and one for complaints, called *standard error*. `2>&1` joins the second to the first. You need it because `|` passes on only the first.\n- `tee` shows everything, and writes it to a file as well. You need it because a terminal forgets.\n\nThen ask the file:\n\n`grep -n Warning run.log`\n\n- `grep` prints the lines that hold a word, and `-n` puts their number in front.\n\n**How to read it, with the faults of this walk:** one warning means that a reading is missing. Three mean that the reading came after all: one for the gap, one for the old reading, and one for the jump forward again.\n\n**Then look at the data.** `controller.csv` has a line for each reading. In which line does time run backwards?\n\n`awk -F, 'NR>2 && $1 < t {print NR \": \" $0} {t = $1}' controller.csv`\n\n- `-F,`: the columns are separated by commas. `$1` is the first one, the time.\n- `{t = $1}` keeps the time of each line. The part before it compares the next line with it, and prints that line with its number, `NR`. `NR>2` leaves out the heading and the first row.\n\nOne line comes out. Look at its neighbours with `sed -n '58,64p' controller.csv`, which prints lines 58 to 64. Use the number that you got.\n\n**Before the last stop:** what would you have found if the controller had printed nothing?",
+   "why": "**For programs that run all the time**, Linux keeps such words in one place, the *journal*, and `journalctl` reads it. There too you begin with a time and a word: `journalctl --since \"10 minutes ago\" | grep -i warning`. The controller here is started by hand, so its words go only to your terminal and to `run.log`.\n\n**What the page can't show:** that a warning is only as good as its text. This one has both numbers in it, 49 and 60. From them alone you know that the reading was eleven or twelve steps old."
+  },
+  {
+   "stage": "simulation",
+   "plot": {
+    "show": [
+     "h",
+     "q_in"
+    ],
+    "from": "0",
+    "to": "end"
+   },
+   "text": "## In the loop\n\n**Predict, then try it.** The answers are not in this walk. Write down what you expect, and why. Both runs are in realtime, and in both a reading comes late.\n\n1. **Reading 300, 1.2 s late** (`--delay reading:300:1200`). By then the level has been near 1 m for a long time. How many warnings will there be? And will the level go too high again?\n2. **Reading 50, only 0.3 s late** (`--delay reading:50:300`). Will the level go too high, and if so, by about a quarter as much?\n\n**Look at the plot, of this run and then of yours:** this run is the one to compare the second with.\n\n**To make a run:**\n\n1. In HRW, open the scenario `rumoca-scenario-relay.toml`.\n2. In a terminal, in `hrw/examples/cosim/tank-level`: `../relay/build/relay --delay reading:300:1200`\n3. In a second terminal, in the same folder: `TANK_PERIOD_MS=100 ./build/tank_controller`\n4. In HRW, choose the pacing `realtime` and start the co-simulation.\n\nStart the relay again for each run, because it counts from its own start.",
+   "why": "Stop 4 has what you need for both."
+  }
+ ]
+}

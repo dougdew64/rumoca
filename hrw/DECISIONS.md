@@ -8836,3 +8836,21 @@ increase?'"* (`ideas.md` #90.)
   waiting. The film about lateness keeps its direct drawing, and the one-time lockstep lesson its words.
   HRW's plot and Summary say *order*. **The solver's walk alone says *command***, because its plots have a
   BDF order. `prepare_walk` can make a walk's job folder again from the run the walk keeps.
+- **2027-01-01: faults are caused on purpose, by a relay between the two programs** (Doug). `examples/cosim/relay`
+  takes each one's place for the other and loses or holds back the messages its command line names, by
+  direction and number, so that a fault can be repeated. It knows nothing about tanks, and neither program is
+  changed. Every walk and page says that the fault was injected, and by what. How much the relay itself adds
+  was measured and is on the page. Each scenario asks what each program did and whether that was good for the
+  plant; a program that responds badly is shown as it is. The first is one lost order, *An order is lost*
+  (`lost_order.html`, `record_relay.py`), in the topic about talking and waiting. Its metaphor is a third house,
+  not a postman: ordinary messages have nobody in between except Linux. The walk also shows how to look for a
+  lost message with Linux's own tools. Its run was repeated until the lost order was one that came in time.
+- **2027-01-01: the other faults are three walks, each with a page** (Doug): *A message comes late* (with two orders
+  that change places), *A message comes twice*, and *A reading goes missing, or comes out of turn*. The relay got
+  `--twice` and `--swap`. Each fault was first run in both pacings, for orders and for readings, and the walks
+  show those that taught something; `record_faults.py` records them. In realtime a run is of one of two
+  kinds, by whether an order comes just before the plant's look or just after it. These walks use the commoner
+  kind, the second, and say so. **Two findings, shown as they are and not repaired:** the controller answers
+  a reading that it has just called out of turn, and after an old one its
+  integral counts again a time that it had already dealt with; and it takes one reading in each cycle, so one copy in lockstep leaves it a pass behind for good.
+  A program that starts late or quits needs no relay, and the timelines page and *Waiting in lockstep* have both.
