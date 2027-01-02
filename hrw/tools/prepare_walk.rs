@@ -3,6 +3,7 @@
 //! ```text
 //! cargo run -p hrw --example prepare_walk -- <Model.mo> [<stop time>]
 //! cargo run -p hrw --example prepare_walk -- <scenario.toml> <pacing> <passes>
+//! cargo run -p hrw --example prepare_walk -- <scenario.toml> <run.json>
 //! ```
 //!
 //! Compiles the model, runs it to the stop time it declares (or the one given), and saves
@@ -17,6 +18,10 @@
 //! is a program of its own, started beside this one. The job keeps the run (`run.json`), as
 //! the window's does, and what the Summary says of it is printed.
 //!
+//! **Or the run a published walk keeps is read back** (2027-01-01): `<run.json>`, from the
+//! walk's folder in `hrw/walks/`. Nothing is run, and the job folder, kept on one machine
+//! only, is made again for the same walk.
+//!
 //! A walk already in the folder, or published for this run, is put back as `walk.json`, and
 //! kept as `walk.previous.json`.
 
@@ -25,6 +30,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use hrw::compiled::Compiled;
+use hrw::cosim::{Recording, read_recording, recording_json};
 use hrw::simulation_view::ReportSimulation;
 
 fn main() {
@@ -47,13 +53,18 @@ fn main() {
 fn prepare() -> Result<String, String> {
     let mut args = std::env::args().skip(1);
     let file = args.next().ok_or(
-        "usage: prepare_walk <Model.mo> [<stop time>] | <scenario.toml> <pacing> <passes>",
+        "usage: prepare_walk <Model.mo> [<stop time>] | <scenario.toml> <pacing> <passes> \
+         | <scenario.toml> <run.json>",
     )?;
     let file = std::path::absolute(&file).map_err(|e| format!("{file}: {e}"))?;
     if file.extension().is_some_and(|e| e == "toml") {
         let pacing = args.next().unwrap_or_default();
-        let passes = args.next().unwrap_or_default();
-        return prepare_cosimulation(&file, &pacing, &passes);
+        let run = if pacing.ends_with(".json") {
+            kept_run(Path::new(&pacing))?
+        } else {
+            make_run(&file, &pacing, &args.next().unwrap_or_default())?
+        };
+        return prepare_cosimulation(&file, &run);
     }
     let source =
         std::fs::read_to_string(&file).map_err(|e| format!("read {}: {e}", file.display()))?;
@@ -94,16 +105,21 @@ fn prepare() -> Result<String, String> {
     Ok(format!("prepared {}", job.dir.display()))
 }
 
-/// The job for a walk about a co-simulation of `scenario`, run here for about `passes` passes.
-fn prepare_cosimulation(scenario: &Path, pacing: &str, passes: &str) -> Result<String, String> {
+/// The run that a published walk keeps, as it was made.
+fn kept_run(file: &Path) -> Result<Recording, String> {
+    let text =
+        std::fs::read_to_string(file).map_err(|e| format!("read {}: {e}", file.display()))?;
+    let kept = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    read_recording(&kept)
+}
+
+/// A co-simulation of `scenario`, run here for about `passes` passes.
+fn make_run(scenario: &Path, pacing: &str, passes: &str) -> Result<Recording, String> {
     let pacing = hrw::cosim::PACINGS
         .into_iter()
         .find(|p| p.label().split_whitespace().next() == Some(pacing))
         .ok_or_else(|| format!("`{pacing}` is not a pacing"))?;
     let wanted: usize = passes.parse().map_err(|e| format!("{passes}: {e}"))?;
-    let message = hrw::worker::compile_scenario(scenario, hrw::msl_roots())?;
-    let compiled =
-        Compiled::from_message(message).map_err(|_| "the compile gave no result".to_owned())?;
     let stop = Arc::new(AtomicBool::new(false));
     let mut made = Vec::new();
     let ended = hrw::cosim::run(scenario, Some(pacing), stop.clone(), |batch| {
@@ -118,25 +134,40 @@ fn prepare_cosimulation(scenario: &Path, pacing: &str, passes: &str) -> Result<S
         .to_string_lossy()
         .into_owned();
     let text = std::fs::read_to_string(scenario).map_err(|e| format!("{name}: {e}"))?;
+    Ok(Recording {
+        scenario: name,
+        scenario_text: Some(text),
+        pacing,
+        passes: made,
+        ended,
+    })
+}
+
+/// The job for a walk about a co-simulation of `scenario`: `run`, made here or read back.
+fn prepare_cosimulation(scenario: &Path, run: &Recording) -> Result<String, String> {
+    let message = hrw::worker::compile_scenario(scenario, hrw::msl_roots())?;
+    let compiled =
+        Compiled::from_message(message).map_err(|_| "the compile gave no result".to_owned())?;
     let source = std::fs::read_to_string(&compiled.path)
         .map_err(|e| format!("read {}: {e}", compiled.path.display()))?;
-    let recording = hrw::cosim::recording_json(&name, Some(&text), pacing, &made, &ended);
+    let text = run.scenario_text.as_deref();
+    let recording = recording_json(&run.scenario, text, run.pacing, &run.passes, &run.ended);
     let job = compiled.cosim_walk_job(
         Path::new(hrw::bridge::BRIDGE_DIR),
         Some(&source),
         &recording,
         scenario,
     );
-    let run = hrw::compiled::CoSimRun {
+    let shown = hrw::compiled::CoSimRun {
         scenario,
-        scenario_name: &name,
-        scenario_text: Some(&text),
-        pacing,
-        passes: &made,
-        ended: &ended,
+        scenario_name: &run.scenario,
+        scenario_text: text,
+        pacing: run.pacing,
+        passes: &run.passes,
+        ended: &run.ended,
     };
-    let data = compiled.cosim_page_data(Some(&source), &run);
-    let t_end = made.last().map_or(0.0, |pass| pass.time);
+    let data = compiled.cosim_page_data(Some(&source), &shown);
+    let t_end = run.passes.last().map_or(0.0, |pass| pass.time);
     job.prepare(&data, Some(&source), t_end)?;
     job.keep_recording(&recording)?;
     let said: Vec<&str> = data["simulation"]["summary"]

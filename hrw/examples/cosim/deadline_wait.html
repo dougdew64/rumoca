@@ -31,6 +31,21 @@ the program this is one line, <code>late_us = timer-&gt;wait();</code>. This pag
 <div class="tabs" id="tabs"></div>
 <div id="wait"></div>
 </section>
+<section class="alone">
+<h2>The letters, and what happens here</h2>
+<p>In <a href="talking_film.html">the film about letters</a> the controller sleeps by its alarm clock. This page looks inside that one piece of the film.</p>
+<table>
+<tr><th>In the letters</th><th>In Linux</th><th>At which moment</th></tr>
+<tr><td>setting the alarm to a time</td><td>a timer, set for the deadline</td><td><i>sets the timer</i></td></tr>
+<tr><td>the alarm may ring a little late, so that one ringing serves several sleepers</td><td>the thread's timer slack, 50 µs</td><td><i>deadline passes</i>, <i>timer is due</i></td></tr>
+<tr><td>the alarm rings</td><td>the interrupt, and its handler</td><td><i>interrupt begins</i></td></tr>
+<tr><td>the person is awake</td><td>the thread is ready</td><td><i>thread is ready</i></td></tr>
+<tr><td>the person is at the desk</td><td>the thread runs</td><td><i>controller is chosen</i></td></tr>
+<tr><td>the letter is posted</td><td>the order is sent</td><td><i>sends the command</i></td></tr>
+</table>
+<p><b>Where the letters mislead here:</b> in the film each person has a desk of their own. Real programs share the desks, which are the processors. In
+<i>Busy machine, made to wait</i> the controller is awake, with its letter ready, and has to wait until two others have had their turns at the desk.</p>
+</section>
 </main>
 
 <!-- Three waits, written by record_wakeup.py: times in microseconds from the deadline. -->

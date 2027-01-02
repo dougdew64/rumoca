@@ -8830,3 +8830,9 @@ increase?'"* (`ideas.md` #90.)
   three side-by-side pages share their drawing (`side_by_side.js`, `.css`) and the recorders what they read
   (`side_by_side.py`). In the lockstep walk's own run the controller was stopped for three seconds on
   purpose, to show that a plot against the tank's time can't show a wait.
+- **2027-01-01: the earlier walks and pages follow the rules made with the topic** (Doug). *Late, and it
+  doesn't matter*, *The plant does not wait* and the walk of the solver now say how each plot belongs to
+  the words, show Linux commands where one shows the mechanism, and use the letters only for talking and
+  waiting. The film about lateness keeps its direct drawing, and the one-time lockstep lesson its words.
+  HRW's plot and Summary say *order*. **The solver's walk alone says *command***, because its plots have a
+  BDF order. `prepare_walk` can make a walk's job folder again from the run the walk keeps.

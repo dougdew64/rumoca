@@ -482,7 +482,7 @@ What the job folder adds:
 
 - **A realtime run also has HRW's clock** (2026-12-30, `src/plant_clock.rs`): `.simulation.clock`,
   how many milliseconds the plant was behind the clock at the end of each pass, and which passes
-  got no command. In a mark: `clock.behind`, `clock.missed`. **Say that HRW measured it**: Rumoca
+  got no order (the plot and the Summary say *order*, as the walks do; the code says *command*). In a mark: `clock.behind`, `clock.missed`. **Say that HRW measured it**: Rumoca
   has no notion of lateness, and is not to be given one. A lockstep run has none, by design.
 - **"Every pass got a command" does not mean every command was in time.** A command that misses
   its pass is taken up by the next one, so each pass still gets one, answering an older reading.
@@ -522,6 +522,7 @@ Decision 28). It is written when he asks for it, and the rules above hold for it
 - **One set of words** for a film, its walk and the pages they open (Doug, 2027-01-01). On the tank: *order*
   (a flow; the code's command, `Command`), *reading* (`Sensor`), *the level we want* (setpoint), *deadline*
   (drawn as a tick), *pass*, *plant*. Give the code's own word once, where the reader will first meet it.
+  A walk about the solver says *command* instead, and says why: its plots have a BDF *order*.
 - **Explain what many plants share once, in a topic**, and link to it (Doug, 2027-01-01). A topic has its
   own contents, `walks/topics/<topic>/contents.json`, and a plant's contents name the topics it
   `builds_on`. The first, `talking-and-waiting`, is how messages cross between any plant and its

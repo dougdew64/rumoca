@@ -48,6 +48,21 @@ wants from the pump. The <b>plant</b> is the program that holds the tank and the
 moment when an order is due (a tick, in the film), and a <b>pass</b> is one step of the tank, 0.1 s.</p>
 <p>In the code, a reading travels in a packet called <code>Sensor</code>, and an order in one called <code>Command</code>. So <b>S7</b> is the
 reading with step number 7, and <b>C7</b> is the order worked out from it.</p>
+<p><b>The letters, and these pictures.</b> The film draws three of these runs as letters. Its pieces are here too:</p>
+<table>
+<tr><th>In the letters</th><th>In these pictures</th><th>In Linux</th></tr>
+<tr><td>asleep by the door</td><td>waiting for the other program</td><td>a receive that has not returned yet</td></tr>
+<tr><td>asleep by the alarm clock</td><td>waiting for the clock</td><td>a <code>clock_nanosleep</code> that has not returned yet</td></tr>
+<tr><td>a letter lies in the letterbox</td><td>a dotted line: arrived, not read yet</td><td>a message in the socket's queue</td></tr>
+<tr><td>a letter thrown away, and a note for the sender</td><td><i>The controller starts first</i></td><td>an error left on the sender's socket</td></tr>
+</table>
+<p><b>Where the letters mislead here:</b> in <i>The plant freezes</i> the plant is not asleep by its door, because an order cannot wake it. Linux does not
+let it run at all, until somebody lets it go on.</p>
+<p><b>See it yourself.</b> <code>strace</code> lists what a program asks of Linux. Start a co-simulation in HRW in <i>lockstep</i>, and then, in <code>tank-level</code>:</p>
+<p><code>TANK_PERIOD_MS=100 strace -T -e trace=recvfrom,sendto,clock_nanosleep ./build/tank_controller</code></p>
+<p><code>-e trace=</code> keeps only the calls named, and <code>-T</code> adds the seconds each one took, in <code>&lt; &gt;</code>. A long time is a wait, and the
+call's name says for what: <code>recvfrom</code> for a message, <code>clock_nanosleep</code> for the clock. Ctrl-C ends it.</p>
+<p><b>Two of these waits, beside the code of both programs:</b> <a href="lockstep_wait.html">Waiting in lockstep</a> and <a href="realtime_wait.html">Waiting in realtime</a>. <a href="crossing.html">A message crosses</a> follows one message from one program to the other.</p>
 <p><b>Short moments are widened.</b> An exchange takes a fraction of a millisecond in a cycle of 100, so it would not
 show at true scale. What comes first and the printed times are real; the widths are not. <b>Play</b> therefore lingers on the short
 moments, and the highlighted line is where the controller is; the quick lines after a reading light together. The arrow buttons go from one event to the next.</p>

@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::cosim::{Pass, SimPacingMode};
 
 /// The plot's heading, on both surfaces.
-pub const HEADING: &str = "Plant behind the clock (ms), measured by HRW; a red dot: no command";
+pub const HEADING: &str = "Plant behind the clock (ms), measured by HRW; a red dot: no order";
 
 /// What the clock says about a run.
 struct PlantClock {
@@ -70,9 +70,9 @@ pub fn to_json(passes: &[Pass], pacing: SimPacingMode) -> Value {
         .zip(&clock.behind)
         .map(|(pass, behind)| {
             let command = if pass.received.is_empty() {
-                "no command arrived for this pass"
+                "no order arrived for this pass"
             } else {
-                "a command arrived for this pass"
+                "an order arrived for this pass"
             };
             format!(
                 "pass {}, to t = {:.3}\n{behind:.1} ms behind the clock\n{command}",
@@ -102,19 +102,19 @@ pub fn summary_lines(passes: &[Pass], pacing: SimPacingMode) -> Vec<String> {
         last.time
     )];
     let Some((from, to)) = clock.commanded else {
-        out.push("No command arrived during the run.".to_owned());
+        out.push("No order arrived during the run.".to_owned());
         return out;
     };
     let between = to - from + 1;
     let (first, last) = (passes[from].time, passes[to].time);
     out.push(if clock.missed.is_empty() {
         format!(
-            "Every pass from the first command (the pass to t = {first:.3}) to the last (to \
-             t = {last:.3}) got one. That a command arrived does not say which reading it answers."
+            "Every pass from the first order (the pass to t = {first:.3}) to the last (to \
+             t = {last:.3}) got one. That an order arrived does not say which reading it answers."
         )
     } else {
         format!(
-            "{} of the {between} passes from the first command (the pass to t = {first:.3}) to \
+            "{} of the {between} passes from the first order (the pass to t = {first:.3}) to \
              the last (to t = {last:.3}) got none, and the plant went on with the one before.",
             clock.missed.len()
         )
@@ -122,7 +122,7 @@ pub fn summary_lines(passes: &[Pass], pacing: SimPacingMode) -> Vec<String> {
     let after = passes.len() - 1 - to;
     if after > 0 {
         out.push(format!(
-            "{after} pass{} ran after the last command, holding it.",
+            "{after} pass{} ran after the last order, holding it.",
             if after == 1 { "" } else { "es" }
         ));
     }
@@ -159,7 +159,7 @@ mod tests {
         assert!((behind(3) - 6.0).abs() < 1e-6, "{}", behind(3));
         assert_eq!(clock["missed"].as_array().unwrap().len(), 1);
         assert!((clock["missed"][0][0].as_f64().unwrap() - 0.3).abs() < 1e-9);
-        assert!(clock["labels"][2].as_str().unwrap().contains("no command"));
+        assert!(clock["labels"][2].as_str().unwrap().contains("no order"));
         let said = summary_lines(&passes(2.0), SimPacingMode::Realtime).join(" ");
         assert!(said.contains("6 ms behind"), "{said}");
         assert!(said.contains("1 of the 4 passes"), "{said}");
@@ -175,12 +175,12 @@ mod tests {
         run[3].received.clear();
         assert_eq!(to_json(&run, SimPacingMode::Realtime)["missed"], json!([]));
         let said = summary_lines(&run, SimPacingMode::Realtime).join(" ");
-        assert!(said.contains("1 pass ran after the last command"), "{said}");
+        assert!(said.contains("1 pass ran after the last order"), "{said}");
         for pass in &mut run {
             pass.received.clear();
         }
         let said = summary_lines(&run, SimPacingMode::Realtime).join(" ");
-        assert!(said.contains("No command arrived"), "{said}");
+        assert!(said.contains("No order arrived"), "{said}");
     }
 
     /// Lateness means nothing in lockstep, and an old recording has no clock: neither
